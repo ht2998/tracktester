@@ -16,7 +16,7 @@ import { setTouch, tap } from './input.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 export function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
@@ -124,6 +124,7 @@ const STYLE = `
 #touch .t-gas { width: 92px; height: 96px; border-radius: 0 14px 14px 0; align-self: flex-end; }
 #touch .t-shiftbar { height: 38px; font-size: 20px; width: 100%; }
 #touch .t-shiftbar.hidden { display: none; }
+#touch .t-pedalbox { pointer-events: auto; touch-action: none; }
 #touch .t-pedalbox .t-btn { pointer-events: none; }
 #touch .t-shift { width: 44px; height: 44px; font-size: 22px; }
 #touch .t-shift.hidden { visibility: hidden; }
