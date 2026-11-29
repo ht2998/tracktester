@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 121;
+export const BUILD = 122;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3111,7 +3111,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -3218,9 +3218,13 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // the driver: shoulders and chest just under the rim, arms to the wheel
   // (sat back in the tub, not hunched over the wheel: his back against the
   // seat, leaning back, shoulders square and his head up against the headrest)
-  const chest = add(new THREE.CapsuleGeometry(0.15, 0.12, 6, 12).rotateZ(Math.PI / 2).scale(1, 0.7, 0.8).translate(0, 0.475, -0.1), M.suit);
-  const back = add(new THREE.CapsuleGeometry(0.13, 0.22, 6, 12).scale(1.05, 1, 0.75).rotateX(-0.55).translate(0, 0.36, -0.22), M.suit);
-  const neck = add(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10).rotateX(-0.2).translate(0, 0.565, -0.075), M.suit);
+  // (the torso 8 cm further forward than it was, a little narrower at the chest and shoulders,
+  // so it clears every car's cockpit sides and the bodywork behind it: checked with
+  // harness/torso.py, which finds any skin passing through it; torso: a car's own extra shift)
+  const TZ = 0.08 + (torso?.z || 0), TY = torso?.y || 0;
+  const chest = add(new THREE.CapsuleGeometry(0.15, 0.12, 6, 12).rotateZ(Math.PI / 2).scale(0.88, 0.7, 0.8).translate(0, 0.475 + TY, -0.1 + TZ), M.suit);
+  const back = add(new THREE.CapsuleGeometry(0.13, 0.22, 6, 12).scale(1.05, 1, 0.75).rotateX(-0.55).translate(0, 0.36 + TY, -0.22 + TZ), M.suit);
+  const neck = add(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10).rotateX(-0.2).translate(0, 0.565 + TY, -0.075 + TZ), M.suit);
   add(new THREE.CapsuleGeometry(0.07, 0.12, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.62, -0.235), M.pad);   // the headrest
   // arms like the Caterham driver's: rounded, with elbows, gloved hands with a thumb and a cuff
   const arms = [0, 1].map((side) => {
@@ -3236,7 +3240,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       hand,
     };
   });
-  const SH = [new THREE.Vector3(-0.17, 0.5, -0.08), new THREE.Vector3(0.17, 0.5, -0.08)];   // right, left shoulder
+  const SH = [new THREE.Vector3(-0.15, 0.5 + TY, -0.08 + TZ), new THREE.Vector3(0.15, 0.5 + TY, -0.08 + TZ)];   // right, left shoulder
   const V = { a: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3() };
   const seg = (m, a, b, len) => { V.dir.subVectors(b, a); const l = V.dir.length(); m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V.up, V.dir.divideScalar(l || 1)); m.scale.set(1, l / len, 1); };
   const reach = (i, target, pole) => {
