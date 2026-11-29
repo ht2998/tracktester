@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -28,8 +28,8 @@ function makeTuftGeometry() {
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
-    const width = 0.013 + Math.random() * 0.006;      // (thin strands: more of them, not fatter ones)
-    const height = 0.75 + Math.random() * 0.5;   // scaled by the tuft's length later
+    const width = 0.011 + Math.random() * 0.01;       // (thin strands, each a little different)
+    const height = 0.6 + Math.random() * 0.7;    // scaled by the tuft's length later
     const ox = Math.cos(angle) * 0.02, oz = Math.sin(angle) * 0.02;
     const px = Math.cos(angle + Math.PI / 2) * width / 2, pz = Math.sin(angle + Math.PI / 2) * width / 2;
     const tx = ox + Math.cos(angle) * lean * 0.12, tz = oz + Math.sin(angle) * lean * 0.12;
@@ -372,7 +372,7 @@ export class GrassField {
         if (!isGrass(x, z)) return null;
         const patchiness = Math.sin(x * 0.9) * Math.cos(z * 0.7) + r1 * 1.2 - 0.6;
         const kind = patchiness > 0.45 ? 2 : patchiness > -0.35 ? 1 : 0;
-        const len = LENGTHS[kind] * (0.8 + r2 * 0.4);
+        const len = LENGTHS[kind] * (0.75 + r2 * 0.5);
         q.setFromAxisAngle(up, r3 * Math.PI * 2);
         tm.compose(p.set(x, groundY + groundAt(x, z), z), q, sc.set(1 + r4 * 0.4, len, 1 + r5 * 0.4));
         tc.setHSL(0.22 + r6 * 0.06, 0.35, 0.72 + r7 * 0.2);
