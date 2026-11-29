@@ -11,32 +11,41 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
 
-// One tuft: a few thin blades fanning out, dark at the root, lighter at the tip
+// One tuft: real grass blades (photographed ones, on thin cards) fanning out, darker at the
+// root; every tuft on the field is a copy of this one, drawn all together (instanced), so it
+// costs the phone next to nothing more than the old flat blades did
+const BLADE_TEX = new THREE.TextureLoader().load('grassblades.png');
+BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
-  const positions = [];
-  const colours = [];
-  const root = new THREE.Color(0x2f4a1e), tip = new THREE.Color(0x7fa548);
+  const positions = [], colours = [], uvs = [], idx = [];
+  const root = new THREE.Color(0x6f8a5a), tip = new THREE.Color(0xffffff);
   const blades = 7;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
-    const width = 0.012 + Math.random() * 0.006;
+    const width = 0.028 + Math.random() * 0.014;
     const height = 0.75 + Math.random() * 0.5;   // scaled by the tuft's length later
     const ox = Math.cos(angle) * 0.02, oz = Math.sin(angle) * 0.02;
     const px = Math.cos(angle + Math.PI / 2) * width / 2, pz = Math.sin(angle + Math.PI / 2) * width / 2;
     const tx = ox + Math.cos(angle) * lean * 0.12, tz = oz + Math.sin(angle) * lean * 0.12;
-    // a single tapering triangle
-    positions.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, tx, height, tz);
-    colours.push(root.r, root.g, root.b, root.r, root.g, root.b, tip.r, tip.g, tip.b);
+    const k = Math.floor(Math.random() * 4), u0 = k / 4 + 0.008, u1 = (k + 1) / 4 - 0.008;   // (one of the four blades in the picture)
+    const n = positions.length / 3;
+    // a card: two at the root, two at the tip (the picture's wide end at the root, its point at the tip)
+    positions.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, tx + px, height, tz + pz, tx - px, height, tz - pz);
+    uvs.push(u0, 1, u1, 1, u1, 0, u0, 0);
+    colours.push(root.r, root.g, root.b, root.r, root.g, root.b, tip.r, tip.g, tip.b, tip.r, tip.g, tip.b);
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
@@ -52,7 +61,7 @@ function grassUniforms(base = 0.004) {
   };
 }
 function grassMaterial(uniforms) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: BLADE_TEX, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
   // Swaying in the wind: the tips bend downwind, more for long grass, in
   // gusts that roll across the patch (done on the graphics card)
   mat.onBeforeCompile = (shader) => {
