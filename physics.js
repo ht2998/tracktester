@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 30;
+export const BUILD = 31;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1774,6 +1774,13 @@ export class CarPhysics {
       heaveF -= m * GR.accel;                         // the ground rising faster (a dip) presses the car down on its springs; a crest lightens it
       pitchM += -m * W4.ax * s.cgHeight + 2 * (Lf * aeroF - Lr * aeroR);
       rollM += m * W4.ay * s.cgHeight;
+      // ACTIVE SUSPENSION (the 1992 car's): the computer holds the body level and at its ride
+      // height: most of the squat, dive and lean taken out, the downforce's squeeze held off
+      if (s.active) {
+        pitchM = pitchM * 0.2 - 90000 * W4.pitch - 5000 * W4.pitchV;
+        rollM = rollM * 0.2 - 40000 * W4.roll - 2500 * W4.rollV;
+        heaveF += 2 * (aeroF + aeroR) * 0.85 - 60000 * W4.heave - 3000 * W4.heaveV;
+      }
       W4.heaveV += (heaveF / m) * h2;
       W4.pitchV += (pitchM / susp.pitchInertia) * h2;
       W4.rollV += (rollM / susp.rollInertia) * h2;
