@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 126;
+export const BUILD = 127;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -749,7 +749,22 @@ export function buildF1Body(car, addPanel) {
     });
     for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < NR; k++) { const a = i * NR + k, b = i * NR + (k + 1) % NR, c = a + NR, d = b + NR; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(g, MAT.blue); }
+    add(g, MAT.blue);
+    // THE INTAKE under the hoop: hollow, as the reference's: inside the U, a dark mouth going
+    // down and back into the engine cover (its walls and its back dark; the cover's top runs
+    // under it), so you look into it rather than at a solid column
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9, side: THREE.DoubleSide });
+    const inner = []; const IX = 0.05;
+    inner.push([-IX, 0.64], [-IX * 0.95, 0.76], [-IX * 0.85, 0.82]);
+    for (let k = 0; k <= 12; k++) { const a2 = Math.PI - k / 12 * Math.PI; inner.push([Math.cos(a2) * rc * 0.82, cy + Math.sin(a2) * rc * 0.72]); }
+    inner.push([IX * 0.85, 0.82], [IX * 0.95, 0.76], [IX, 0.64]);
+    const dp = [], di = [], M = inner.length;
+    for (const [zz, k] of [[0.1, 1], [-0.02, 0.85], [-0.2, 0.55]]) for (const [x, y] of inner) dp.push(x * k, 0.64 + (y - 0.64) * k, zz);
+    for (let a3 = 0; a3 < 2; a3++) for (let k = 0; k < M - 1; k++) { const p = a3 * M + k, q = p + M; di.push(p, q, p + 1, p + 1, q, q + 1); }
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setIndex(di); dg.computeVertexNormals();
+    car.add(new THREE.Mesh(dg, dark));
+    const back = new THREE.Shape(inner.map(([x, y]) => new THREE.Vector2(x * 0.55, 0.64 + (y - 0.64) * 0.55)));
+    car.add(new THREE.Mesh(new THREE.ShapeGeometry(back).translate(0, 0, -0.2), dark)); }
   // the gearbox at the very back, and the red rain light on it
   add(box(0.22, 0.18, 0.35, 0, 0.2, -2.0), MAT.carbon);
   const rainLight = add(box(0.08, 0.05, 0.03, 0, 0.26, -2.19), MAT.rain);
@@ -2306,7 +2321,7 @@ export function buildF92Body(car, addPanel) {
     // out over the side ahead of the full pod, dark: the opening into the radiator)
     paint: (part, seg, z, x, y) => (part === 'join' ? 3 : seg === 6 ? 2 : y < 0.4 && seg >= 3 ? 1 : 0),
     // (the pods: flat, upright fronts with the radiators' inlets cut into them: flat slots, low down)
-    face: { tub: 0.25, hole: [0.29, 0.46, 0.11, 0.39, 0.045], depth: 0.3 },   // (the inlet: big, round-cornered, toward the inner side, as measured)
+    face: { tub: 0.24, hole: [0.27, 0.47, 0.1, 0.395, 0.04], depth: 0.34 },   // (the mouths as big as the reference's: from the tub's side nearly to the pod's outer wall)   // (the inlet: big, round-cornered, toward the inner side, as measured)
   });
   const { surfY, S } = sk;
   // AHEAD OF THE PODS, as measured off the reference between the nose and the cockpit:
