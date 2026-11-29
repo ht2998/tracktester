@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 5;
+export const BUILD = 6;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.045, 0.085, 0.14];   // metres: short, medium, long
@@ -78,9 +78,10 @@ function grassMaterial(uniforms) {
       float hgt = max(mvPosition.y - baseY, 0.0);
       float wave = sin(uTime * 1.9 - dot(mvPosition.xz, normalize(uWind + vec2(1e-4))) * 0.45);
       float flutter = sin(uTime * 7.0 + mvPosition.x * 3.1 + mvPosition.z * 2.3);
-      float bendAmt = hgt * hgt * (0.55 + 0.35 * wave) * 0.5;
-      mvPosition.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * 0.03 * length(uWind) * 0.2;
-      mvPosition.y -= bendAmt * length(uWind) * 0.25;
+      // (short tufts too: a visible lean downwind, gusting in waves across the field, and a flutter)
+      float bendAmt = min(hgt * (0.35 + 0.3 * wave) * 0.11, 0.09);
+      mvPosition.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * 0.06 * min(length(uWind), 6.0) * 0.12;
+      mvPosition.y -= bendAmt * min(length(uWind), 6.0) * 0.3;
       mvPosition = modelViewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
   };
