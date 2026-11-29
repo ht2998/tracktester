@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 118;
+export const BUILD = 119;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -748,7 +748,8 @@ export function buildF1Body(car, addPanel) {
     }
     wings.rear.add(flatDecal(0.8, 0.16, 0, 1.013, -2.24, sponsorDecal('VESPERO', '#ffffff', 1280, 256), 'top', 0.7));
   }
-  return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver };
+  const engine = vEngineBay({ cyl: 3, vDeg: 80, z0: -0.42, z1: -0.98, cy: 0.21, cam: 0xb8b8bc, turbo: true }); car.add(engine); tagShell(car, MAT);   // (the 1.5 turbo V6)
+  return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
 
 // =====================================================================
@@ -1869,9 +1870,73 @@ export function buildF20Body(car, addPanel) {
   addTo(wings.rear, box(1.04, 0.004, 0.02, 0, 0.985, -2.31, 0.42), MAT.red);                       // (the red edge on the flap)
   add(box(0.9, 0.018, 0.16, 0, 0.5, -2.45, 0.2), MAT.carbon);
   for (const s of [1, -1]) addTo(wings.rear, box(0.03, 0.4, 0.08, s * 0.08, 0.66, -2.3, -0.2), MAT.carbon);   // (its twin pillars)
-  return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver };
+  const engine = vEngineBay({ cyl: 3, vDeg: 90, z0: -0.55, z1: -1.1, cy: 0.22, cam: 0x2b2d31, turbo: true, hybrid: true }); car.add(engine); tagShell(car, MAT);   // (the 1.6 turbo hybrid V6)
+  return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
 // (a flat plate cut to an outline drawn from the side: [z, y] points; at x across)
+// A V ENGINE for the Garage's Clear (kept out of sight until then): its block, the two banks
+// at their angle with their cam covers, the intake trumpets in the V (or, on a turbo, a
+// plenum over it and a turbocharger behind), primaries to the back; on a hybrid, the motor-
+// generators and the battery under it. Its own materials, so it stays solid when the
+// bodywork goes clear
+export function vEngineBay({ cyl = 6, vDeg = 90, z0 = -0.3, z1 = -1.0, cy = 0.2, cam = 0x2b2d31, turbo = false, hybrid = false } = {}) {
+  const engine = new THREE.Group();
+  const E = {
+    alloy: new THREE.MeshStandardMaterial({ color: 0xa4a8ae, roughness: 0.5, metalness: 0.45 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xe4e7ea, roughness: 0.12, metalness: 1, side: THREE.DoubleSide }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.5, metalness: 0.6 }),
+    cam: new THREE.MeshStandardMaterial({ color: cam, roughness: 0.7, metalness: 0.2 }),
+    pipe: new THREE.MeshStandardMaterial({ color: 0xb8a58a, roughness: 0.35, metalness: 0.9 }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.4, metalness: 0.35 }),
+    orange: new THREE.MeshStandardMaterial({ color: 0xe06a10, roughness: 0.6 }),
+  };
+  const e = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = false; engine.add(o); return o; };
+  const L = z0 - z1, zc = (z0 + z1) / 2, V = (vDeg / 2) * Math.PI / 180;
+  e(new THREE.BoxGeometry(0.26, 0.15, L).translate(0, cy - 0.02, zc), E.alloy);
+  e(new THREE.BoxGeometry(0.2, 0.06, L * 0.9).translate(0, cy - 0.11, zc), E.dark);
+  for (const sx of [1, -1]) {
+    const a = sx * V, ux = Math.sin(a), uy = Math.cos(a), at = (d) => [ux * d, cy + uy * d];
+    let [x, y] = at(0.12); e(new THREE.BoxGeometry(0.12, 0.16, L).rotateZ(-a).translate(x, y, zc), E.alloy);
+    [x, y] = at(0.23); e(new THREE.BoxGeometry(0.14, 0.07, L * 0.98).rotateZ(-a).translate(x, y, zc), E.dark);
+    [x, y] = at(0.28); e(new THREE.BoxGeometry(0.11, 0.04, L * 0.94).rotateZ(-a).translate(x, y, zc), E.cam);
+    for (let c = 0; c < cyl; c++) {
+      const z = z0 - 0.06 - c * (L - 0.12) / Math.max(1, cyl - 1);
+      [x, y] = at(0.31); e(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8).rotateZ(-a).translate(x, y, z), E.dark);
+      if (!turbo) {
+        const iy = cy + uy * 0.2 + 0.05;
+        e(new THREE.CylinderGeometry(0.022, 0.018, 0.12, 14, 1, true).translate(sx * 0.05, iy + 0.06, z), E.chrome);
+      }
+      const ox = ux * 0.18 + sx * 0.08, oy = cy + uy * 0.18 - 0.02;
+      const path = new THREE.CatmullRomCurve3([new THREE.Vector3(ox, oy, z), new THREE.Vector3(ox + sx * 0.06, oy - 0.08, z - 0.05),
+        new THREE.Vector3(sx * (turbo ? 0.12 : 0.2), cy - 0.03, z1 - 0.08), new THREE.Vector3(sx * (turbo ? 0.06 : 0.2), cy + (turbo ? 0.02 : -0.02), z1 - 0.2)]);
+      e(new THREE.TubeGeometry(path, 16, 0.016, 8, false), E.pipe);
+    }
+  }
+  if (turbo) {
+    // the plenum along the V, the turbo behind the engine (its snail and the pipe up to the plenum)
+    e(new THREE.BoxGeometry(0.16, 0.08, L * 0.9).translate(0, cy + 0.27, zc), E.alloy);
+    e(new THREE.TorusGeometry(0.07, 0.035, 10, 20).rotateY(Math.PI / 2).translate(0, cy + 0.05, z1 - 0.22), E.pipe);
+    e(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 16).rotateZ(Math.PI / 2).translate(0, cy + 0.05, z1 - 0.22), E.alloy);
+    e(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 10).translate(0.08, cy + 0.12, z1 - 0.1).rotateX(0.0), E.alloy);
+  } else {
+    e(new THREE.BoxGeometry(0.18, 0.07, L * 0.95).translate(0, cy + 0.3, zc), E.carbon);
+    e(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 16).translate(0, cy + 0.42, z0 - 0.06), E.carbon);
+  }
+  if (hybrid) {
+    // the motor-generators (one on the crank at the front, one on the turbo's shaft) and the battery under the tank
+    e(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 16).rotateZ(Math.PI / 2).translate(0, cy - 0.05, z0 + 0.08), E.orange);
+    e(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 14).rotateZ(Math.PI / 2).translate(0, cy + 0.05, z1 - 0.34), E.orange);
+    e(new THREE.BoxGeometry(0.4, 0.08, 0.36).translate(0, 0.14, z0 + 0.34), E.orange);
+  }
+  e(new THREE.BoxGeometry(0.3, 0.24, 0.04).translate(0, cy + 0.05, z0 + 0.02), E.dark);
+  e(new THREE.CylinderGeometry(0.11, 0.09, 0.18, 16).rotateX(Math.PI / 2).translate(0, cy, z1 - 0.09), E.alloy);
+  engine.visible = false; engine.name = 'bay';
+  return engine;
+}
+// (a builder's bodywork tagged, so the Garage's Clear can see through it)
+function tagShell(car, MAT) {
+  for (const k of Object.keys(MAT)) if (!['suit', 'helmet', 'visor', 'seat', 'exhaust', 'rain'].includes(k) && MAT[k]?.isMaterial) MAT[k].userData.shell = true;
+}
 function plate94(pts, x, t = 0.014) {
   const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) sh.lineTo(q[0], q[1]);
   return new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -t / 2).rotateY(-Math.PI / 2).translate(x, 0, 0);
