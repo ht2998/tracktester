@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -24,11 +24,11 @@ BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
   const root = new THREE.Color(0x6f8a5a), tip = new THREE.Color(0xffffff);
-  const blades = 7;
+  const blades = 12;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
-    const width = 0.028 + Math.random() * 0.014;
+    const width = 0.013 + Math.random() * 0.006;      // (thin strands: more of them, not fatter ones)
     const height = 0.75 + Math.random() * 0.5;   // scaled by the tuft's length later
     const ox = Math.cos(angle) * 0.02, oz = Math.sin(angle) * 0.02;
     const px = Math.cos(angle + Math.PI / 2) * width / 2, pz = Math.sin(angle + Math.PI / 2) * width / 2;
