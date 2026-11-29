@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 119;
+export const BUILD = 120;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -748,7 +748,7 @@ export function buildF1Body(car, addPanel) {
     }
     wings.rear.add(flatDecal(0.8, 0.16, 0, 1.013, -2.24, sponsorDecal('VESPERO', '#ffffff', 1280, 256), 'top', 0.7));
   }
-  const engine = vEngineBay({ cyl: 3, vDeg: 80, z0: -0.42, z1: -0.98, cy: 0.21, cam: 0xb8b8bc, turbo: true }); car.add(engine); tagShell(car, MAT);   // (the 1.5 turbo V6)
+  const engine = vEngineBay({ cyl: 3, vDeg: 80, z0: -0.42, z1: -0.98, cy: 0.21, cam: 0x9a1c1c, turbo: true, twin: true }); car.add(engine); tagShell(car, MAT);   // (the 1.5 turbo V6 at 80 degrees: red cam covers, a turbo each side)
   return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
 
@@ -1870,7 +1870,7 @@ export function buildF20Body(car, addPanel) {
   addTo(wings.rear, box(1.04, 0.004, 0.02, 0, 0.985, -2.31, 0.42), MAT.red);                       // (the red edge on the flap)
   add(box(0.9, 0.018, 0.16, 0, 0.5, -2.45, 0.2), MAT.carbon);
   for (const s of [1, -1]) addTo(wings.rear, box(0.03, 0.4, 0.08, s * 0.08, 0.66, -2.3, -0.2), MAT.carbon);   // (its twin pillars)
-  const engine = vEngineBay({ cyl: 3, vDeg: 90, z0: -0.55, z1: -1.1, cy: 0.22, cam: 0x2b2d31, turbo: true, hybrid: true }); car.add(engine); tagShell(car, MAT);   // (the 1.6 turbo hybrid V6)
+  const engine = vEngineBay({ cyl: 3, vDeg: 90, z0: -0.55, z1: -1.1, cy: 0.22, cam: 0x2b2d31, turbo: true, hybrid: true, split: true }); car.add(engine); tagShell(car, MAT);   // (the 1.6 turbo hybrid V6 at 90 degrees, its turbo split front and back)
   return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
 // (a flat plate cut to an outline drawn from the side: [z, y] points; at x across)
@@ -1879,7 +1879,7 @@ export function buildF20Body(car, addPanel) {
 // plenum over it and a turbocharger behind), primaries to the back; on a hybrid, the motor-
 // generators and the battery under it. Its own materials, so it stays solid when the
 // bodywork goes clear
-export function vEngineBay({ cyl = 6, vDeg = 90, z0 = -0.3, z1 = -1.0, cy = 0.2, cam = 0x2b2d31, turbo = false, hybrid = false } = {}) {
+export function vEngineBay({ cyl = 6, vDeg = 90, z0 = -0.3, z1 = -1.0, cy = 0.2, cam = 0x2b2d31, turbo = false, hybrid = false, twin = false, split = false } = {}) {
   const engine = new THREE.Group();
   const E = {
     alloy: new THREE.MeshStandardMaterial({ color: 0xa4a8ae, roughness: 0.5, metalness: 0.45 }),
@@ -1912,12 +1912,34 @@ export function vEngineBay({ cyl = 6, vDeg = 90, z0 = -0.3, z1 = -1.0, cy = 0.2,
       e(new THREE.TubeGeometry(path, 16, 0.016, 8, false), E.pipe);
     }
   }
+  const snail = (x, y, z, r, turnY = 0) => {
+    // a turbocharger: the hot side's snail (bare metal), the cold side's (alloy), the shaft between
+    e(new THREE.TorusGeometry(r, r * 0.5, 10, 20).rotateY(Math.PI / 2 + turnY).translate(x, y, z), E.pipe);
+    e(new THREE.CylinderGeometry(r * 0.85, r * 0.85, r * 1.4, 16).rotateZ(Math.PI / 2).rotateY(turnY).translate(x, y, z), E.alloy);
+  };
   if (turbo) {
-    // the plenum along the V, the turbo behind the engine (its snail and the pipe up to the plenum)
-    e(new THREE.BoxGeometry(0.16, 0.08, L * 0.9).translate(0, cy + 0.27, zc), E.alloy);
-    e(new THREE.TorusGeometry(0.07, 0.035, 10, 20).rotateY(Math.PI / 2).translate(0, cy + 0.05, z1 - 0.22), E.pipe);
-    e(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 16).rotateZ(Math.PI / 2).translate(0, cy + 0.05, z1 - 0.22), E.alloy);
-    e(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 10).translate(0.08, cy + 0.12, z1 - 0.1).rotateX(0.0), E.alloy);
+    // the plenum along the V with its throttle bodies, fed by the charge pipes
+    e(new THREE.BoxGeometry(0.17, 0.09, L * 0.92).translate(0, cy + 0.28, zc), E.alloy);
+    for (let c = 0; c < cyl; c++) for (const sx of [1, -1]) e(new THREE.CylinderGeometry(0.022, 0.022, 0.07, 10).translate(sx * 0.05, cy + 0.21, z0 - 0.06 - c * (L - 0.12) / Math.max(1, cyl - 1)), E.dark);
+    if (twin) {
+      // (the 1980s way: a turbo each side, low and out by the back of the block, and the
+      // pipes from them up to the plenum; a pop-off valve on top of it)
+      for (const sx of [1, -1]) {
+        snail(sx * 0.27, cy - 0.02, z1 + 0.05, 0.065);
+        e(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.27, cy + 0.05, z1 + 0.12), new THREE.Vector3(sx * 0.25, cy + 0.22, zc), new THREE.Vector3(sx * 0.09, cy + 0.3, z0 - 0.1)]), 14, 0.03, 10, false), E.alloy);
+      }
+      e(new THREE.CylinderGeometry(0.03, 0.035, 0.06, 12).translate(0, cy + 0.35, zc), E.dark);
+    } else if (split) {
+      // (the hybrid way: the turbo split in two, its compressor out at the front of the
+      // engine, the turbine at the back, joined by a long shaft through the V with the
+      // motor-generator on it; the single exhaust out of the turbine, a wastegate pipe by it)
+      snail(0, cy + 0.12, z0 + 0.1, 0.07);
+      snail(0, cy + 0.08, z1 - 0.14, 0.075);
+      e(new THREE.CylinderGeometry(0.012, 0.012, L + 0.22, 8).rotateX(Math.PI / 2).translate(0, cy + 0.1, zc - 0.02), E.chrome);
+      e(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 16).rotateX(Math.PI / 2).translate(0, cy + 0.1, zc), E.orange);
+      e(new THREE.CylinderGeometry(0.05, 0.055, 0.22, 14, 1, true).rotateX(Math.PI / 2 - 0.15).translate(0, cy + 0.12, z1 - 0.32), E.pipe);
+      e(new THREE.CylinderGeometry(0.022, 0.022, 0.2, 10, 1, true).rotateX(Math.PI / 2 - 0.15).translate(0.08, cy + 0.12, z1 - 0.3), E.pipe);
+    } else snail(0, cy + 0.05, z1 - 0.22, 0.07);
   } else {
     e(new THREE.BoxGeometry(0.18, 0.07, L * 0.95).translate(0, cy + 0.3, zc), E.carbon);
     e(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 16).translate(0, cy + 0.42, z0 - 0.06), E.carbon);
