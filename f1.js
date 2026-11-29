@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 123;
+export const BUILD = 124;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -940,6 +940,9 @@ function sweptSkin(car, addPanel, add, PAINT, cfg) {
       const g = mirrorX(skin(rows, part), s); sheet.push(g);
       const m = new THREE.Mesh(g, PAINT); m.castShadow = true; m.receiveShadow = true; car.add(m); addPanel(m);
     }
+    // THE RADIATOR at the back of each pod's duct: a core of fine fins and tubes (a drawn
+    // texture), set at a slant as real ones are, so the mouth looks into a real radiator
+    const radMat = radiatorMaterial();
     // A FLAT-FRONTED POD (cfg.face): its front an upright face, from the tub's side out,
     // with the radiator's inlet a real hole in it, a dark duct behind and the radiator at the back
     if (cfg.face) {
@@ -963,7 +966,7 @@ function sweptSkin(car, addPanel, add, PAINT, cfg) {
       rows.forEach((row) => row.push(row[0]));
       car.add(new THREE.Mesh(mirrorX(grid(rows, loop.length), s), duct));
       const rad = new THREE.Shape(); loop.forEach((p, i) => { const q = inset(p); if (i) rad.lineTo(q[0], q[1]); else rad.moveTo(q[0], q[1]); });
-      add(mirrorX(new THREE.ShapeGeometry(rad).translate(0, 0, z1), s), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }), false);
+      add(mirrorX(slantRad(new THREE.ShapeGeometry(rad), z1), s), radMat, false);
     }
     // the mouth: a dark duct back into the pod, the radiator at the back of it
     if (!cfg.face) { const r = rowsB[0].pts, z0 = rowsB[0].z, z1 = z0 - (cfg.duct ?? 0.32);
@@ -976,7 +979,7 @@ function sweptSkin(car, addPanel, add, PAINT, cfg) {
       rows.forEach((row) => row.push(row[0]));
       car.add(new THREE.Mesh(mirrorX(grid(rows, loop.length), s), duct));
       const sh = new THREE.Shape(); loop.forEach((p, i) => { const q = inset(p, 0.8); if (i) sh.lineTo(q[0], q[1]); else sh.moveTo(q[0], q[1]); });
-      add(mirrorX(new THREE.ShapeGeometry(sh).translate(0, 0, z1), s), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide }), false); }
+      add(mirrorX(slantRad(new THREE.ShapeGeometry(sh), z1), s), radMat, false); }
     // the back end closed off round the gearbox
     { const r = rowsB[rowsB.length - 1], sh = new THREE.Shape(); sh.moveTo(0, r.pts[0][1]); for (const p of r.pts) sh.lineTo(p[0], p[1]);
       add(mirrorX(new THREE.ShapeGeometry(sh).translate(0, 0, r.z), s), PAINT[3], false); }
@@ -1899,6 +1902,30 @@ export function buildF20Body(car, addPanel) {
   return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
 // (a flat plate cut to an outline drawn from the side: [z, y] points; at x across)
+// A RADIATOR CORE's look: fine vertical fins, the tubes across them every few millimetres (a
+// small drawn texture repeated), dark alloy; shared by every car's pods
+let _radMat = null;
+function radiatorMaterial() {
+  if (_radMat) return _radMat;
+  let map = null;
+  if (typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+    g.fillStyle = '#1c1e21'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#4a4e54'; for (let x = 0; x < 64; x += 4) g.fillRect(x, 0, 1, 64);       // the fins
+    g.fillStyle = '#5c6066'; for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 3);     // the tubes
+    map = new THREE.CanvasTexture(cv); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 1);
+  }
+  _radMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughness: 0.55, metalness: 0.6, side: THREE.DoubleSide });
+  return _radMat;
+}
+// (the core's face, UVs in metres so the fins come out the right size, leant back at its z)
+function slantRad(g, z) {
+  const p = g.attributes.position, uv = [];
+  if (!p) return g;
+  for (let i = 0; i < p.count; i++) { uv.push(p.getX(i) / 0.06, p.getY(i) / 0.06); p.setZ(i, z + Math.max(0, p.getY(i) - 0.1) * 0.25); }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return g;
+}
 // A V ENGINE for the Garage's Clear (kept out of sight until then): its block, the two banks
 // at their angle with their cam covers, the intake trumpets in the V (or, on a turbo, a
 // plenum over it and a turbocharger behind), primaries to the back; on a hybrid, the motor-
@@ -2315,12 +2342,25 @@ export function buildF92Body(car, addPanel) {
       return out; };
     const rings = F92AIR.map(ring), M = rings[0].length, pos = [], idx = [];
     for (const rg of rings) for (const p of rg) pos.push(...p);
-    for (let a = 0; a < rings.length - 1; a++) for (let k = 0; k < M - 1; k++) { const p = a * M + k, q = p + M; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+    for (let a = 0; a < rings.length - 1; a++) for (let k = 0; k < M - 1; k++) { const p = a * M + k, q = p + M; idx.push(p, p + 1, q, p + 1, q + 1, q); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(g, MAT.blue);
-    // (the mouth: the front ring, a little in, filled dark)
-    const sh = new THREE.Shape(rings[0].map(([x, y]) => new THREE.Vector2(x * 0.82, 0.52 + (y - 0.52) * 0.9 + 0.03)));
-    add(new THREE.ShapeGeometry(sh).translate(0, 0, F92AIR[0][0] + 0.002), MAT.dark, false);
+    // (the mouth: hollow, a dark duct from a lip just inside the front ring back into the tower,
+    // down to the engine; its lip the tower's own skin turned in)
+    const inn = (p, k) => [p[0] * k, 0.56 + (p[1] - 0.56) * k];
+    const front = rings[0].filter(([, y]) => y > 0.58), zf = F92AIR[0][0];
+    const dRows = [front.map((p) => [p[0], p[1], zf]), front.map((p) => [...inn(p, 0.86), zf - 0.01]), front.map((p) => [...inn(p, 0.7), zf - 0.3])];
+    const dp = [], di = [], N = front.length;
+    dRows.forEach((row) => row.forEach((p) => dp.push(...p)));
+    for (let a = 0; a < 2; a++) for (let k = 0; k < N - 1; k++) { const p = a * N + k, q = p + N; di.push(p, q, p + 1, p + 1, q, q + 1); }
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setIndex(di); dg.computeVertexNormals();
+    const lip = dg.clone(); lip.setIndex(di.slice(0, (N - 1) * 6));
+    car.add(new THREE.Mesh(lip, MAT.blue));
+    const duct = dg.clone(); duct.setIndex(di.slice((N - 1) * 6));
+    car.add(new THREE.Mesh(duct, new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.85, side: THREE.DoubleSide })));
+    const back = new THREE.Shape(dRows[2].map(([x, y]) => new THREE.Vector2(x, y)));
+    car.add(new THREE.Mesh(new THREE.ShapeGeometry(back).translate(0, 0, zf - 0.3), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9, side: THREE.DoubleSide })));
+    // (the tower's own front, round the mouth: open; the front ring is the lip)
   }
   // the gearbox, the rain light, exhausts out low at the back over the diffuser
   add(box(0.22, 0.2, 0.42, 0, 0.22, -1.55), MAT.carbon);
