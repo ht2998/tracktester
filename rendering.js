@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 142;
+const BUILD = 144;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -694,15 +694,16 @@ fenderMat.side = THREE.DoubleSide;
 // WHICH CAR: the Caterham or the TT-88 (f1.js). It's settled when the game
 // starts (picking another car restarts the game), so every part of the
 // game (wheels, brakes, suspension, tyres, damage, cameras) is built for it.
-const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'p70', 'p91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
+const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'p70', 'p91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
 const IS_F05 = CAR_KIND === 'f05';        // (the TT-05: the 2005-style V10 car)
 const IS_F20 = CAR_KIND === 'f20';        // (the TTF-20: the 2020-style hybrid car)
+const IS_F76 = CAR_KIND === 'f76';        // (the TTF-76: the 1976 flat-12, five gears through a lever)
 const IS_F72 = CAR_KIND === 'f72';        // (the TTF-72: the 1972 wedge, a V8 and five gears through a lever)
 const IS_F94 = CAR_KIND === 'f94' || CAR_KIND === 'f92';   // (the TT-94, the 1994-style V12 car; and the TTF-92, laid out the same: driver forward, paddles)
 const IS_P70 = CAR_KIND === 'p70';        // (the TTP-70: the 1970 flat-12 prototype; closed, the driver on the right)
 const IS_P91 = CAR_KIND === 'p91';        // (the TTP-91: the 1991 four-rotor Group C car; closed, the driver on the right)
 const CLOSED_RHD = IS_P70 || IS_P91;
-const IS_F1 = CAR_KIND === 'f1' || IS_F72 || IS_F05 || IS_F20 || IS_F94 || IS_P70 || IS_P91;    // (the race cars built like the single-seaters: wings, slicks, the cockpit, the lot)
+const IS_F1 = CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F05 || IS_F20 || IS_F94 || IS_P70 || IS_P91;    // (the race cars built like the single-seaters: wings, slicks, the cockpit, the lot)
 const PADDLES = IS_F05 || IS_F20 || IS_F94;
 // what this car has: the single-seaters have neither headlights nor a horn
 // (their buttons and keys aren't there); the long-distance cars and the road car have both
@@ -720,6 +721,10 @@ const WHEEL_WIDTHS = LAYOUT ? [LAYOUT[0][2] / 0.36, LAYOUT[1][2] / 0.36, LAYOUT[
 const TRACK_HALF = LAYOUT ? LAYOUT[0][0] : 0.68;   // half the distance between left and right wheels
 const FRONT_AXLE = LAYOUT ? LAYOUT[0][1] : 1.1;
 const REAR_AXLE = LAYOUT ? LAYOUT[2][1] : -1.1;
+// (each wheel's own size: a car can have smaller fronts (the 1970s: 20-inch fronts, 26-inch
+// rears); per physics tyre FL, FR, RL, RR; the rears are WHEEL_RADIUS)
+const FRONT_RADIUS = LAYOUT?.[0][3] ?? WHEEL_RADIUS;
+const WR = [FRONT_RADIUS, FRONT_RADIUS, WHEEL_RADIUS, WHEEL_RADIUS];
 
 function part(geometry, material, x, y, z) {
   const mesh = new THREE.Mesh(geometry, material);
@@ -1224,11 +1229,12 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile, redline: CATERHAM.red
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72, ...(IS_F05 || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76, ...(IS_F05 || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_P91 ? -0.155 : -0.27, IS_P91 ? 0.06 : -0.08, IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_F94 && f1Cockpit) f1Cockpit.group.position.z = F94_DRIVER_DZ;
-if (IS_F72 && f1Cockpit) f1Cockpit.group.position.set(0, 0.06, F72_DRIVER_DZ);     // (the TTF-72's: sat up high)
+if (IS_F72 && f1Cockpit) f1Cockpit.group.position.set(0, 0.06, F72_DRIVER_DZ);
+if (IS_F76 && f1Cockpit) f1Cockpit.group.position.set(0, 0.04, 0.12);     // (the TTF-76's)     // (the TTF-72's: sat up high)
 if (CAR_KIND === 'f1' && f1Cockpit) f1Cockpit.group.position.set(0, -0.02, F88_DRIVER_DZ);     // (the TTF-88's too)
 if (IS_F20 && f1Cockpit) f1Cockpit.group.position.set(0, 0.04, F20_DRIVER_DZ);     // (and the TTF-20's further still, a little higher)     // (the TTF-94's driver sits further forward, as the real car's)     // (the TT-05 changes gear on paddles)
 const washerBody = WASHER ? buildWasher(carModel.car) : null;
@@ -1655,8 +1661,8 @@ scene.add(carModel.car);
 
 // Where each wheel sits on the car: [x, y, z, isFront]
 const WHEELS = [
-  [-TRACK_HALF, WHEEL_RADIUS, FRONT_AXLE, true],
-  [TRACK_HALF, WHEEL_RADIUS, FRONT_AXLE, true],
+  [-TRACK_HALF, FRONT_RADIUS, FRONT_AXLE, true],
+  [TRACK_HALF, FRONT_RADIUS, FRONT_AXLE, true],
   [-TRACK_HALF, WHEEL_RADIUS, REAR_AXLE, false],
   [TRACK_HALF, WHEEL_RADIUS, REAR_AXLE, false],
 ];
@@ -1674,7 +1680,7 @@ const ONE = new THREE.Vector3(1, 1, 1);
 // Which physics tyre (FL, FR, RL, RR) each drawn wheel is (+x is the car's left)
 const physicsWheel = (x, isFront) => (isFront ? 0 : 2) + (x > 0 ? 0 : 1);
 const tyreSquash = [1, 1, 1, 1];   // per physics tyre: 1 = round, lower = squashed flat
-const tyreHub = [WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_RADIUS, WHEEL_RADIUS];   // how high each hub is off the road
+const tyreHub = [...WR];   // how high each hub is off the road
 const squashMatrix = new THREE.Matrix4();
 const spinMatrix = new THREE.Matrix4();
 
@@ -1799,8 +1805,8 @@ function updateWheels(steer, spin) {
     }
     // A bare rim grinds down: smaller and smaller as it wears
     const pi = physicsWheel(x, isFront);
-    const rimScale = tyre.rim ? Math.min(1, (WHEEL_RADIUS - physics.tyreSink[pi]) / (WHEEL_RADIUS * 0.62)) : 1;
-    wheelScale.set(WHEEL_WIDTHS[i], rimScale, rimScale);
+    const rimScale = tyre.rim ? Math.min(1, (WR[pi] - physics.tyreSink[pi]) / (WR[pi] * 0.62)) : 1, sizeK = WR[pi] / WHEEL_RADIUS;
+    wheelScale.set(WHEEL_WIDTHS[i], rimScale * sizeK, rimScale * sizeK);
     // The rim's face (with its spokes and wheel nuts) points out on both
     // sides: the right-hand wheels are the same rim turned round
     const turnRound = x < 0;
@@ -1837,11 +1843,11 @@ function updateWheels(steer, spin) {
         // The tyre reaches from the road up to its (possibly shrunken) top,
         // always round the hub, so the rim never pokes out of it: a
         // shredding tyre gets smaller all round, and the hub drops with it
-        const outer = WHEEL_RADIUS * shrink;
-        const hubUp = Math.max(WHEEL_RADIUS * 0.64, Math.min(outer, tyreHub[pi]));
+        const outer = WR[pi] * shrink;
+        const hubUp = Math.max(WR[pi] * 0.64, Math.min(outer, tyreHub[pi]));
         const tall = (hubUp + outer) / (2 * WHEEL_RADIUS);
         squashMatrix.makeScale(WHEEL_WIDTHS[i] * (1 + bulge * 0.35) * (tyre.blown ? 1 + (Math.random() - 0.5) * 0.06 : 1),
-          tall, (1 + bulge * 0.6) * shrink).multiply(spinMatrix);
+          tall, (1 + bulge * 0.6) * shrink * sizeK).multiply(spinMatrix);
         squashMatrix.setPosition(x, wheelPos.y + (outer - hubUp) / 2, z);
         carModel.tyres.setMatrixAt(i, squashMatrix);
         tyreLooks.setMatrixAt(i, squashMatrix);
@@ -1896,9 +1902,9 @@ function fitBodyToTyres(dt) {
   for (let i = 0; i < 4; i++) {
     wheelLift[i] = body.travel[i] - (look ? (i < 2 ? look.dF : look.dR) : 0);   // how far the wheel has moved up into the body (and the tuned height: a lowered body has its wheels further up into it)
     // how squashed each tyre must be to reach the road (flat tyres)
-    const hubHeight = WHEEL_RADIUS - physics.tyreSink[i];
+    const hubHeight = WR[i] - physics.tyreSink[i];
     tyreHub[i] = hubHeight;
-    tyreSquash[i] = Math.max(0.62, Math.min(1, (hubHeight + WHEEL_RADIUS) / (2 * WHEEL_RADIUS)));
+    tyreSquash[i] = Math.max(0.62, Math.min(1, (hubHeight + WR[i]) / (2 * WR[i])));
   }
 }
 
@@ -2413,7 +2419,7 @@ function setDetailCrush(on) {
   crushFrame = on ? makeCrushFrame() : null;
   clearDents();                                                               // (starts fresh, the new way)
 }
-const NOSE_TIP = IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : 2.52, NOSE_BASE = IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : 1.15;
+const NOSE_TIP = IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : 1.15;
 const bodyOriginals = new Map();
 // (each panel's box on the car, so a hit only reshapes the panels it reaches)
 const panelBoxes = new Map();
@@ -4247,7 +4253,7 @@ const F1_VIEWS = CLOSED_RHD ? {
   bonnet: { spot: new THREE.Vector3(0, 0.8, 1.6), pitch: -0.07 },
   cockpit: { spot: new THREE.Vector3(0, 0.95, 0.02 + F20_DRIVER_DZ), pitch: -0.25 },
   tcam: { spot: new THREE.Vector3(0, 1.24, 0.1), pitch: -0.1 },
-} : IS_F72 ? {
+} : (IS_F72 || IS_F76) ? {
   // (the TTF-72: him sat up high in the slim tub; the T-cam on the airbox's top)
   bonnet: { spot: new THREE.Vector3(0, 0.5, 1.5), pitch: -0.05 },
   cockpit: { spot: new THREE.Vector3(0, 0.92, 0.02 + F72_DRIVER_DZ), pitch: -0.22 },
@@ -4302,7 +4308,7 @@ function refreshEngineList() {
   hud.setEngines(list, engineKey);
 }
 function setCar(kind, engine) {
-  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'p70', 'p91'].includes(kind) ? kind : 'caterham';
+  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'p70', 'p91'].includes(kind) ? kind : 'caterham';
   const key = ENGINES[engine] ? engine : STOCK_ENGINE[kind];
   if (kind !== CAR_KIND) {
     // another car: save it and start the game again with it (so everything
@@ -4686,7 +4692,7 @@ function updateDriverEscape(dt) {
   if (bigHitT > 0.5) bigHitDone = false;
   if (!driverOut && how) {
     // out on the side away from the track
-    const seat = carModel.car.localToWorld(new THREE.Vector3(IS_F1 ? 0 : -0.18, 0, IS_F1 ? -0.1 + (IS_F94 ? F94_DRIVER_DZ : IS_F72 ? F72_DRIVER_DZ : IS_F20 ? F20_DRIVER_DZ : CAR_KIND === 'f1' ? F88_DRIVER_DZ : IS_P70 ? P70_DRIVER_DZ : 0) : -0.45));
+    const seat = carModel.car.localToWorld(new THREE.Vector3(IS_F1 ? 0 : -0.18, 0, IS_F1 ? -0.1 + (IS_F94 ? F94_DRIVER_DZ : IS_F72 ? F72_DRIVER_DZ : IS_F76 ? 0.12 : IS_F20 ? F20_DRIVER_DZ : CAR_KIND === 'f1' ? F88_DRIVER_DZ : IS_P70 ? P70_DRIVER_DZ : 0) : -0.45));
     const person = new PersonFigure(driverMats, 0);
     scene.add(person.root);
     let ax = Math.cos(physics.heading), az = -Math.sin(physics.heading);    // (the car's left)

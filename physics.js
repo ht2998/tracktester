@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 31;
+export const BUILD = 32;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1375,7 +1375,7 @@ export class CarPhysics {
     // If something else moved the car (a reset, a crash, the start line),
     // set the wheels turning at the road speed
     if (!W4.synced || Math.abs(this.vx - W4.lastVx) > 2.5) {
-      for (let i = 0; i < 4; i++) W4.omega[i] = this.vx / s.wheelRadius;
+      for (let i = 0; i < 4; i++) W4.omega[i] = this.vx / (i < 2 ? (s.frontWheelRadius || s.wheelRadius) : s.wheelRadius);
       W4.synced = true;
     }
 
@@ -1684,7 +1684,7 @@ export class CarPhysics {
     // wheel starts to lock; without it, ask too much and the wheel locks
     // (a locked front can't steer). The handbrake locks the rears. ---
     const brakeTorque = [0, 0, 0, 0];
-    const perFront = brakePedal * s.brakeForce * s.brakeBias / 2 * s.wheelRadius;
+    const perFront = brakePedal * s.brakeForce * s.brakeBias / 2 * (s.frontWheelRadius || s.wheelRadius);
     const perRear = brakePedal * s.brakeForce * (1 - s.brakeBias) / 2 * s.wheelRadius;
     brakeTorque[0] = brakeTorque[1] = perFront;
     brakeTorque[2] = brakeTorque[3] = perRear;
@@ -1799,10 +1799,11 @@ export class CarPhysics {
         const t = this.tyres[i];
         const gone = t.detached;
         const om = W4.omega[i];
+        const Ri = i < 2 ? (s.frontWheelRadius || R) : R;     // (the fronts can be smaller: 1970s cars ran 20-inch fronts, 26-inch rears)
         // slip ratio and slip angle (gently limited at walking pace so the
         // tyres don't jitter when the car is nearly stopped)
         const ref = Math.max(Math.abs(vLong), 2);
-        const kappa = gone ? 0 : (om * R - vLong) / ref;
+        const kappa = gone ? 0 : (om * Ri - vLong) / ref;
         const tanA = vLat / ref;
         const aPeak = shape.alpha / Math.max(0.35, soft[i]);       // a soft (deflated) tyre needs more angle to grip
         const sx = kappa / shape.kappa, sy = tanA / Math.tan(aPeak);
@@ -1841,8 +1842,8 @@ export class CarPhysics {
         const inertia = i < 2 ? s.wheelInertiaFront : s.wheelInertiaRear + (coupled ? 0.5 * (s.engineInertia ?? 0.12) * ratio * ratio : 0);
         // (worked out 'implicitly': the road pushes back on the wheel the
         // faster it spins, so this stays steady even at walking pace)
-        const grab = gone ? 0 : Fmax * (blendC * Bn) * R / (shape.kappa * ref);
-        let newOm = om + ((drive - fLong * R) / inertia) * h2 / (1 + (grab * R / inertia) * h2);
+        const grab = gone ? 0 : Fmax * (blendC * Bn) * Ri / (shape.kappa * ref);
+        let newOm = om + ((drive - fLong * Ri) / inertia) * h2 / (1 + (grab * Ri / inertia) * h2);
         // brakes (ABS eases each wheel on its own)
         let bt = brakeTorque[i];
         if (absLevel > 0 && bt > 0 && Math.abs(vLong) > 2) {
@@ -1858,7 +1859,7 @@ export class CarPhysics {
         const stop = (bt / inertia) * h2;
         if (Math.abs(newOm) <= stop) newOm = 0;                    // held still: locked
         else { newOm -= Math.sign(newOm) * stop; this.brakeHeat[i] += bt * Math.abs(newOm) * h2; }   // (the disc heats as it slows the wheel; a locked wheel's disc doesn't)
-        if (gone) newOm = vLong / R;
+        if (gone) newOm = vLong / Ri;
         W4.omega[i] = newOm;
         W4.kappa[i] = kappa;
         // the force on the car, turned from the wheel's direction to the car's
