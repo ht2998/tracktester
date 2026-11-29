@@ -16,7 +16,7 @@ import { setTouch, tap } from './input.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 export function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
@@ -120,11 +120,11 @@ const STYLE = `
    shift down below (or swipe up / down on a pedal: it stays pressed) */
 #touch .t-pedalbox { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 #touch .t-pedals { display: flex; gap: 0; touch-action: none; align-items: flex-end; }
-#touch .t-pedals .t-btn { pointer-events: none; }
 #touch .t-brake { width: 84px; height: 82px; border-radius: 14px 0 0 14px; }
 #touch .t-gas { width: 92px; height: 96px; border-radius: 0 14px 14px 0; align-self: flex-end; }
 #touch .t-shiftbar { height: 38px; font-size: 20px; width: 100%; }
 #touch .t-shiftbar.hidden { display: none; }
+#touch .t-pedalbox .t-btn { pointer-events: none; }
 #touch .t-shift { width: 44px; height: 44px; font-size: 22px; }
 #touch .t-shift.hidden { visibility: hidden; }
 #touch .t-hand { width: 92px; height: 40px; }
@@ -388,52 +388,53 @@ export class TouchControls {
     this.steerBox.addEventListener('lostpointercapture', release);
   }
 
-  // THE PEDALS: every finger on the strip is on whichever pedal it's over now (so sliding
-  // across from brake to gas, or back, is seamless); on manual a swipe up shifts up and a
-  // swipe down shifts down, the pedal under the finger still pressed; the bars above and
-  // below shift too, and count as the gas (up) and the brake (down) while held
+  // THE PEDALS (four buttons: shift up, brake, gas, shift down; each pressed on its own):
+  // a finger's pedal is whichever of brake or gas it's over (slide across without lifting);
+  // slide it on up onto shift up, or down onto shift down, and it shifts, its pedal still
+  // pressed. A finger that starts on a shift button only shifts
   setupPedals() {
     const box = document.createElement('div'); box.className = 't-pedalbox';
     const strip = document.createElement('div'); strip.className = 't-pedals';
     this.brakeEl = document.createElement('div'); this.brakeEl.className = 't-btn t-brake'; this.brakeEl.textContent = 'Brake';
     this.gasEl = document.createElement('div'); this.gasEl.className = 't-btn t-gas'; this.gasEl.textContent = 'Gas';
     strip.append(this.brakeEl, this.gasEl);
-    const bar = (label, dir) => { const b = document.createElement('div'); b.className = 't-btn t-shiftbar small'; b.textContent = label; b.setAttribute('role', 'button'); b.setAttribute('aria-label', dir > 0 ? 'Shift up' : 'Shift down'); return b; };
-    this.upBtn = bar('▲ shift up', 1); this.downBtn = bar('▼ shift down', -1);
+    const bar = (label, name) => { const b = document.createElement('div'); b.className = 't-btn t-shiftbar small'; b.textContent = label; b.setAttribute('aria-label', name); return b; };
+    this.upBtn = bar('▲ shift up', 'Shift up'); this.downBtn = bar('▼ shift down', 'Shift down');
     box.append(this.upBtn, strip, this.downBtn);
-    const fingers = new Map();      // pointer → { on: 'gas' | 'brake', y }
+    box.style.touchAction = 'none';
+    for (const el of [this.upBtn, this.brakeEl, this.gasEl, this.downBtn]) el.style.pointerEvents = 'none';
+    const fingers = new Map();      // pointer → { pedal: 'gas' | 'brake' | null, zone }
+    const zoneAt = (e) => {
+      const hit = (el) => { if (el.classList.contains('hidden')) return false; const r = el.getBoundingClientRect(); return e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top && e.clientY <= r.bottom; };
+      if (hit(this.upBtn)) return 'up';
+      if (hit(this.downBtn)) return 'down';
+      const rb = this.brakeEl.getBoundingClientRect(), up = this.upBtn.classList.contains('hidden') ? -Infinity : this.upBtn.getBoundingClientRect().bottom;
+      if (e.clientY < up) return 'up';
+      if (!this.downBtn.classList.contains('hidden') && e.clientY > this.downBtn.getBoundingClientRect().top) return 'down';
+      return e.clientX > rb.right ? 'gas' : 'brake';
+    };
     const sync = () => {
-      let g = 0, b = 0;
-      for (const f of fingers.values()) { if (f.on === 'gas') g = 1; else b = 1; }
+      let g = 0, b = 0, u = false, d = false;
+      for (const f of fingers.values()) { if (f.pedal === 'gas') g = 1; if (f.pedal === 'brake') b = 1; if (f.zone === 'up') u = true; if (f.zone === 'down') d = true; }
       this.state.throttle = g; this.state.brake = b;
       this.gasEl.classList.toggle('down', !!g); this.brakeEl.classList.toggle('down', !!b);
+      this.upBtn.classList.toggle('down', u); this.downBtn.classList.toggle('down', d);
       setTouch(this.state);
     };
-    const over = (e) => { const r = this.brakeEl.getBoundingClientRect(); return e.clientX > r.right ? 'gas' : 'brake'; };
-    strip.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); strip.setPointerCapture(e.pointerId);
-      fingers.set(e.pointerId, { on: over(e), y: e.clientY }); sync();
+    const enter = (f, zone) => {
+      if (zone === f.zone) return;
+      f.zone = zone;
+      if (zone === 'up') tap('shiftUp');
+      else if (zone === 'down') tap('shiftDown');
+      else f.pedal = zone;                 // (over a pedal: that pedal; over a shift button: the pedal it came from, still held)
+    };
+    box.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); box.setPointerCapture(e.pointerId);
+      const f = { pedal: null, zone: null }; fingers.set(e.pointerId, f); enter(f, zoneAt(e)); sync();
     });
-    strip.addEventListener('pointermove', (e) => {
-      const f = fingers.get(e.pointerId); if (!f) return;
-      const now = over(e); if (now !== f.on) { f.on = now; sync(); }
-      if (this.manual) {
-        const dy = e.clientY - f.y;
-        if (dy < -38) { tap('shiftUp'); f.y = e.clientY; this.flash(this.upBtn); }
-        else if (dy > 38) { tap('shiftDown'); f.y = e.clientY; this.flash(this.downBtn); }
-      }
-    });
+    box.addEventListener('pointermove', (e) => { const f = fingers.get(e.pointerId); if (!f) return; const z = zoneAt(e); if (z !== f.zone) { enter(f, z); sync(); } });
     const lift = (e) => { if (fingers.delete(e.pointerId)) sync(); };
-    strip.addEventListener('pointerup', lift); strip.addEventListener('pointercancel', lift); strip.addEventListener('lostpointercapture', lift);
-    for (const [b, dir] of [[this.upBtn, 1], [this.downBtn, -1]]) {
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down');
-        tap(dir > 0 ? 'shiftUp' : 'shiftDown');
-        fingers.set(e.pointerId, { on: dir > 0 ? 'gas' : 'brake', y: e.clientY }); sync();
-      });
-      const up = (e) => { b.classList.remove('down'); lift(e); };
-      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
-    }
+    box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('lostpointercapture', lift);
     this.releasePedals = () => { fingers.clear(); sync(); };
     return box;
   }
