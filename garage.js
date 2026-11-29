@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 39;
+export const BUILD = 40;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -27,6 +27,7 @@ export const SECTIONS = [
       C('TTF-76', 1976, '3.0 flat-12, the gearbox across the car, a tall airbox', 'f76'),
       C('TTF-77', 1977, 'Six wheels: four small ones at the front'),
       C('TTF-78', 1978, 'Ground effect: the whole car a wing'),
+      C('TTF-78F', 1978, 'The fan car: a fan sucks it down at any speed', 'f78'),
       C('TTF-83', 1983, 'Arrow-shaped turbo four, refuelled mid-race'),
       C('TTF-86', 1986, 'Twin-turbo V6, over 1,000 bhp in qualifying'),
       C('TTF-88', 1988, 'Turbo era, 1.5 V6: won all but one race', 'f1'),
@@ -175,6 +176,7 @@ export const CAR_INFO = {
   f05: { name: 'TTF-05', year: 2005, cat: 'Formula', drive: 'Rear-wheel drive' },
   f72: { name: 'TTF-72', year: 1972, cat: 'Formula', drive: 'Rear-wheel drive' },
   f76: { name: 'TTF-76', year: 1976, cat: 'Formula', drive: 'Rear-wheel drive' },
+  f78: { name: 'TTF-78F', year: 1978, cat: 'Formula', drive: 'Rear-wheel drive' },
   f94: { name: 'TTF-94', year: 1994, cat: 'Formula', drive: 'Rear-wheel drive' },
   f92: { name: 'TTF-92', year: 1992, cat: 'Formula', drive: 'Rear-wheel drive' },
   f20: { name: 'TTF-20', year: 2020, cat: 'Formula', drive: 'Rear-wheel drive' },
@@ -664,6 +666,6 @@ export class Garage {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const THUMB_KEY = 'tracktester-thumb-29-';   // (a new number when a car's looks change)
+const THUMB_KEY = 'tracktester-thumb-30-';   // (a new number when a car's looks change)
 const FAR = new THREE.Vector3(1e5, 0, 1e5);
 const SIZE = new THREE.Vector2();

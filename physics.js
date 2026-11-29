@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 32;
+export const BUILD = 33;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1708,7 +1708,9 @@ export class CarPhysics {
     const Lr = s.cgToRear, Lf = s.cgToFront, tH = s.trackHalf, R = s.wheelRadius;
     const staticF = m * G * Lr / (Lf + Lr) / 2, staticR = m * G * Lf / (Lf + Lr) / 2;
     const aero = s.downforce * this.vx * this.vx;
-    const aeroF = aero * s.downforceFront / 2 * (1 - this.aeroLoss.front), aeroR = aero * (1 - s.downforceFront) / 2 * (1 - this.aeroLoss.rear);
+    // (a FAN car: the fan, geared to the engine, sucks it down by the square of the revs, at any speed)
+    const fanF = s.fan ? s.fan * Math.pow(Math.min(1.05, this.rpm / s.redline), 2) * (this.engineDead ? 0 : 1) : 0;
+    const aeroF = (aero * s.downforceFront + fanF * (s.fanFront ?? 0.4)) / 2 * (1 - this.aeroLoss.front), aeroR = (aero * (1 - s.downforceFront) + fanF * (1 - (s.fanFront ?? 0.4))) / 2 * (1 - this.aeroLoss.rear);
     // Steering: the inside front wheel turns a little more (Ackermann)
     // plus any bend from a crash
     const ack = 0.12 * d * Math.abs(d) / Math.max(1e-3, s.maxSteer);
