@@ -18,10 +18,10 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const held = new Set();      // keys being held down right now
-const tapped = new Set();    // one-off presses waiting to be used
+const tapped = new Map();    // one-off presses waiting to be used (how many of each)
 
 // One-off keys and the action each one triggers
 const TAP_KEYS = {
@@ -52,7 +52,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
   if (!GAME_KEYS.has(e.code)) return;
   e.preventDefault();                 // stop arrows and space scrolling the page
-  if (!e.repeat && TAP_KEYS[e.code]) tapped.add(TAP_KEYS[e.code]);
+  if (!e.repeat && TAP_KEYS[e.code]) tap(TAP_KEYS[e.code]);
   held.add(e.code);
 });
 
@@ -72,7 +72,7 @@ export function setTouch(values) {
 }
 // A touch button's one-off action (shift, reverse, camera, reset, mute, lights)
 export function tap(name) {
-  tapped.add(name);
+  tapped.set(name, (tapped.get(name) || 0) + 1);     // (every press counts: three taps, three goes)
 }
 
 // Keys (and the phone's pedal buttons) are on or off, but a foot isn't: the throttle
@@ -118,9 +118,8 @@ export function readControls() {
 
 // Returns true once for each tap of a one-off key (see TAP_KEYS)
 export function wasTapped(name) {
-  if (tapped.has(name)) {
-    tapped.delete(name);
-    return true;
-  }
-  return false;
+  const n = tapped.get(name) || 0;
+  if (!n) return false;
+  if (n > 1) tapped.set(name, n - 1); else tapped.delete(name);
+  return true;
 }

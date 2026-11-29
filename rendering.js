@@ -63,7 +63,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 136;
+const BUILD = 137;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5384,7 +5384,22 @@ function returnToTrack() {
 // paused" waits with a Continue button. Picking something from the phone
 // menu (Back on track, Reset car...) carries on by itself.
 // (In multiplayer, later: the others carry on; only you are frozen.)
-let gamePaused = false, pauseDraw = false;
+let gamePaused = false, pauseDraw = false, lastHudArgs = null;
+const CAMERA_NAMES = { chase: 'Chase', close: 'Close chase', bonnet: 'Bonnet', turret: 'Turret', cockpit: 'Cockpit', tcam: 'T-cam', showroom: 'Showroom', spectator: 'Spectator' };
+// While paused: what's changed in the menus takes effect and shows straight away (camera,
+// sound, lights, racing line, gearbox and the rest), and every press counts, not just the last
+function pausedMenus() {
+  let changed = false;
+  while (wasTapped('camera')) { switchCamera(); changed = true; }
+  while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
+  const lightsHere = HAS_LIGHTS || heavyMode;
+  while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; } }
+  while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
+  while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }
+  if (lastHudArgs) hud.update({ ...lastHudArgs, transmission: physics.transmission, assists: physics.assists, gearLabel: heavyMode ? heavyPhys.gearLabel : physics.gearLabel, lights: lightsMode, lightsAuto: lightsSetting === 1 });
+  touchUI?.update({ transmission: physics.transmission, gearLabel: physics.gearLabel, muted: engineSound.muted, lights: lightsSetting, racingLine: racing ? racingLineOn : null, camera: CAMERA_NAMES[cameraMode] || cameraMode });
+  if (changed) { updateCamera(0.016); pauseDraw = true; }
+}
 const pauseEl = document.createElement('div');
 pauseEl.id = 'pause-screen';
 pauseEl.innerHTML = '<div class="ps-box"><div class="ps-title">GAME PAUSED</div><button type="button" class="ps-go">Continue</button></div>';
@@ -5407,7 +5422,26 @@ function resumeGame(keepMenus = false) {
   try { engineSound.ctx?.resume(); } catch (e) { /* no sound yet */ }
   clock.getDelta();   // (no jump for the time spent paused)
 }
-pauseEl.querySelector('.ps-go').addEventListener('click', () => resumeGame());
+// Continue on a phone: a 3-second count first, the controls live through it, so you can be
+// on the gas (or the brake, or steering) the instant it goes
+let countdownT = null;
+const countEl = document.createElement('div'); countEl.id = 'ps-count'; document.body.appendChild(countEl);
+pauseEl.querySelector('.ps-go').addEventListener('click', () => {
+  if (!isMobile) { resumeGame(); return; }
+  const side = document.getElementById('sidepanel');
+  if (side?.classList.contains('open')) side.querySelector('.sp-handle')?.click();
+  document.querySelector('#touch .t-sheet')?.classList.remove('open');
+  document.body.classList.add('countdown');
+  let n = 3; countEl.textContent = n;
+  clearInterval(countdownT);
+  countdownT = setInterval(() => {
+    n--;
+    if (n > 0) { countEl.textContent = n; return; }
+    clearInterval(countdownT); countdownT = null;
+    document.body.classList.remove('countdown');
+    resumeGame(true);
+  }, 1000);
+});
 window.addEventListener('resize', () => { pauseDraw = true; });
 // (a phone put away or switched to another app: paused too)
 document.addEventListener('visibilitychange', () => { if (document.hidden && isMobile) pauseGame(); });
@@ -5420,9 +5454,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && isM
     #pause-screen { position: fixed; inset: 0; z-index: 58; display: none; place-items: center; background: rgba(8, 10, 13, 0.62);
       color: #f2efe6; font: 600 15px system-ui, -apple-system, sans-serif; text-align: center; }
     body.paused #pause-screen { display: grid; }
+    body.paused.countdown #pause-screen { display: none; }
+    #ps-count { display: none; position: fixed; inset: 0; z-index: 57; place-items: center; pointer-events: none; color: #f2efe6;
+      font: 800 120px system-ui, sans-serif; text-shadow: 0 4px 24px rgba(0,0,0,0.6); }
+    body.countdown #ps-count { display: grid; }
     #pause-screen .ps-title { font-size: 26px; letter-spacing: 0.2em; margin-bottom: 16px; }
     #pause-screen .ps-go { font: inherit; font-size: 17px; padding: 12px 34px; border-radius: 12px; border: 0; background: #e5b53d; color: #15171a; cursor: pointer; }
-    body.paused #touch > *:not(.t-menu):not(.t-sheet):not(.t-rotate) { visibility: hidden !important; }
+    body.paused:not(.countdown) #touch > *:not(.t-menu):not(.t-sheet):not(.t-rotate) { visibility: hidden !important; }
     /* the phone menu: two columns on a short screen, and it scrolls if it still doesn't fit */
     #touch .t-sheet { max-height: calc(100vh - 72px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
     #touch .t-sheet .t-btn { touch-action: pan-y; }
@@ -5433,7 +5471,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && isM
     const sideOpen = !!side && side.classList.contains('open'), menuOpen = !!sheet && sheet.classList.contains('open');
     document.body.classList.toggle('ui-panel', sideOpen && isMobile);
     document.body.classList.toggle('ui-menu', menuOpen);
-    if (isMobile && (sideOpen || menuOpen)) pauseGame();
+    if (isMobile && (sideOpen || menuOpen)) { if (countdownT) { clearInterval(countdownT); countdownT = null; document.body.classList.remove('countdown'); } pauseGame(); }
   };
   if (typeof MutationObserver !== 'undefined') {
     const mo = new MutationObserver(watch);
@@ -5638,7 +5676,7 @@ renderer.setAnimationLoop(() => {
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
   // paused (a menu open on a phone): nothing moves; the last picture stays
-  if (gamePaused) { if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
+  if (gamePaused) { pausedMenus(); if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
   // in the garage: the track waits, the studio is drawn instead
   if (garage.isOpen) { garage.frame(dt); return; }
   if (garageOnStart && ++garageOnStart > 3) { garageOnStart = 0; openGarage({ rev: true }); }
@@ -5949,7 +5987,7 @@ renderer.setAnimationLoop(() => {
 
   hud.setRevScale?.(heavyMode ? 2700 : physics.spec.redline);   // (the heavy's diesel is governed at 2,700)
   hud.setTyreWear?.(!heavyMode);                            // (no tyres on a heavy)
-  hud.update({
+  hud.update(lastHudArgs = {
     sky: { clock: sky.clock, hours: sky.hours, speed: sky.speed, locked: sky.locked,
            weather: sky.weather, changing: sky.changing, now: sky.weatherNow },
     lights: lightsMode,
@@ -5980,7 +6018,7 @@ renderer.setAnimationLoop(() => {
     tyreWindow: physics.tempWindow,
     time: clock.elapsedTime,
   });
-  touchUI?.update({ transmission: physics.transmission, gearLabel: physics.gearLabel, muted: engineSound.muted, lights: lightsSetting, racingLine: racing ? racingLineOn : null });
+  touchUI?.update({ transmission: physics.transmission, gearLabel: physics.gearLabel, muted: engineSound.muted, lights: lightsSetting, racingLine: racing ? racingLineOn : null, camera: CAMERA_NAMES[cameraMode] || cameraMode });
 
   if (cameraMode === 'cockpit' && !heavyMode && !IS_F1) cockpit.renderMirrors(renderer, scene);
   if (cameraMode === 'cockpit' && heavyMode) renderPeriscope();

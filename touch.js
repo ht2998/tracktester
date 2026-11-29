@@ -16,7 +16,7 @@ import { setTouch, tap } from './input.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 export function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
@@ -115,8 +115,16 @@ const STYLE = `
 #touch .t-row.top { gap: 8px; margin-right: 44px; }   /* clears the side panel tab */
 /* While the settings panel is open, the right-hand controls step aside */
 #touch.panel-open .t-right { visibility: hidden; pointer-events: none; }
-#touch .t-brake { width: 76px; height: 104px; }
-#touch .t-gas { width: 80px; height: 124px; }
+/* the pedals: brake and gas side by side as one strip (slide a finger across from one to the
+   other without lifting it), a little flatter than before; on manual, shift up above them and
+   shift down below (or swipe up / down on a pedal: it stays pressed) */
+#touch .t-pedalbox { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+#touch .t-pedals { display: flex; gap: 0; touch-action: none; align-items: flex-end; }
+#touch .t-pedals .t-btn { pointer-events: none; }
+#touch .t-brake { width: 84px; height: 82px; border-radius: 14px 0 0 14px; }
+#touch .t-gas { width: 92px; height: 96px; border-radius: 0 14px 14px 0; align-self: flex-end; }
+#touch .t-shiftbar { height: 38px; font-size: 20px; width: 100%; }
+#touch .t-shiftbar.hidden { display: none; }
 #touch .t-shift { width: 44px; height: 44px; font-size: 22px; }
 #touch .t-shift.hidden { visibility: hidden; }
 #touch .t-hand { width: 92px; height: 40px; }
@@ -216,15 +224,9 @@ export class TouchControls {
     const hand = this.holdButton('Handbrake', 't-hand small', 'handbrake');
     top.append(clutch, hand);
 
-    const pedals = document.createElement('div');
-    pedals.className = 't-row';
-    const brake = this.holdButton('Brake', 't-brake', 'brake');
-    this.downBtn = this.tapButton('−', 't-shift', 'shiftDown', 'Shift down');
     this.reverseBtn = this.tapButton('R', 't-shift', 'reverse', 'Reverse');
-    const gas = this.holdButton('Gas', 't-gas', 'throttle');
-    this.upBtn = this.tapButton('+', 't-shift', 'shiftUp', 'Shift up');
-    pedals.append(brake, this.downBtn, this.reverseBtn, gas, this.upBtn);
-    right.append(top, pedals);
+    top.prepend(this.reverseBtn);
+    right.append(top, this.setupPedals());
 
     // --- Menu ---
     const menu = document.createElement('button');
@@ -252,7 +254,8 @@ export class TouchControls {
     this.soundItem = item('Sound: on', 'mute');
     this.lightsItem = item('Lights: off', 'lights');
     this.lineItem = item('Racing line: on', 'racingLine');
-    this.sheet.append(item('Switch camera', 'camera'), this.lightsItem, this.lineItem, item('Reset car', 'reset'), this.soundItem);
+    this.cameraItem = item('Camera', 'camera');
+    this.sheet.append(this.cameraItem, this.lightsItem, this.lineItem, item('Reset car', 'reset'), this.soundItem);
 
     // --- Horn, and the lights button beside it ---
     const horn = this.hornBtn = this.holdButton('Horn', 't-horn small', 'horn');
@@ -273,6 +276,7 @@ export class TouchControls {
 
     // If the page loses focus, let go of everything
     const releaseAll = () => {
+      this.releasePedals?.();
       Object.assign(this.state, { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false, horn: false });
       setTouch(this.state);
       this.root.querySelectorAll('.down').forEach((el) => el.classList.remove('down'));
@@ -384,12 +388,64 @@ export class TouchControls {
     this.steerBox.addEventListener('lostpointercapture', release);
   }
 
-  // Called every frame: shows the right buttons for the current gearbox
-  update({ transmission, gearLabel, muted, lights = 0, racingLine = null }) {
-    const manual = transmission === 'manual';
-    this.downBtn.style.display = manual ? '' : 'none';
+  // THE PEDALS: every finger on the strip is on whichever pedal it's over now (so sliding
+  // across from brake to gas, or back, is seamless); on manual a swipe up shifts up and a
+  // swipe down shifts down, the pedal under the finger still pressed; the bars above and
+  // below shift too, and count as the gas (up) and the brake (down) while held
+  setupPedals() {
+    const box = document.createElement('div'); box.className = 't-pedalbox';
+    const strip = document.createElement('div'); strip.className = 't-pedals';
+    this.brakeEl = document.createElement('div'); this.brakeEl.className = 't-btn t-brake'; this.brakeEl.textContent = 'Brake';
+    this.gasEl = document.createElement('div'); this.gasEl.className = 't-btn t-gas'; this.gasEl.textContent = 'Gas';
+    strip.append(this.brakeEl, this.gasEl);
+    const bar = (label, dir) => { const b = document.createElement('div'); b.className = 't-btn t-shiftbar small'; b.textContent = label; b.setAttribute('role', 'button'); b.setAttribute('aria-label', dir > 0 ? 'Shift up' : 'Shift down'); return b; };
+    this.upBtn = bar('▲ shift up', 1); this.downBtn = bar('▼ shift down', -1);
+    box.append(this.upBtn, strip, this.downBtn);
+    const fingers = new Map();      // pointer → { on: 'gas' | 'brake', y }
+    const sync = () => {
+      let g = 0, b = 0;
+      for (const f of fingers.values()) { if (f.on === 'gas') g = 1; else b = 1; }
+      this.state.throttle = g; this.state.brake = b;
+      this.gasEl.classList.toggle('down', !!g); this.brakeEl.classList.toggle('down', !!b);
+      setTouch(this.state);
+    };
+    const over = (e) => { const r = this.brakeEl.getBoundingClientRect(); return e.clientX > r.right ? 'gas' : 'brake'; };
+    strip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); strip.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { on: over(e), y: e.clientY }); sync();
+    });
+    strip.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId); if (!f) return;
+      const now = over(e); if (now !== f.on) { f.on = now; sync(); }
+      if (this.manual) {
+        const dy = e.clientY - f.y;
+        if (dy < -38) { tap('shiftUp'); f.y = e.clientY; this.flash(this.upBtn); }
+        else if (dy > 38) { tap('shiftDown'); f.y = e.clientY; this.flash(this.downBtn); }
+      }
+    });
+    const lift = (e) => { if (fingers.delete(e.pointerId)) sync(); };
+    strip.addEventListener('pointerup', lift); strip.addEventListener('pointercancel', lift); strip.addEventListener('lostpointercapture', lift);
+    for (const [b, dir] of [[this.upBtn, 1], [this.downBtn, -1]]) {
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down');
+        tap(dir > 0 ? 'shiftUp' : 'shiftDown');
+        fingers.set(e.pointerId, { on: dir > 0 ? 'gas' : 'brake', y: e.clientY }); sync();
+      });
+      const up = (e) => { b.classList.remove('down'); lift(e); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    }
+    this.releasePedals = () => { fingers.clear(); sync(); };
+    return box;
+  }
+  flash(el) { el.classList.add('down'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('down'), 140); }
+
+  // Called every frame (and while paused): shows the right buttons for the current gearbox
+  update({ transmission, gearLabel, muted, lights = 0, racingLine = null, camera = null }) {
+    const manual = this.manual = transmission === 'manual';
+    this.downBtn.classList.toggle('hidden', !manual);
     this.upBtn.classList.toggle('hidden', !manual);
     this.reverseBtn.style.display = manual ? 'none' : '';
+    if (camera) { const t = 'Camera: ' + camera; if (this.cameraItem.textContent !== t) this.cameraItem.textContent = t; }
     this.reverseBtn.classList.toggle('active', gearLabel === 'R');
     const soundText = muted ? 'Sound: off' : 'Sound: on';
     if (this.soundItem.textContent !== soundText) this.soundItem.textContent = soundText;
