@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 144;
+const BUILD = 145;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -314,7 +314,7 @@ const trackMap = racing ? new TrackMap(racing, lapTimer.cuts) : null;
 // Lay the circuit, its barriers, buildings and the racing line onto the hills
 if (sepang) liftOntoGround([...scene.children].filter((o) => !beforeTrack.has(o) && !o.userData?.noLift));
 if (sepang) {
-  sepang.grassTexture.repeat.set(3000 / 6, 3000 / 6);
+  sepang.grassTexture.repeat.set(3000 / 10, 3000 / 10);
   ground.material.map = sepang.grassTexture;
   ground.position.y = sepang.groundY + sepang.terrain.base - 0.06;   // the open plain beyond: below the lowest point, so it's never above the ground
   // the rolling grass round the circuit (the same texture, lined up)
