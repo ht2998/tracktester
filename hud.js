@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 const COLORS = {
   face: '#15181c',
@@ -391,6 +391,8 @@ const STYLE = `
 #sidepanel input[type=range]:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 3px; }
 
 /* Time and weather */
+#fps { position: fixed; top: calc(9px + env(safe-area-inset-top)); padding: 1px 5px; border-radius: 5px; background: rgba(14, 16, 19, 0.45);
+  color: rgba(242, 239, 230, 0.75); font: 600 11px ${FONT}; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
 #clock {
   position: fixed;
   right: calc(10px + env(safe-area-inset-right));
@@ -1005,6 +1007,11 @@ export class Hud {
     this.clockText = document.createElement('div');
     this.clockText.id = 'clock';
     document.body.appendChild(this.clockText);
+    // and a tiny frames-per-second counter beside it
+    this.fpsText = document.createElement('div');
+    this.fpsText.id = 'fps';
+    document.body.appendChild(this.fpsText);
+    this.fpsN = 0; this.fpsT = performance.now();
 
     // Where to drive: picking another place reloads the game to build it
     const trackHeading = document.createElement('div');
@@ -1063,6 +1070,13 @@ export class Hud {
   updateSky({ clock, hours, speed, locked, weather, changing, now }) {
     const lockedMark = locked ? ' (locked)' : '';
     if (this.clockText.textContent !== clock + lockedMark) this.clockText.textContent = clock + lockedMark;
+    this.fpsN++;
+    { const now = performance.now();
+      if (now - this.fpsT > 500) {
+        this.fpsText.textContent = Math.round(this.fpsN * 1000 / (now - this.fpsT)) + ' fps';
+        this.fpsText.style.right = `calc(${this.clockText.offsetWidth + 16}px + env(safe-area-inset-right))`;
+        this.fpsN = 0; this.fpsT = now;
+      } }
     const tw = this.tw;
     if (tw.clock.textContent !== clock) tw.clock.textContent = clock;
     if (document.activeElement !== tw.time && Math.abs(Number(tw.time.value) - hours) > 0.2) tw.time.value = String(hours);
