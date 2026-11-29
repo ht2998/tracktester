@@ -26,6 +26,7 @@ import { buildSepang } from './sepang.js';
 import { buildSuzuka, BUILD as SUZUKA_BUILD } from './suzuka.js';
 import { paintFlag, FLAG_NAMES, BUILD as TRACKSIDE_BUILD } from './trackside.js';
 import * as sepangFile from './sepang.js';
+import { BUILD as GLOBE_BUILD } from './globe.js';
 import { buildFlora } from './flora.js';
 import { RacingLine, LapTimer, TrackMap } from './racingline.js';
 import * as racingLineFile from './racingline.js';
@@ -63,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 137;
+const BUILD = 138;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -72,7 +73,7 @@ const updateScreen = startUpdates({
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
   'sky.js': skyFile.BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
-  'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD,
+  'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD,
 });
 
 // ---------------------------------------------------------------------
