@@ -11,17 +11,17 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
-const LENGTHS = [0.045, 0.085, 0.14];   // metres: short, medium, long
+const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
 
 // One tuft: a few thin blades fanning out, dark at the root, lighter at the tip
 function makeTuftGeometry() {
   const positions = [];
   const colours = [];
   const root = new THREE.Color(0x2f4a1e), tip = new THREE.Color(0x7fa548);
-  const blades = 5;
+  const blades = 7;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
@@ -79,8 +79,8 @@ function grassMaterial(uniforms) {
       float wave = sin(uTime * 1.9 - dot(mvPosition.xz, normalize(uWind + vec2(1e-4))) * 0.45);
       float flutter = sin(uTime * 7.0 + mvPosition.x * 3.1 + mvPosition.z * 2.3);
       // (short tufts too: a visible lean downwind, gusting in waves across the field, and a flutter)
-      float bendAmt = min(hgt * (0.35 + 0.3 * wave) * 0.11, 0.09);
-      mvPosition.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * 0.06 * min(length(uWind), 6.0) * 0.12;
+      float bendAmt = min(hgt * (0.3 + 0.45 * wave) * 0.24, 0.16);
+      mvPosition.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * min(length(uWind), 6.0) * 0.05;
       mvPosition.y -= bendAmt * min(length(uWind), 6.0) * 0.3;
       mvPosition = modelViewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
