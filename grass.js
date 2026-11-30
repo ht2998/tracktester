@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 12;
+export const BUILD = 13;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -288,7 +288,7 @@ class ChunkScatter {
     }
     list.sort((p, q) => p[2] - q[2]);          // nearest first (they matter most)
     for (const [ux, uz, d] of list) {
-      const share = d < this.far / 3 ? 1 : d < this.far * 0.6 ? 0.5 : 0.25;
+      const share = d < this.far / 4 ? 1 : d < this.far * 0.45 ? 0.5 : d < this.far * 0.7 ? 0.25 : 0.12;   // (thinner with distance: far off a few tufts read as grass)
       const want = Math.round(this.perChunk * share);
       const c = this.chunk(ux, uz);
       keep.add(c.key);

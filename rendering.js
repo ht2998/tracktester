@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 155;
+const BUILD = 156;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -411,7 +411,7 @@ const surfaceClear = (want) => (x, z) => {
 };
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
-    groundY: sepang.groundY, near: isMobile ? 8 : 10, far: isMobile ? 40 : 80, density: isMobile ? 24 : 48, maxTufts: isMobile ? 45000 : 160000,   // (thicker: all one instanced tuft)
+    groundY: sepang.groundY, near: isMobile ? 8 : 10, far: isMobile ? 90 : 170, density: isMobile ? 18 : 36, maxTufts: isMobile ? 60000 : 200000,   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: isMobile ? 15000 : 40000 });
 const stones = SEPANG
