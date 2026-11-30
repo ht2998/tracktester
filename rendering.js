@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 165;
+const BUILD = 166;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4745,7 +4745,8 @@ const marshalMats = {
   glove: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 }), boot: driverMats.boot,
 };
 function driverInCar(show) {
-  if (IS_F1) { for (const m of carModel.car.userData.f1?.helmet || []) m.visible = show && cameraMode !== 'cockpit' && !WASHER; for (const m of f1Cockpit?.driverParts || []) m.visible = show && !WASHER; }
+  if (IS_F1) { for (const m of carModel.car.userData.f1?.helmet || []) m.visible = show && cameraMode !== 'cockpit' && !WASHER; for (const m of f1Cockpit?.driverParts || []) m.visible = show && !WASHER;
+    const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = show && !WASHER; }   // (the body's own figure of him too)
   else if (cockpit.driver) cockpit.driver.visible = show;
 }
 // (collide() tells this how hard the last big hit was)
@@ -5128,7 +5129,7 @@ function updateCrane(dt) {
   physics.heading = C.h; physics.vx = physics.vy = 0; physics.yawRate = 0;
   // (sat on the pit lane's own surface there, not at the height of where it last was on track)
   if (physics.ground) { physics.ground.y = groundAt(physics.x, physics.z) + (physics.roadHeight ? physics.roadHeight(physics.x, physics.z) : 0); physics.ground.slopeF = physics.ground.slopeL = 0; }
-  if (C.person) C.person.update(dt, groundAt);
+  if (C.person) { C.person.update(dt, groundAt); driverInCar(false); }   // (kept out of the seat while he's out: a camera change mustn't put him back in it)
   if (C.st > C.endAt) endCrane();
 }
 function craneStage() {
@@ -5202,7 +5203,7 @@ function craneDriver(W, h) {
   const STEP = { thR: 0.9, knR: 1.1, shL: 0.4, shR: 0.4, outL: 0.6, outR: 0.6, lean: 0.15 };
   const CROUCH = { drop: 0.3, lean: 0.4, thL: 0.95, knL: 1.5, thR: 0.95, knR: 1.5, shL: -0.4, shR: -0.4, elL: 0.2, elR: 0.2 };
   const TUCK = { lean: 0.25, thL: 1.75, knL: 2.35, thR: 1.75, knR: 2.35, shL: 1.0, shR: 1.0, elL: 1.4, elR: 1.4, outL: 0.25, outR: 0.25, head: 0.2 };
-  const nose = W(noseZ, 0), tyre = W(FRONT_AXLE, -TRACK_HALF), land = W(FRONT_AXLE, -TRACK_HALF - 1.9), mid = [(tyre[0] + land[0]) / 2, (tyre[1] + land[1]) / 2];
+  const nose = W(noseZ, 0), tyre = W(FRONT_AXLE, -TRACK_HALF), land = W(FRONT_AXLE, -TRACK_HALF - 1.4), mid = [(tyre[0] + land[0]) / 2, (tyre[1] + land[1]) / 2];
   const at = (z) => W(z, 0);
   const K = (list) => ({ keys: list, face2: h, after: list[list.length - 1].pose });
   // (a pose object as a named one, so he holds it after each stage)
@@ -5230,10 +5231,21 @@ function craneDriver(W, h) {
       { t: 3.08, pose: CHAMB, at: nose, lift: noseH }, { t: 3.22, pose: SIDEP, at: nose, lift: noseH }, { t: 3.42, pose: CHAMB, at: nose, lift: noseH }, { t: 3.56, pose: SIDEP, at: nose, lift: noseH },
       { t: 3.85, pose: {}, at: nose, lift: noseH },
       { t: 4.2, pose: STEP, at: [(nose[0] + tyre[0]) / 2, (nose[1] + tyre[1]) / 2], lift: Math.max(noseH, tyreH) + 0.12 },
-      { t: 4.5, pose: {}, at: tyre, lift: tyreH }, { t: 4.75, pose: CROUCH, at: tyre, lift: tyreH },
-      { t: 5.05, pose: TUCK, at: mid, lift: tyreH + 0.85 }, { t: 5.35, pose: CROUCH, at: land, lift: 0 }, { t: 5.65, pose: 'C_STAND', at: land, lift: 0 }]),
+      { t: 4.5, pose: {}, at: tyre, lift: tyreH }, { t: 4.8, pose: CROUCH, at: tyre, lift: tyreH },
+      // (off the tyre as a real jump goes: up about half a metre in a third of a second, then down
+      // to the ground in half a second, the knees tucked at the top, 1.4 m out to the side)
+      ...jumpArc(4.95, tyre, land, tyreH, 0.5, (u) => (u < 0.2 ? {} : u < 0.75 ? TUCK : CROUCH)),
+      { t: 6.0, pose: CROUCH, at: land, lift: 0 }, { t: 6.35, pose: 'C_STAND', at: land, lift: 0 }]),
     { fn: () => { C.endAt = C.st + 2.5; } },
   ]);
+}
+// a jump as it really flies: off from (a, height h0) to (b, the ground), rising `up` above the
+// start; the keys follow the true arc (gravity), sampled finely so it's a curve, not straight lines
+function jumpArc(t0, a, b, h0, up, poseAt) {
+  const g = 9.81, vy = Math.sqrt(2 * g * up), T = (vy + Math.sqrt(vy * vy + 2 * g * h0)) / g, out = [];
+  for (let k = 1; k <= 8; k++) { const t = T * k / 8, u = k / 8;
+    out.push({ t: t0 + t, pose: poseAt(u), at: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], lift: Math.max(0, h0 + vy * t - g * t * t / 2) }); }
+  return out;
 }
 function craneCamera(cam, dt) {
   const C = crane; if (!C) return false;
