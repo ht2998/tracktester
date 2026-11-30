@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 146;
+const BUILD = 147;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2747,6 +2747,7 @@ const SMOKE_POINTS = [
   { id: 'fr', local: new THREE.Vector3(TRACK_HALF, 0.12, FRONT_AXLE), axle: 'front' },
 ];
 const smokeWorld = new THREE.Vector3();
+const skidDir = new THREE.Vector3(), skidTilt = new THREE.Quaternion(), skidYaw = new THREE.Quaternion(), skidUp = new THREE.Vector3(0, 1, 0);
 const skidWorld = new THREE.Vector3();
 const carVelocity = new THREE.Vector3();
 let puddleUnder = 0;   // how much standing water the tyres are in (0-1), for the sound
@@ -2845,10 +2846,12 @@ function updateSmoke(dt) {
     // (a bare rim or a missing wheel leaves no rubber; a wet track takes far less)
     const wt = physics.tyres[physicsWheel(p.local.x, p.axle === 'front')];
     const marks = p.onGravel || p.onGrass || wt.rim || wt.detached ? 0 : (p.axle === 'rear' ? rearSkid : frontSkid) * (1 - 0.6 * rain.wetness);
-    skids.update(p.id, skidWorld.x, skidWorld.z, WASHER ? 0 : marks);    // (the washing machine leaves no marks)
+    // (each tyre's own width, and the way it points: the fronts turned by the steering)
+    { const wi = p.axle === 'front' ? 0 : 2;
+      skidDir.set(0, 0, 1).applyQuaternion(skidTilt.copy(carModel.car.quaternion).multiply(skidYaw.setFromAxisAngle(skidUp, (p.axle === 'front' ? physics.steer : 0)))).setY(0);
+      skids.update(p.id, skidWorld.x, skidWorld.z, WASHER ? 0 : marks, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z);
+      gravelTrails.update(p.id, skidWorld.x, skidWorld.z, (speed > 0.5 && inGravel(skidWorld.x, skidWorld.z)) ? 0.45 + 0.55 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z); }    // (the washing machine leaves no marks)
     // In the gravel every rolling tyre leaves a track, heavier when it slides
-    const rolling = speed > 0.5 && inGravel(skidWorld.x, skidWorld.z);
-    gravelTrails.update(p.id, skidWorld.x, skidWorld.z, rolling ? 0.45 + 0.55 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0);
     // In the grass: the tyre presses the grass flat (it disappears) and
     // leaves a dark brown track in the earth
     const onGrass = speed > 0.3 && grass.contains(skidWorld.x, skidWorld.z);

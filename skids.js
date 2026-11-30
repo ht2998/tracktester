@@ -14,7 +14,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 5;
+export const BUILD = 6;
 
 const CELL = 2;   // metres: size of each square in the lookup grid
 const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -76,7 +76,11 @@ export class SkidMarks {
 
   // Call every frame for each tyre. id: which tyre, x/z: its contact patch,
   // intensity: 0 = gripping, 1 = skidding hard
-  update(id, x, z, intensity) {
+  // width (optional): this tyre's own tread width; hx, hz: the way the tyre points. A tyre
+  // rolling straight leaves a mark its own width; slid sideways it smears the length of its
+  // contact patch instead, and the mark lies along the way it actually moved
+  update(id, x, z, intensity, width = 0, hx = 0, hz = 0) {
+    this._w = width; this._hx = hx; this._hz = hz;
     // Only a real skid leaves rubber: the small slips of brisk cornering don't
     if (intensity < this.threshold) {
       this.last.delete(id);   // the mark ends here
@@ -123,7 +127,13 @@ export class SkidMarks {
 
     const len = Math.hypot(bx - ax, bz - az);
     // Each mark varies a touch in width and shade, like real rubber
-    const w = this.tyreWidth * (exact ? 1 : 0.9 + Math.random() * 0.15);
+    let tw = this.tyreWidth;
+    if (this._w && len > 1e-4 && (this._hx || this._hz)) {
+      const ux = (bx - ax) / len, uz = (bz - az) / len, hl = Math.hypot(this._hx, this._hz) || 1;
+      const c = Math.abs((ux * this._hx + uz * this._hz) / hl), s = Math.abs((ux * this._hz - uz * this._hx) / hl);
+      tw = this._w * c + Math.min(this._w, 0.18) * s;   // (sideways: the contact patch's length, about 0.18 m at most)
+    }
+    const w = tw * (exact ? 1 : 0.92 + Math.random() * 0.1);
     // (lying on the ground: on a hill it tilts with the slope)
     const ya = groundAt(ax, az), yb = groundAt(bx, bz);
     this._p.set((ax + bx) / 2, this.height + (ya + yb) / 2, (az + bz) / 2);
