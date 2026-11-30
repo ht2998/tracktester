@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 128;
+export const BUILD = 129;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2915,6 +2915,16 @@ function raySkin(car, addPanel, Z, X, Y, GLASS, mats, MISS = []) {
       (g ? idxG : idxP).push(...tri);
     }
   }
+  // (which way the faces point depends on how the outline was traced: if most of them face
+  // inward, turn them all round, or the body shows only its inside: see-through from outside)
+  { let d = 0; const yMid = Y.flat().reduce((p, q) => p + q, 0) / Y.flat().length;
+    for (const idx of [idxP, idxG]) for (let t = 0; t < idx.length; t += 3) {
+      const A = idx[t] * 3, B = idx[t + 1] * 3, C = idx[t + 2] * 3;
+      const ux = pos[B] - pos[A], uy = pos[B + 1] - pos[A + 1], uz = pos[B + 2] - pos[A + 2], vx = pos[C] - pos[A], vy = pos[C + 1] - pos[A + 1], vz = pos[C + 2] - pos[A + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
+      d += nx * (pos[A] + pos[B] + pos[C]) / 3 + ny * ((pos[A + 1] + pos[B + 1] + pos[C + 1]) / 3 - yMid);
+    }
+    if (d < 0) for (const idx of [idxP, idxG]) for (let t = 0; t < idx.length; t += 3) { const k = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = k; } }
   const out = {};
   for (const [key, idx] of [['paint', idxP], ['glass', idxG]]) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
