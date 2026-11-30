@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 164;
+const BUILD = 165;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5085,6 +5085,9 @@ function spectatorCamera(dt) {
 }
 function startCrane() {
   if (crane) return;
+  // (only a car that's on its wheels and in one piece celebrates: over, in the air, wrecked, or
+  // with him out of it, there's no weave and no parc ferme show)
+  if (physics.air || physics.wrecked || physics.engineDead || driverOut || driverDead || carModel.car.matrixWorld.elements[5] < 0.6) return;
   crane = { phase: 'drive', t: 0, trans: physics.transmission, cam: cameraMode };
   if (physics.transmission !== 'auto') physics.setTransmission('auto');
   if (cameraMode !== 'chase') { cameraMode = 'chase'; applyCamera(); }
@@ -5112,7 +5115,10 @@ function craneInput(input) {
 function updateCrane(dt) {
   const C = crane; if (!C) return;
   C.t += dt;
-  if (C.phase === 'drive') { if (C.t > 4.2) craneStage(); return; }
+  if (C.phase === 'drive') {
+    if (physics.air || driverOut || carModel.car.matrixWorld.elements[5] < 0.6) { endCrane(); return; }   // (crashed during the weave: no show)
+    if (C.t > 4.2) craneStage(); return;
+  }
   C.st += dt;
   // rolling into parc ferme: the car eased to a stop behind the marker
   if (C.roll < 1) {
@@ -5132,6 +5138,7 @@ function craneStage() {
   const h = Math.PI, laneX = 21, stopZ = -20;
   C.h = h; C.stop = [laneX, stopZ]; C.from = [laneX, stopZ + 16];
   physics.x = C.from[0]; physics.z = C.from[1]; physics.heading = h; physics.vx = physics.vy = 0;
+  physics.air = false; physics.yawRate = 0;   // (rolled into the lane on its wheels, whatever it was doing)
   if (physics.ground) physics.ground.synced = false;
   teleportGrace = 1;
   const f = [Math.sin(h), Math.cos(h)], l = [Math.cos(h), -Math.sin(h)];
@@ -5249,7 +5256,7 @@ function endCrane() {
   if (C.props) scene.remove(C.props);
   if (C.wheelProp) scene.remove(C.wheelProp);
   if (f1Cockpit?.wheel) f1Cockpit.wheel.visible = true;
-  driverInCar(true);
+  if (!driverOut && !driverDead) driverInCar(true);
   if (C.trans !== physics.transmission) physics.setTransmission(C.trans);
   if (C.cam !== cameraMode) { cameraMode = C.cam; applyCamera(); }
   document.body.classList.remove('cutscene'); craneBars.style.display = 'none';
