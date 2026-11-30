@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 12;
+export const BUILD = 13;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -576,13 +576,17 @@ function buildArmco(scene, runs) {
     }
     draw(r);
   }
-  const finish = () => {
+  // (the whole track's rails are one mesh: its shading's worked out again at most a few times a
+  // second, not on every frame of a hit or of the marshals' straightening: that stalled phones)
+  let shadeDue = null;
+  const reshade = () => { shadeDue = null; geo.computeVertexNormals(); };
+  const finish = (now = false) => {
     geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
-    geo.computeBoundingSphere();
     postMesh.instanceMatrix.needsUpdate = true;
+    if (now) { geo.computeVertexNormals(); geo.computeBoundingSphere(); }
+    else if (!shadeDue) shadeDue = setTimeout(reshade, 400);
   };
-  finish();
+  finish(true);
   // A hit: the dent is deepest where the car struck and fades out either
   // side; harder hits push further and spread wider
   const dentAt = (r, point, normal, speed) => {
@@ -693,9 +697,11 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
   for (const c of columns) { c.collider = addCollider(0, 0, 0, 0, 'tyres', { hit: (pt, n, v) => squashAt(pt, n, v), repair: (pt, k) => restackAt(pt, k), part: columns }); colBox(c); }
   const squashAt = (point, normal, speed) => {
     if (speed < 1.5) return null;
+    const hit = [];
     for (const c of columns) {
       const d = alongDist(point, c.x, c.z, c.angle);
       if (d > 1.6) continue;
+      hit.push(c);
       const fall = Math.pow(Math.cos((Math.PI / 2) * d / 1.6), 2);
       const a = across(c.angle);
       const away = -Math.sign(normal.x * a.x + normal.z * a.z);
@@ -710,24 +716,17 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
       }
       colBox(c);
     }
-    spots.forEach((t, i) => {
-      const a = across(t.col.angle);
-      const row = Math.hypot(t.x - t.col.x, t.z - t.col.z) > 0.1 ? 0.6 : 1;   // the back row moves less
-      const shift = t.col.push * row;
-      q.setFromAxisAngle(UP, t.spin).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(t.col.angle), 0, Math.cos(t.col.angle)), t.tilt * Math.sign(t.col.push || 1)));
-      const tx = t.x + a.x * shift + t.jx, tz = t.z + a.z * shift + t.jz;
-      tyres.setMatrixAt(i, m4.compose(pos.set(tx, groundAt(t.x, t.z) + t.y, tz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
-    });
-    redrawTyres();
+    redrawTyres(hit);
     return { absorb: 0.7 };
   };
-  function redrawTyres() {
-    spots.forEach((t, i) => {
+  spots.forEach((t, i) => { t.i = i; t.gy = groundAt(t.x, t.z); });
+  function redrawTyres(cols = null) {
+    (cols ? cols.flatMap((c) => c.tyres) : spots).forEach((t) => { const i = t.i;
       const a = across(t.col.angle);
       const row = Math.hypot(t.x - t.col.x, t.z - t.col.z) > 0.1 ? 0.6 : 1;
       const shift = t.col.push * row;
       q.setFromAxisAngle(UP, t.spin).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(t.col.angle), 0, Math.cos(t.col.angle)), t.tilt * Math.sign(t.col.push || 1)));
-      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, groundAt(t.x, t.z) + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
+      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, t.gy + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
     });
     tyres.instanceMatrix.needsUpdate = true;
     drawPanels();
@@ -735,15 +734,16 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
   redrawTyres();          // (sat on the ground where they are: the hills)
   // Repaired: the stacks pushed back into line and the tyres straightened
   const restackAt = (point, k) => {
-    let left = 0;
+    let left = 0; const near = [];
     for (const c of columns) {
       if (Math.hypot(point.x - c.x, point.z - c.z) > 4) continue;
+      near.push(c);
       c.push *= 1 - k;
       for (const t of c.tyres) { t.jx *= 1 - k; t.jz *= 1 - k; t.tilt *= 1 - k; }
       left = Math.max(left, Math.abs(c.push));
       colBox(c);
     }
-    redrawTyres();
+    redrawTyres(near);
     return left;
   };
   return runs.map(([ax, az, bx, bz]) => box(Math.min(ax, bx) - R, 0, Math.min(az, bz) - R,
@@ -881,14 +881,14 @@ function buildFences(scene, runs) {
       pieceBox(c.collider, r.ax + r.u.x * sm + r.a.x * d, r.az + r.u.z * sm + r.a.z * d, r.angle, r.s[c.i1] - r.s[c.i0], 0.12);
     }
   };
-  const finish = () => {
-    for (const g of [meshGeo, topGeo]) {
-      g.attributes.position.needsUpdate = true;
-      g.computeVertexNormals();
-      g.computeBoundingSphere();
-    }
+  let shadeDue = null;
+  const reshade = () => { shadeDue = null; for (const g of [meshGeo, topGeo]) g.computeVertexNormals(); };
+  const finish = (now = false) => {
+    for (const g of [meshGeo, topGeo]) g.attributes.position.needsUpdate = true;
     postMesh.instanceMatrix.needsUpdate = true;
     arms.instanceMatrix.needsUpdate = true;
+    if (now) { reshade(); for (const g of [meshGeo, topGeo]) g.computeBoundingSphere(); }
+    else if (!shadeDue) shadeDue = setTimeout(reshade, 400);
   };
   for (const r of list) {
     r.boxes = [];
