@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 11;
+export const BUILD = 12;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -654,9 +654,8 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
   spots.forEach((s, i) => {
     q.setFromAxisAngle(UP, s.spin);
     tyres.setMatrixAt(i, m4.compose(pos.set(s.x, s.y, s.z), q, scl.set(1, 1.15, 1)));
-    // Some old tyres are painted white or red, like at real tracks
-    const r = Math.random();
-    tyres.setColorAt(i, shade.set(r < 0.12 ? 0xe9e6df : r < 0.2 ? 0xb42a24 : 0x2a2a2c));
+    // painted: red, white, red, white up each stack, both rows alike
+    tyres.setColorAt(i, shade.set(s.level % 2 ? 0xe9e6df : 0xb42a24));
   });
   tyres.castShadow = tyres.receiveShadow = true;
   scene.add(tyres);
@@ -666,13 +665,7 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
   // rides with that stack, so a hit bends the board where it struck. The front one at the big
   // stops (belt) in long red and white lengths, elsewhere in plain dark rubber
   void belt;
-  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(STEP + 0.012, 0.9, 0.04), new THREE.MeshStandardMaterial({ roughness: 0.6 }), columns.length * 2);
-  columns.forEach((c, i) => {
-    panels.setColorAt(i * 2, new THREE.Color(belt ? (Math.floor(i * STEP / 3) % 2 ? 0xf2f2ee : 0xc8201c) : 0x2b2d31));
-    panels.setColorAt(i * 2 + 1, new THREE.Color(0x2b2d31));
-  });
-  panels.castShadow = panels.receiveShadow = true;
-  scene.add(panels);
+  const panels = null;   // (no boards any more: the tyres themselves painted instead)
   const drawPanels = () => {
     if (!panels) return;
     columns.forEach((c, i) => {
