@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 154;
+const BUILD = 155;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -351,66 +351,11 @@ function inGravel(x, z) {
 // across (stones about 1-3 cm). Used for the test area's gravel trap and
 // Sepang's gravel traps.
 function makeGravelMaps() {
-  // Paint the stones twice: once in colour, and once as a height map (each
-  // pebble a little dome) that becomes a normal map, so the light catches
-  // every stone and the surface looks bumpy rather than printed flat.
-  const size = 512;
-  const colour = document.createElement('canvas');
-  const height = document.createElement('canvas');
-  colour.width = colour.height = height.width = height.height = size;
-  const c = colour.getContext('2d');
-  const h = height.getContext('2d');
-  c.fillStyle = '#a88c5f';
-  c.fillRect(0, 0, size, size);
-  h.fillStyle = '#000';
-  h.fillRect(0, 0, size, size);
-  const shades = GRAVEL_SHADES;
-  for (let i = 0; i < 9000; i++) {
-    const x = Math.random() * size, y = Math.random() * size;
-    const r = 1.6 + Math.random() * 3.2;
-    const squash = 0.6 + Math.random() * 0.4, angle = Math.random() * Math.PI;
-    const shade = shades[(Math.random() * shades.length) | 0];
-    // Drawn again across each edge so the texture tiles without seams
-    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
-      const px = x + ox, py = y + oy;
-      if (px < -8 || px > size + 8 || py < -8 || py > size + 8) continue;
-      c.fillStyle = shade;
-      c.beginPath();
-      c.ellipse(px, py, r, r * squash, angle, 0, Math.PI * 2);
-      c.fill();
-      const dome = h.createRadialGradient(px - r * 0.2, py - r * 0.2, 0, px, py, r);
-      dome.addColorStop(0, 'rgba(255,255,255,1)');
-      dome.addColorStop(1, 'rgba(255,255,255,0)');
-      h.fillStyle = dome;
-      h.beginPath();
-      h.ellipse(px, py, r, r * squash, angle, 0, Math.PI * 2);
-      h.fill();
-    }
-  }
-  // Height map -> normal map (the slope of the height at each pixel)
-  const hp = h.getImageData(0, 0, size, size).data;
-  const normal = h.createImageData(size, size);
-  const at = (x, y) => hp[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * 2.5;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * 2.5;
-      const len = Math.hypot(dx, dy, 1);
-      const k = (y * size + x) * 4;
-      normal.data[k] = (-dx / len * 0.5 + 0.5) * 255;
-      normal.data[k + 1] = (dy / len * 0.5 + 0.5) * 255;
-      normal.data[k + 2] = (1 / len * 0.5 + 0.5) * 255;
-      normal.data[k + 3] = 255;
-    }
-  }
-  h.putImageData(normal, 0, 0);
-  const colourMap = new THREE.CanvasTexture(colour);
+  // (a photographed gravel, its colour and its bumps: CC-BY gravel material)
+  const L = new THREE.TextureLoader();
+  const colourMap = L.load('gravelcol.jpg'), normalMap = L.load('gravelnrm.jpg');
   colourMap.colorSpace = THREE.SRGBColorSpace;
-  const normalMap = new THREE.CanvasTexture(height);
-  for (const t of [colourMap, normalMap]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
-  }
+  for (const t of [colourMap, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
   return { colourMap, normalMap };
 }
 

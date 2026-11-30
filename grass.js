@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 11;
+export const BUILD = 12;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -19,21 +19,21 @@ const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a 
 // One tuft: real grass blades (photographed ones, on thin cards) fanning out, darker at the
 // root; every tuft on the field is a copy of this one, drawn all together (instanced), so it
 // costs the phone next to nothing more than the old flat blades did
-const BLADE_TEX = new THREE.TextureLoader().load('grassblades.png');
+const BLADE_TEX = new THREE.TextureLoader().load('grassblades2.png');   // (four photographed clumps of thin blades, CC-BY grass pack)
 BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
   const root = new THREE.Color(0xa09a80), tip = new THREE.Color(0xd0c8b0);   // (muddy olive, like the ground's photo)
-  const blades = 12;
+  const blades = 9;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
-    const width = 0.011 + Math.random() * 0.01;       // (thin strands, each a little different)
+    const width = 0.07 + Math.random() * 0.05;       // (a card with a whole clump of thin blades on it: many strands, each thin)
     const height = 0.6 + Math.random() * 0.7;    // scaled by the tuft's length later
-    const ox = Math.cos(angle) * 0.02, oz = Math.sin(angle) * 0.02;
+    const ox = Math.cos(angle) * 0.03, oz = Math.sin(angle) * 0.03;
     const px = Math.cos(angle + Math.PI / 2) * width / 2, pz = Math.sin(angle + Math.PI / 2) * width / 2;
     const tx = ox + Math.cos(angle) * lean * 0.12, tz = oz + Math.sin(angle) * lean * 0.12;
-    const k = Math.floor(Math.random() * 4), u0 = k / 4 + 0.008, u1 = (k + 1) / 4 - 0.008;   // (one of the four blades in the picture)
+    const k = Math.floor(Math.random() * 4), u0 = k / 4 + 0.004, u1 = (k + 1) / 4 - 0.004;   // (one of the four clumps in the picture)
     const n = positions.length / 3;
     // a card: two at the root, two at the tip (the picture's wide end at the root, its point at the tip)
     positions.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, tx + px, height, tz + pz, tx - px, height, tz - pz);

@@ -1,0 +1,14 @@
+# Credits
+
+Textures in this game made from these works, each under the Creative Commons
+Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). They were
+cropped, resized and in places recoloured for the game.
+
+- **Grass blades** (grassblades2.png): "Grass Pack LP" by Nicothin
+  https://sketchfab.com/3d-models/grass-pack-lp-3352f9d646ec4f25b8aeb28e4232814a
+- **Grass blades, earlier** (grassblades.png): "Grass" by Cosmic_dust
+  https://sketchfab.com/Cosmic_dust
+- **Grass ground** (grassground.jpg): "Grass With Dirt Patches Material" by RBG_illustrations
+  https://sketchfab.com/RBG_illustrations
+- **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Gravel Material" by chrisg4919
+  https://sketchfab.com/3d-models/gravel-material-fab3bd5966b3497eb24e59ea004b14bf
