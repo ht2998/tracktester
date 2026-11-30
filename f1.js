@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 142;
+export const BUILD = 143;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3462,7 +3462,7 @@ export function buildP91Body(car, addPanel) {
   const P91MISS = [[0, -1.813, -1.813], [1, 2.188, 2.188], [2, 2.188, 2.188], [3, 2.188, 2.188], [4, 2.188, 2.188], [5, 2.188, 2.188], [6, 2.188, 2.188], [7, 2.188, 2.188], [8, 2.188, 2.188], [9, 2.188, 2.188], [10, 2.188, 2.188], [10, 1.397, 1.179], [10, -1.263, -1.630], [11, 2.188, 2.188], [11, 1.512, 1.111], [11, -1.263, -1.710], [12, 2.188, 2.188], [12, 1.558, 1.042], [12, -1.263, -1.744], [13, 2.188, 2.188], [13, 1.581, 1.019], [13, -1.263, -1.756]];
   const MAT = {
     // (the paint: orange and green in sweeping bands: see chargePaint below)
-    blue: new THREE.MeshPhysicalMaterial({ color: 0xd9d9d9, roughness: 0.42, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.2, side: THREE.DoubleSide }),   // (toned down: full white under a mirror clearcoat bleached the paint)
+    blue: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.35, envMapIntensity: 0.55, side: THREE.DoubleSide }),   // (toned down: full white under a mirror clearcoat bleached the paint)
     green: new THREE.MeshPhysicalMaterial({ color: 0x2fb54a, roughness: 0.42, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.2 }),   // (the small parts)
     yellow: new THREE.MeshPhysicalMaterial({ color: 0xff6a12, roughness: 0.42, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.2 }),   // (the orange)
     carbon: new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.6, metalness: 0.2 }),
@@ -3480,7 +3480,7 @@ export function buildP91Body(car, addPanel) {
   };
   // THE SCHEME: orange and green, interlocking, broad diagonal swoops sweeping up from the
   // nose and back over the body (drawn on the surface itself, so the edges stay clean)
-  const GREEN = new THREE.Color(0x2fb54a), ORANGE = new THREE.Color(0xff6a12);
+  const GREEN = new THREE.Color(0x0a8a3a), ORANGE = new THREE.Color(0xf25a06);   // (deep, as painted: the lighter ones washed out under the sky's reflection)
   const v3 = (c) => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
   MAT.blue.customProgramCacheKey = () => 'charge-paint';
   MAT.blue.onBeforeCompile = (sh) => {
@@ -3510,12 +3510,13 @@ export function buildP91Body(car, addPanel) {
   // engine's hump in it. Each station: z, roof top, roof half-width, roof edge height, deck
   // inner x, deck height, outer half-width, outer top, floor (reference z, moved -0.22 to ours)
   const ST = [
-    [2.42, 0.14, 0.45, 0.14, 0.70, 0.12, 0.86, 0.10, 0.07], [2.32, 0.27, 0.45, 0.27, 0.74, 0.21, 0.93, 0.18, 0.07],
-    [2.18, 0.38, 0.43, 0.38, 0.78, 0.37, 0.95, 0.36, 0.07], [2.02, 0.50, 0.42, 0.50, 0.55, 0.53, 0.95, 0.53, 0.07],
-    [1.86, 0.57, 0.40, 0.58, 0.55, 0.63, 0.95, 0.63, 0.08], [1.60, 0.60, 0.40, 0.61, 0.55, 0.67, 0.95, 0.67, 0.08],
-    [1.30, 0.61, 0.40, 0.62, 0.55, 0.67, 0.95, 0.67, 0.08], [1.10, 0.63, 0.42, 0.63, 0.62, 0.67, 0.95, 0.67, 0.08],
-    [0.97, 0.70, 0.42, 0.66, 0.66, 0.68, 0.95, 0.68, 0.08], [0.84, 0.92, 0.36, 0.79, 0.62, 0.71, 0.95, 0.70, 0.08],
-    [0.70, 0.99, 0.33, 0.85, 0.60, 0.73, 0.95, 0.72, 0.08], [0.34, 1.00, 0.33, 0.86, 0.62, 0.75, 0.95, 0.73, 0.08],
+    [2.42, 0.16, 0.45, 0.16, 0.70, 0.14, 0.86, 0.12, 0.07], [2.32, 0.25, 0.45, 0.25, 0.74, 0.22, 0.93, 0.2, 0.07],
+    [2.18, 0.34, 0.43, 0.34, 0.78, 0.34, 0.95, 0.33, 0.07], [2.02, 0.44, 0.42, 0.44, 0.55, 0.47, 0.95, 0.47, 0.07],
+    [1.86, 0.52, 0.40, 0.53, 0.55, 0.58, 0.95, 0.58, 0.08], [1.60, 0.58, 0.40, 0.59, 0.55, 0.65, 0.95, 0.65, 0.08],
+    [1.30, 0.62, 0.40, 0.62, 0.55, 0.67, 0.95, 0.67, 0.08], [1.10, 0.68, 0.40, 0.65, 0.62, 0.67, 0.95, 0.67, 0.08],
+    [0.97, 0.76, 0.40, 0.69, 0.64, 0.68, 0.95, 0.68, 0.08], [0.84, 0.86, 0.39, 0.75, 0.62, 0.71, 0.95, 0.70, 0.08],
+    [0.70, 0.94, 0.38, 0.81, 0.60, 0.73, 0.95, 0.72, 0.08], [0.55, 0.99, 0.37, 0.85, 0.60, 0.74, 0.95, 0.73, 0.08],
+    [0.34, 1.00, 0.36, 0.86, 0.62, 0.75, 0.95, 0.73, 0.08],
     [0.02, 0.97, 0.35, 0.82, 0.66, 0.76, 0.95, 0.75, 0.08], [-0.30, 0.93, 0.35, 0.80, 0.72, 0.77, 0.95, 0.76, 0.08],
     [-0.61, 0.88, 0.33, 0.80, 0.80, 0.79, 0.95, 0.78, 0.08], [-0.93, 0.83, 0.30, 0.80, 0.80, 0.80, 0.95, 0.80, 0.08],
     [-1.25, 0.79, 0.30, 0.78, 0.80, 0.78, 0.95, 0.78, 0.08], [-1.50, 0.70, 0.30, 0.68, 0.80, 0.68, 0.94, 0.68, 0.20],
@@ -3529,7 +3530,7 @@ export function buildP91Body(car, addPanel) {
   const half = (z) => {
     const [, yc, xc, ye, xd, ys, xo, yo, yf] = lerpSt(z), yb = Math.min(yo - 0.05, archY(z, yf)), xi = 0.6;
     const pts = [];
-    for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI / 2; pts.push([xc * Math.sin(a), ye + (yc - ye) * Math.cos(a)]); }   // (the bubble: round)
+    for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI / 2; pts.push([xc * Math.pow(Math.sin(a), 0.8), ye + (yc - ye) * Math.pow(Math.cos(a), 0.7)]); }   // (the bubble: round)
     pts.push([xc + (xd - xc) * 0.5, ye + (ys - ye) * 0.7], [xd, ys], [xo - 0.03, yo], [xo, yo - 0.03], [xo, yb]);
     if (yb > yf + 0.02) pts.push([xi, yb], [xi, yf]); else pts.push([xo - 0.03, yf], [xo - 0.031, yf]);
     pts.push([0.3, yf], [0, yf]);
@@ -3554,7 +3555,7 @@ export function buildP91Body(car, addPanel) {
   // the nose's front and the tail's back closed (no seeing in from the back)
   sk.cap(z0, MAT.blue); sk.cap(z1, MAT.carbon);
   // THE GLASS: the screen wrapping round the front of the bubble, the side windows behind it
-  { const rows = []; for (let i = 0; i <= 10; i++) { const z = 0.95 - 0.22 - i * 0.028; const u = sk.at(z).slice(0, 8); rows.push(u.map(([x, y]) => [x * 1.006 + 0.002, y + 0.004, z])); }
+  { const rows = []; for (let i = 0; i <= 14; i++) { const z = 1.05 - 0.22 - i * 0.036; const u = sk.at(z).slice(0, 8); rows.push(u.map(([x, y]) => [x * 1.006 + 0.002, y + 0.004, z])); }
     const M = rows[0].length, pos = [], idx = [];
     for (const s of [1, -1]) { const o = pos.length / 3; for (const r of rows) for (const [x, y, z] of r) pos.push(s * x, y, z); for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < M - 1; k++) { const a = o + i * M + k, b = a + M; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(g, MAT.glass, false); }
@@ -3614,14 +3615,16 @@ export function buildP91Body(car, addPanel) {
   if (typeof document !== 'undefined') {
     for (const s of [1, -1]) {
       const side = s > 0 ? 'left' : 'right', xs = (z) => Math.max(...sk.at(z).map((p) => p[0])) + 0.006;
-      car.add(flatDecal(0.9, 0.14, s * xs(-0.5), 0.35, -0.5, sponsorDecal('KAZENO', '#f4f4f0', 1344, 210), side));
+      car.add(flatDecal(0.9, 0.14, s * xs(-0.5), 0.35, -0.5, sponsorDecal('ACCLAIM', '#f4f4f0', 1344, 210), side));
       car.add(flatDecal(0.5, 0.09, s * xs(0.9), 0.42, 0.9, sponsorDecal('ORBIT OIL', '#111111', 1024, 184), side));
       car.add(flatDecal(0.36, 0.07, s * xs(-1.5), 0.5, -1.5, sponsorDecal('TAKARA TYRES', '#f4f4f0', 1024, 200), side));
+      car.add(flatDecal(0.42, 0.16, s * xs(0.35), 0.5, 0.35, sponsorDecal('Bolt', '#f4f4f0', 768, 300), side));   // (the brand line, on the doors)
       car.add(flatDecal(0.34, 0.08, s * 0.75, sk.topY(1.45, 0.75) + 0.004, 1.45, sponsorDecal('SORA', '#111111', 768, 180), 'top', 0));
     }
-    car.add(flatDecal(0.7, 0.13, 0, sk.topY(2.0, 0) + 0.005, 1.98, sponsorDecal('KAZENO', '#f4f4f0', 1344, 250), 'top', -0.55));
-    car.add(flatDecal(1.2, 0.18, 0, 0.83, -2.12, sponsorDecal('KAZENO', '#111111', 1344, 200), 'top', 0.16));
+    car.add(flatDecal(0.7, 0.13, 0, sk.topY(2.0, 0) + 0.005, 1.98, sponsorDecal('ACCLAIM', '#f4f4f0', 1344, 250), 'top', -0.55));
+    car.add(flatDecal(1.2, 0.18, 0, 0.83, -2.12, sponsorDecal('ACCLAIM', '#111111', 1344, 200), 'top', 0.16));
     car.add(flatDecal(0.5, 0.08, 0, sk.topY(-1.2, 0) + 0.004, -1.2, sponsorDecal('ROTARY POWER', '#f4f4f0', 1344, 216), 'top', 0));
+    car.add(flatDecal(0.36, 0.13, 0, sk.topY(1.5, 0) + 0.006, 1.5, sponsorDecal('Bolt', '#f4f4f0', 768, 280), 'top', -0.1));
   }
   // AT THE BACK: under the tail the gearbox and the diffuser's channels, the lights, the exhausts
   add(new THREE.BoxGeometry(0.4, 0.3, 0.6).translate(0, 0.32, -1.55), MAT.carbon, false);
