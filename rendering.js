@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 163;
+const BUILD = 164;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5105,7 +5105,7 @@ function craneInput(input) {
   const L = craneLine(), v = Math.hypot(physics.vx, physics.vy), t = crane.t;
   let d = L.h - physics.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
   const hold = d * 2.2 - L.lat * 0.12;
-  input.steer = Math.max(-1, Math.min(1, hold + (t > 0.4 ? 0.75 * Math.sin(t * Math.PI * 2 / 0.55) : 0)));     // (a flick each way about every quarter second)
+  input.steer = Math.max(-1, Math.min(1, hold + (t > 0.4 ? 0.85 * Math.sin(t * Math.PI * 2 / 0.32) : 0)));     // (a quick flick each way, about six a second)
   input.throttle = v < 22 ? 0.3 : 0;
   input.brake = v > 30 ? 0.5 : 0;
 }
@@ -5120,6 +5120,8 @@ function updateCrane(dt) {
     physics.x = C.from[0] + (C.stop[0] - C.from[0]) * e; physics.z = C.from[1] + (C.stop[1] - C.from[1]) * e;
   } else { physics.x = C.stop[0]; physics.z = C.stop[1]; }
   physics.heading = C.h; physics.vx = physics.vy = 0; physics.yawRate = 0;
+  // (sat on the pit lane's own surface there, not at the height of where it last was on track)
+  if (physics.ground) { physics.ground.y = groundAt(physics.x, physics.z) + (physics.roadHeight ? physics.roadHeight(physics.x, physics.z) : 0); physics.ground.slopeF = physics.ground.slopeL = 0; }
   if (C.person) C.person.update(dt, groundAt);
   if (C.st > C.endAt) endCrane();
 }
@@ -5158,6 +5160,7 @@ function craneDriver(W, h) {
   const C = crane;
   physics.x = C.stop[0]; physics.z = C.stop[1];
   carModel.car.position.x = C.stop[0]; carModel.car.position.z = C.stop[1];
+  carModel.car.position.y = groundAt(C.stop[0], C.stop[1]) + (physics.roadHeight ? physics.roadHeight(C.stop[0], C.stop[1]) : 0);   // (on the lane's surface, so his steps up onto it are measured from there)
   carModel.car.updateMatrixWorld(true);
   driverInCar(false);
   const top = (z, x = 0, fb = 0.5) => carTopAt(x, z, fb);
