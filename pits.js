@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 29;
+export const BUILD = 30;
 
 import * as THREE from 'three';
 
@@ -201,6 +201,11 @@ export class Person {
     };
     this.handR = hand(-1); this.elR.add(this.handR);
     this.handL = hand(1); this.elL.add(this.handL);
+    // (a clenched fist for each hand, shown in place of the open fingers when he makes one)
+    for (const h of [this.handR, this.handL]) {
+      const f = new THREE.Mesh(G('fist', () => new THREE.BoxGeometry(0.085, 0.07, 0.075).translate(0, -0.075, 0.008)), h.children[0].material);
+      f.visible = false; h.add(f); h.userData.fist = f;
+    }
     // legs: thigh, knee, shin, boot
     [this.thL, this.knL] = limb(hips, 0.1, -0.02, 0.45, 0.075, suit);
     [this.thR, this.knR] = limb(hips, -0.1, -0.02, 0.45, 0.075, suit);
@@ -312,6 +317,8 @@ export class Person {
   run(list) { this.queue = list.slice(); this.follow = null; this.anim = null; }
   then(list) { this.queue.push(...list); }
   get busy() { return this.queue.length > 0; }
+  // fists: his fingers closed up (true) or open again (false)
+  fists(on) { for (const h of [this.handR, this.handL]) { h.userData.fist && (h.userData.fist.visible = on); h.children[1].visible = !on; h.children[2].visible = !on; } }
   hold(obj, where = 'front') { (where === 'hand' ? this.handR : where === 'handL' ? this.handL : where === 'root' ? this.root : this.front).add(obj); this.held.push(obj); }
   release(obj) { this.held = this.held.filter((o) => o !== obj); }
 

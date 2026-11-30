@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 166;
+const BUILD = 167;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5198,8 +5198,9 @@ function craneDriver(W, h) {
   const WALK1 = { thL: 0.45, knL: 0.3, thR: -0.25, knR: 0.35, shL: 0.2, shR: 0.2, outL: 0.35, outR: 0.35 };
   const WALK2 = { thR: 0.45, knR: 0.3, thL: -0.25, knL: 0.35, shL: 0.2, shR: 0.2, outL: 0.35, outR: 0.35 };
   const CRANE = { shL: 0.15, shR: 0.15, outL: 1.75, outR: 1.75, elL: 0.15, elR: 0.15, thR: 1.55, knR: 2.3, thL: 0, knL: 0.05, lean: 0.12, head: 0.5 };
-  const CHAMB = { shL: 0.2, shR: 0.2, elL: 1.9, elR: 1.9, outL: 0.35, outR: 0.35, lean: 0, head: 0 };
-  const SIDEP = { shL: 0, shR: 0, elL: 0.05, elR: 0.05, outL: 1.6, outR: 1.6, lean: -0.05, head: -0.1 };
+  const STILL = { thL: 0, knL: 0, thR: 0, knR: 0, shL: 0, shR: 0, elL: 0.1, elR: 0.1, outL: 0.15, outR: 0.15, lean: 0, head: 0 };
+  const CHAMB = { ...STILL, shL: 0.2, shR: 0.2, elL: 1.9, elR: 1.9, outL: 0.35, outR: 0.35 };
+  const SIDEP = { ...STILL, shL: 0, shR: 0, elL: 0.05, elR: 0.05, outL: 1.6, outR: 1.6, lean: -0.05, head: -0.1 };
   const STEP = { thR: 0.9, knR: 1.1, shL: 0.4, shR: 0.4, outL: 0.6, outR: 0.6, lean: 0.15 };
   const CROUCH = { drop: 0.3, lean: 0.4, thL: 0.95, knL: 1.5, thR: 0.95, knR: 1.5, shL: -0.4, shR: -0.4, elL: 0.2, elR: 0.2 };
   const TUCK = { lean: 0.25, thL: 1.75, knL: 2.35, thR: 1.75, knR: 2.35, shL: 1.0, shR: 1.0, elL: 1.4, elR: 1.4, outL: 0.25, outR: 0.25, head: 0.2 };
@@ -5207,7 +5208,7 @@ function craneDriver(W, h) {
   const at = (z) => W(z, 0);
   const K = (list) => ({ keys: list, face2: h, after: list[list.length - 1].pose });
   // (a pose object as a named one, so he holds it after each stage)
-  PERSON_POSES.C_SIT = SIT; PERSON_POSES.C_PUT = PUT; PERSON_POSES.C_BAL = BAL; PERSON_POSES.C_STAND = {};
+  PERSON_POSES.C_SIT = SIT; PERSON_POSES.C_PUT = PUT; PERSON_POSES.C_BAL = BAL; PERSON_POSES.C_STAND = {}; PERSON_POSES.C_STILL = STILL;
   P.run([
     // sat in it, hands on the wheel; the belts undone
     K([{ t: 0, pose: SIT, at: seat }, { t: 0.7, pose: SIT, at: seat }, { t: 1.2, pose: BELT, at: seat }, { t: 1.6, pose: BELT2, at: seat }, { t: 1.9, pose: BELT, at: seat }, { t: 2.3, pose: BELT2, at: seat }, { t: 2.8, pose: 'C_SIT', at: seat }]),
@@ -5226,16 +5227,20 @@ function craneDriver(W, h) {
       { t: 1.6, pose: 'C_STAND', at: nose, lift: noseH }]),
     // THE POSE: arms out like wings, on one leg, the other tucked up, looking down; two seconds;
     // then two punches out to the sides; a step onto the right front tyre and a tuck jump off to the right
-    K([{ t: 0, pose: {}, at: nose, lift: noseH }, { t: 0.6, pose: CRANE, at: nose, lift: noseH }, { t: 2.6, pose: CRANE, at: nose, lift: noseH },
-      { t: 2.9, pose: {}, at: nose, lift: noseH },
-      { t: 3.08, pose: CHAMB, at: nose, lift: noseH }, { t: 3.22, pose: SIDEP, at: nose, lift: noseH }, { t: 3.42, pose: CHAMB, at: nose, lift: noseH }, { t: 3.56, pose: SIDEP, at: nose, lift: noseH },
-      { t: 3.85, pose: {}, at: nose, lift: noseH },
-      { t: 4.2, pose: STEP, at: [(nose[0] + tyre[0]) / 2, (nose[1] + tyre[1]) / 2], lift: Math.max(noseH, tyreH) + 0.12 },
-      { t: 4.5, pose: {}, at: tyre, lift: tyreH }, { t: 4.8, pose: CROUCH, at: tyre, lift: tyreH },
+    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.6, pose: CRANE, at: nose, lift: noseH }, { t: 2.6, pose: CRANE, at: nose, lift: noseH },
+      { t: 2.9, pose: 'C_STILL', at: nose, lift: noseH }]),
+    // two punches out to the sides: fists closed, both feet down
+    { fn: () => P.fists(true) },
+    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.18, pose: CHAMB, at: nose, lift: noseH }, { t: 0.32, pose: SIDEP, at: nose, lift: noseH }, { t: 0.52, pose: CHAMB, at: nose, lift: noseH }, { t: 0.66, pose: SIDEP, at: nose, lift: noseH },
+      { t: 0.95, pose: 'C_STILL', at: nose, lift: noseH }]),
+    { fn: () => P.fists(false) },
+    K([{ t: 0, pose: STILL, at: nose, lift: noseH },
+      { t: 0.35, pose: STEP, at: [(nose[0] + tyre[0]) / 2, (nose[1] + tyre[1]) / 2], lift: Math.max(noseH, tyreH) + 0.12 },
+      { t: 0.65, pose: {}, at: tyre, lift: tyreH }, { t: 0.95, pose: CROUCH, at: tyre, lift: tyreH },
       // (off the tyre as a real jump goes: up about half a metre in a third of a second, then down
       // to the ground in half a second, the knees tucked at the top, 1.4 m out to the side)
-      ...jumpArc(4.95, tyre, land, tyreH, 0.5, (u) => (u < 0.2 ? {} : u < 0.75 ? TUCK : CROUCH)),
-      { t: 6.0, pose: CROUCH, at: land, lift: 0 }, { t: 6.35, pose: 'C_STAND', at: land, lift: 0 }]),
+      ...jumpArc(1.1, tyre, land, tyreH, 0.5, (u) => (u < 0.2 ? {} : u < 0.75 ? TUCK : CROUCH)),
+      { t: 2.15, pose: CROUCH, at: land, lift: 0 }, { t: 2.5, pose: 'C_STAND', at: land, lift: 0 }]),
     { fn: () => { C.endAt = C.st + 2.5; } },
   ]);
 }
