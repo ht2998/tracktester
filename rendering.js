@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 161;
+const BUILD = 162;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2699,12 +2699,20 @@ mudSpray.setViewport(renderer.domElement.height, camera.fov);
 // How much of the ground wind each cloud of smoke or spray feels
 WIND_USERS.push([smoke, 0.5], [engineSmoke, 0.6], [dieselSmoke, 0.6], [steam, 0.6], [flames, 0.3], [flameCore, 0.3],
   [dust, 0.4], [spray, 0.5], [sideSpray, 0.4], [grassDust, 0.4], [mudSpray, 0.2], [coolantMist, 0.5]);
+const flatLast = {};      // (where each tyre last pressed the grass down)
 // Bits flung by the tyres: grass clippings, and clumps of mud
 const grassBits = new FlyingBits(scene, {
   max: isMobile ? 160 : 300, colours: [0x4f7a2c, 0x5d8a33, 0x3f6524, 0x6e9440], size: [0.025, 0.06], flat: true,
 });
 const mudClumps = new FlyingBits(scene, {
   max: isMobile ? 90 : 160, colours: [0x3b2a1a, 0x4a3522, 0x2f2215], size: [0.02, 0.05], flat: false,
+});
+// dry earth torn up out of the grass, and stones flung out of the gravel traps
+const soilBits = new FlyingBits(scene, {
+  max: isMobile ? 90 : 180, colours: [0x6b4f33, 0x7a5c3c, 0x5a4029, 0x8a6a45], size: [0.02, 0.05], flat: false,
+});
+const gravelBits = new FlyingBits(scene, {
+  max: isMobile ? 120 : 260, colours: GRAVEL_SHADES.map((c) => parseInt(c.slice(1), 16)), size: [0.012, 0.035], flat: false,
 });
 // Glittery metal shavings ground off a bare rim
 const flakes = new MetalFlakes(scene, { max: isMobile ? 900 : 1600 });
@@ -2808,6 +2816,8 @@ function updateSmoke(dt) {
     mudSpray.emitFrom(p.id, smokeWorld, Math.min(1, churn * (0.9 * rain.wetness + 1.2 * mud)), carVelocity, dt);
     mudUnder += mud * Math.min(1, churn * 2) / 4;
     grassBits.emit(p.id, smokeWorld, carVelocity, churn * (1 - 0.6 * mud), 40, dt);
+    soilBits.emit(p.id, smokeWorld, carVelocity, churn * Math.min(1, 0.3 + skid * 1.2), 22, dt);   // (lumps of earth: more when it's sliding and digging in)
+    gravelBits.emit(p.id, smokeWorld, carVelocity, p.onGravel && !tyre.detached && speed > 0.8 ? kick : 0, 55, dt);   // (stones thrown up off the tyres in the traps)
     mudClumps.emit(p.id, smokeWorld, carVelocity, churn * Math.min(1, mud * 1.5 + 0.3 * rain.wetness), 30, dt);
   }
   smoke.update(dt);
@@ -2816,6 +2826,8 @@ function updateSmoke(dt) {
   sideSpray.update(dt);
   grassDust.update(dt);
   mudSpray.update(dt);
+  soilBits.update(dt);
+  gravelBits.update(dt);
   grassBits.update(dt);
   mudClumps.update(dt);
   chips.update(dt);
@@ -2846,7 +2858,16 @@ function updateSmoke(dt) {
     // In the grass: the tyre presses the grass flat (it disappears) and
     // leaves a dark brown track in the earth
     const onGrass = speed > 0.3 && grass.contains(skidWorld.x, skidWorld.z);
-    if (onGrass) grass.flatten(skidWorld.x, skidWorld.z, 0.11);
+    if (onGrass) {
+      // (swept along the tyre's path since last frame, as wide as the tyre and the clumps' spread, so
+      // nothing's left standing in the track it rolled over)
+      const wr = WHEEL_WIDTH * WHEEL_WIDTHS[p.axle === 'front' ? 0 : 2] / 2 + 0.07, last = flatLast[p.id];
+      if (last && Math.hypot(skidWorld.x - last.x, skidWorld.z - last.z) < 6) {
+        const d = Math.hypot(skidWorld.x - last.x, skidWorld.z - last.z), n = Math.max(1, Math.ceil(d / 0.12));
+        for (let s = 1; s <= n; s++) grass.flatten(last.x + (skidWorld.x - last.x) * s / n, last.z + (skidWorld.z - last.z) * s / n, wr);
+      } else grass.flatten(skidWorld.x, skidWorld.z, wr);
+      flatLast[p.id] = { x: skidWorld.x, z: skidWorld.z };
+    } else flatLast[p.id] = null;
     grassTrails.update(p.id, skidWorld.x, skidWorld.z, onGrass ? 0.5 + 0.5 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0);
   }
 
