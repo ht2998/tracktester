@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -23,7 +23,7 @@ const BLADE_TEX = new THREE.TextureLoader().load('grassblades.png');
 BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
-  const root = new THREE.Color(0x6f8a5a), tip = new THREE.Color(0xffffff);
+  const root = new THREE.Color(0xa09a80), tip = new THREE.Color(0xd0c8b0);   // (muddy olive, like the ground's photo)
   const blades = 12;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
@@ -106,7 +106,7 @@ export class GrassPatch {
     // The ground under the grass: dark, earthy green
     const base = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
-      new THREE.MeshStandardMaterial({ color: 0x3d5427, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: 0x4a4a28, roughness: 1 })
     );
     base.rotation.x = -Math.PI / 2;
     base.position.set((bounds.minX + bounds.maxX) / 2, 0.004, (bounds.minZ + bounds.maxZ) / 2);
