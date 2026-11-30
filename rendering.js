@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 147;
+const BUILD = 148;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -694,18 +694,19 @@ fenderMat.side = THREE.DoubleSide;
 // WHICH CAR: the Caterham or the TT-88 (f1.js). It's settled when the game
 // starts (picking another car restarts the game), so every part of the
 // game (wheels, brakes, suspension, tyres, damage, cameras) is built for it.
-const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'p70', 'p91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
+const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'p70', 'p91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
 const IS_F05 = CAR_KIND === 'f05';        // (the TT-05: the 2005-style V10 car)
 const IS_F20 = CAR_KIND === 'f20';        // (the TTF-20: the 2020-style hybrid car)
 const IS_F78 = CAR_KIND === 'f78';        // (the TTF-78: the fan car)
 const IS_F76 = CAR_KIND === 'f76' || IS_F78;   // (laid out like the TTF-76: the 1970s flat-12s, five gears through a lever)        // (the TTF-76: the 1976 flat-12, five gears through a lever)
 const IS_F72 = CAR_KIND === 'f72';        // (the TTF-72: the 1972 wedge, a V8 and five gears through a lever)
-const IS_F94 = CAR_KIND === 'f94' || CAR_KIND === 'f92';   // (the TT-94, the 1994-style V12 car; and the TTF-92, laid out the same: driver forward, paddles)
+const IS_F91 = CAR_KIND === 'f91';        // (the TTF-91: laid out as the TTF-92, but six gears through a lever)
+const IS_F94 = CAR_KIND === 'f94' || CAR_KIND === 'f92' || IS_F91;   // (the TT-94, the 1994-style V12 car; and the TTF-92, laid out the same: driver forward, paddles)
 const IS_P70 = CAR_KIND === 'p70';        // (the TTP-70: the 1970 flat-12 prototype; closed, the driver on the right)
 const IS_P91 = CAR_KIND === 'p91';        // (the TTP-91: the 1991 four-rotor Group C car; closed, the driver on the right)
 const CLOSED_RHD = IS_P70 || IS_P91;
 const IS_F1 = CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F05 || IS_F20 || IS_F94 || IS_P70 || IS_P91;    // (the race cars built like the single-seaters: wings, slicks, the cockpit, the lot)
-const PADDLES = IS_F05 || IS_F20 || IS_F94;
+const PADDLES = IS_F05 || IS_F20 || (IS_F94 && !IS_F91);
 // what this car has: the single-seaters have neither headlights nor a horn
 // (their buttons and keys aren't there); the long-distance cars and the road car have both
 const HAS_LIGHTS = !IS_F1 || CAR_KIND === 'p70' || CAR_KIND === 'p91';
@@ -1230,7 +1231,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile, redline: CATERHAM.red
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76, ...(IS_F05 || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91, ...(IS_F05 || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_P91 ? -0.155 : -0.27, IS_P91 ? 0.06 : -0.08, IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_F94 && f1Cockpit) f1Cockpit.group.position.z = F94_DRIVER_DZ;
@@ -2420,7 +2421,7 @@ function setDetailCrush(on) {
   crushFrame = on ? makeCrushFrame() : null;
   clearDents();                                                               // (starts fresh, the new way)
 }
-const NOSE_TIP = IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : 1.15;
+const NOSE_TIP = IS_F91 ? 2.66 : IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : 1.15;
 const bodyOriginals = new Map();
 // (each panel's box on the car, so a hit only reshapes the panels it reaches)
 const panelBoxes = new Map();
@@ -4312,7 +4313,7 @@ function refreshEngineList() {
   hud.setEngines(list, engineKey);
 }
 function setCar(kind, engine) {
-  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'p70', 'p91'].includes(kind) ? kind : 'caterham';
+  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'p70', 'p91'].includes(kind) ? kind : 'caterham';
   const key = ENGINES[engine] ? engine : STOCK_ENGINE[kind];
   if (kind !== CAR_KIND) {
     // another car: save it and start the game again with it (so everything
