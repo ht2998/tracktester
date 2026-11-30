@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 162;
+const BUILD = 163;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -95,7 +95,7 @@ const QUALITY = {
 // ---------------------------------------------------------------------
 const container = document.getElementById('game');
 
-const renderer = new THREE.WebGLRenderer({ antialias: QUALITY.antialias });
+const renderer = new THREE.WebGLRenderer({ antialias: QUALITY.antialias, powerPreference: 'high-performance' });   // (asks for the strong graphics chip on a computer with two)
 renderer.setPixelRatio(QUALITY.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
