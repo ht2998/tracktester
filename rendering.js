@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 152;
+const BUILD = 154;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -968,7 +968,7 @@ function buildCar() {
       for (const g of [...Object.values(body.wings || {}), body.driver, body.engine, ...Object.values(body.mirrors || {}).map((mm) => mm.pod)]) g?.traverse?.((o) => whole.add(o));
       car.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !keep.has(o) && !whole.has(o)) panels.push(o); });
     }
-    crush = { panels, grille: new THREE.Object3D(), lamps: [], tail: [] };
+    crush = { panels, grille: new THREE.Object3D(), lamps: [...(body.lamps || [])], tail: [] };
     // (a single-seater has no headlights; the long-distance cars do, in their noses)
     headLens = body.lampMat || new THREE.MeshStandardMaterial({ color: 0x000000 });
     beam = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.3);
@@ -1073,7 +1073,7 @@ function buildCar() {
       lamp.position.set(side * 0.42, 0.64, 1.22);
       const bowl = part(bowlGeo, lampChrome, 0, 0, 0);
       bowl.scale.z = 0.9;
-      const dome = part(domeGeo, headLens, 0, 0, 0.004);
+      const dome = part(domeGeo, headLens, 0, 0, 0.004); dome.userData.lens = true; lamp.userData.side = side;
       dome.scale.z = 0.45;                       // a shallow dome of glass
       dome.castShadow = false;
       const lampRim = part(lampRimGeo, lampChrome, 0, 0, 0.004);
@@ -1660,7 +1660,7 @@ function setLights(mode) {
   const l = LIGHTS[mode];
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
-    b.intensity = l.intensity * 0.55;            // (each side a little over half: together a touch brighter than the one beam was)
+    b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
     b.angle = l.angle;
     b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
@@ -2446,6 +2446,38 @@ function panelBox(m, orig) {
   panelBoxes.set(m, b);
   return b;
 }
+// HEADLIGHTS BROKEN: hit hard enough there, a lamp's glass shatters (it goes dark, its beam
+// out, bits of glass scattered); harder still, the whole lamp's torn off and thrown
+function lampSide(m) { return Math.sign(m.userData.side ?? m.userData.base?.x ?? m.position.x) || 1; }
+function lampDamage(m, n) {
+  if (n > 0.07 && !m.userData.broken) {
+    m.userData.broken = true;
+    m.traverse((o) => { if (o.userData?.lens) o.visible = false; });
+    const b = lampSide(m) > 0 ? carModel.beam : carModel.beam2; if (b) { b.userData.dead = true; b.intensity = 0; }
+    m.updateMatrixWorld(true); const at = m.getWorldPosition(new THREE.Vector3());
+    chipVel.set(0, 1.5, 0).addScaledVector(carVelocity, 0.5);
+    for (let k = 0; k < 14; k++) chips.spawn({ x: at.x + (Math.random() - 0.5) * 0.2, z: at.z + (Math.random() - 0.5) * 0.2 }, chipVel, 1);
+    engineSound.playClunk?.();
+  }
+  if (n > 0.2 && !m.userData.gone) {
+    m.userData.gone = true;
+    m.updateMatrixWorld(true); scene.attach(m);
+    const s = lampSide(m), lx = Math.cos(physics.heading), lz = -Math.sin(physics.heading);
+    const v = new THREE.Vector3().copy(carVelocity).multiplyScalar(0.6).add(new THREE.Vector3(lx * s * 2 + (Math.random() - 0.5) * 2, 2 + Math.random() * 2, lz * s * 2 + (Math.random() - 0.5) * 2));
+    flyingParts.push({ obj: m, v, w: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 12), rest: false, lamp: true });
+  }
+}
+// (mended: the lamps back on, whole and lit)
+function mendLamps() {
+  for (const m of carModel.crush?.lamps || []) {
+    if (m.userData.gone) { const i = flyingParts.findIndex((p) => p.obj === m); if (i >= 0) flyingParts.splice(i, 1); carModel.car.add(m); m.userData.gone = false; }
+    if (m.userData.base) m.position.copy(m.userData.base);
+    if (m.userData.rot0) m.rotation.copy(m.userData.rot0);
+    if (m.userData.broken) { m.userData.broken = false; m.traverse((o) => { if (o.userData?.lens) o.visible = true; }); }
+  }
+  for (const b of [carModel.beam, carModel.beam2]) if (b) b.userData.dead = false;
+  setLights(lightsMode);
+}
 // reach: [minX, minY, minZ, maxX, maxY, maxZ] of the car the hit can have moved (none: all of it)
 function reshapeBody(reach) {
   for (const m of carModel.crush.panels) {
@@ -2477,8 +2509,11 @@ function reshapeBody(reach) {
   }
   // the headlamps also get knocked askew, each its own way
   c.lamps.forEach((m, i) => {
+    if (m.userData.gone) return;
     const side = i === 0 ? -1 : 1, n = Math.min(0.4, dentOffset(m.userData.base.x, m.userData.base.y, m.userData.base.z, _off).length());
-    m.rotation.set(n * (0.9 + 0.6 * side), n * 1.4 * side, n * 0.5 * side);
+    m.userData.rot0 ??= m.rotation.clone();
+    m.rotation.set(m.userData.rot0.x + n * (0.9 + 0.6 * side), m.userData.rot0.y + n * 1.4 * side, m.userData.rot0.z + n * 0.5 * side);
+    lampDamage(m, n);
   });
   c.grille.rotation.x = Math.min(0.5, dentOffset(0, 0.38, 1.5, _off).length() * 2);
   placeScratches();
@@ -2611,6 +2646,7 @@ function clearDents() {
   noseCrush = 0;
   scratchList.length = 0;
   reshapeBody();
+  mendLamps();
 }
 
 // Scratches: short, thin bright lines of bare metal where the side of the
@@ -4626,6 +4662,7 @@ function updateExplosion(dt) {
   updateDeath(dt);
   updateWasherParty(dt);
   updateCrane(dt);
+  updateDoor(dt);
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const fan = carModel.car.userData.f1?.fan; if (fan) fan.rotation.z += Math.min(60, (heavyMode ? 0 : physics.rpm) * 0.0045) * dt; }
 }
@@ -4726,7 +4763,11 @@ function updateDriverEscape(dt) {
     const clear = (m) => [seat.x + ax * m, seat.z + az * m];
     const hipY = IS_F1 ? 0.3 : 0.62;
     // (sat still in it for a moment first, then out)
-    const climb = (hurry, still = 0) => { const K = climbOutKeys([seat.x, seat.z], over, hipY, hurry, IS_F1 ? 0.62 : 0); if (still) { K.forEach((f) => { f.t += still; }); K.unshift({ ...K[0], t: 0 }); } return { keys: K, after: 'STAND' }; };
+    // (a closed car: he opens the door on that side first, then steps out through it; an open
+    // one he climbs out over the side)
+    const CLOSED = (IS_P70 || IS_P91) && carModel.car.userData.f1?.door;
+    if (CLOSED) { const left = Math.cos(physics.heading) * ax - Math.sin(physics.heading) * az > 0; doorAnim = { d: carModel.car.userData.f1.door[left ? 'l' : 'r'], t: 0, dir: 1 }; }
+    const climb = (hurry, still = 0) => { still += CLOSED ? 0.8 : 0; const K = climbOutKeys([seat.x, seat.z], over, hipY, hurry, IS_F1 && !CLOSED ? 0.62 : 0); if (still) { K.forEach((f) => { f.t += still; }); K.unshift({ ...K[0], t: 0 }); } return { keys: K, after: 'STAND' }; };
     // WHAT THE CRASH DID TO HIM: picked from how hard it was and which way
     const pick = (opts) => { let tot = 0; for (const [, w] of opts) tot += w; let x = Math.random() * tot; for (const [n, w] of opts) { x -= w; if (x <= 0) return n; } return opts[0][0]; };
     const front = bigHitZone === 'front', side = bigHitZone === 'left' || bigHitZone === 'right', rear = bigHitZone === 'rear';
@@ -5162,8 +5203,17 @@ function endCrane() {
 window.__craneTest = () => startCrane();
 // (Esc ends it early)
 window.addEventListener('keydown', (e) => { if (crane && crane.phase === 'show' && e.code === 'Escape') endCrane(); });
+let doorAnim = null;     // (a closed car's door opening or shutting: see THE DRIVER GETS OUT)
+function updateDoor(dt) {
+  if (!doorAnim) return;
+  doorAnim.t = Math.min(1, doorAnim.t + dt / 0.7);
+  const k = doorAnim.t * doorAnim.t * (3 - 2 * doorAnim.t);
+  doorAnim.d.set(doorAnim.dir > 0 ? k : 1 - k);
+  if (doorAnim.t >= 1 && doorAnim.dir < 0) doorAnim = null;
+}
 function clearDriverOut() {
   clearWasherParty();
+  { const D = carModel.car.userData.f1?.door; if (D) { D.l.set(0); D.r.set(0); } doorAnim = null; }   // (his door shut again)
   if (driverOut) { scene.remove(driverOut.person.root); if (driverOut.later?.marshal) scene.remove(driverOut.later.marshal.root); driverOut = null; }
   driverHeadHit = null;
   burnStill = 0; bigHit = 0; driverDead = false;

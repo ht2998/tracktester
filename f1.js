@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 152;
+export const BUILD = 153;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2935,6 +2935,29 @@ export function buildF91Body(car, addPanel) {
 // and width fields (raySkin, 350 slices, drawn both sides, its sides closed down to the floor),
 // the pods' mouths hollow with the radiators inside, the airbox's mouth hollow, the wings, him,
 // the engine. cfg: paint (per point), pods, airbox, wings, sponsor, engine
+// DOORS for the closed cars: each side a door panel (paint below, glass above) that's hidden
+// while shut (the body's own skin is the door) and shown swinging open when he gets out, a
+// dark opening behind it. hinge 'up': gull-wing, lifting about its top edge; 'front': on its
+// front edge, swinging out. Returns { l, r, hinge }: set .open (0 to 1) on a side to move it
+function makeDoors(car, paint, glass, D) {
+  const out = { hinge: D.hinge };
+  for (const s of [1, -1]) {
+    const L = D.z1 - D.z0, H = D.y1 - D.y0, yw = D.y0 + H * 0.55;
+    const pivot = new THREE.Group(); car.add(pivot);
+    if (D.hinge === 'up') pivot.position.set(s * D.x, D.y1, (D.z0 + D.z1) / 2); else pivot.position.set(s * D.x, (D.y0 + D.y1) / 2, D.z1);
+    const off = D.hinge === 'up' ? [0, -H / 2, 0] : [0, 0, -L / 2];
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.03, yw - D.y0, L).translate(0, (D.y0 + yw) / 2 - (D.y0 + D.y1) / 2, 0).translate(...off), paint);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.02, D.y1 - yw, L * 0.9).translate(0, (yw + D.y1) / 2 - (D.y0 + D.y1) / 2, 0).translate(...off), glass);
+    pivot.add(panel, win);
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.96, H * 0.94).rotateY(s * Math.PI / 2).translate(s * (D.x + 0.004), (D.y0 + D.y1) / 2, (D.z0 + D.z1) / 2), new THREE.MeshBasicMaterial({ color: 0x08090a, side: THREE.DoubleSide }));
+    car.add(hole);
+    const side = { pivot, hole, open: 0, set(k) { this.open = k; const on = k > 0.01; pivot.visible = hole.visible = on;
+      if (D.hinge === 'up') pivot.rotation.set(0, 0, -s * k * 1.25); else pivot.rotation.set(0, s * k * 1.15, 0); } };
+    side.set(0);
+    out[s > 0 ? 'l' : 'r'] = side;
+  }
+  return out;
+}
 function measuredF1Body(car, addPanel, D, cfg) {
   const MAT = {
     blue: new THREE.MeshPhysicalMaterial({ color: cfg.main, roughness: 0.4, metalness: cfg.metal ?? 0, clearcoat: 0.6, clearcoatRoughness: 0.18 }),
@@ -3387,9 +3410,14 @@ export function buildP70Body(car, addPanel) {
     mirrors[s > 0 ? 'l' : 'r'] = { stalk, pod, at: [mx, my, mz] };
   }
   // the headlights under their clear covers in the front fenders (as on the reference: one high, one low and forward)
+  const lamps = [];
   for (const s of [1, -1]) {
-    add(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 18).rotateX(Math.PI / 2 - 0.35).translate(s * 0.775, 0.48, 1.62), MAT.lamp);
-    add(new THREE.CylinderGeometry(0.065, 0.065, 0.03, 18).rotateX(Math.PI / 2 - 0.45).translate(s * 0.66, 0.37, 1.84), MAT.lamp);
+    // (each side's lamps one group, set at their middle: a hit can break them or knock them off)
+    const g = new THREE.Group(); g.position.set(s * 0.72, 0.43, 1.73); g.userData.side = s; car.add(g); lamps.push(g);
+    for (const [x, y, z, rr, t] of [[0.775, 0.48, 1.62, 0.08, 0.35], [0.66, 0.37, 1.84, 0.065, 0.45]]) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 0.03, 18).rotateX(Math.PI / 2 - t).translate(s * x - g.position.x, y - g.position.y, z - g.position.z), MAT.lamp);
+      m.userData.lens = true; g.add(m);
+    }
   }
   // the roundels on the doors
   if (typeof document !== 'undefined') {
@@ -3442,7 +3470,7 @@ export function buildP70Body(car, addPanel) {
   const addTo = (g, geo, mat) => { const m = add(geo, mat); g.add(m); return m; };
   for (const s of [1, -1]) addTo(s > 0 ? wings.fl : wings.fr, new THREE.BoxGeometry(0.16, 0.012, 0.1).rotateZ(-s * 0.15).translate(s * 0.82, 0.24, 2.08), MAT.carbon);
   addTo(wings.rear, new THREE.BoxGeometry(0.95, 0.012, 0.1).rotateX(0.3).translate(0, sk.topY(-1.9, 0) + 0.02, -1.9), MAT.blue);
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72 };
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72, lamps, door: makeDoors(car, MAT.blue, MAT.glass, { x: 0.975, y0: 0.2, y1: 0.86, z0: -0.15, z1: 0.75, hinge: 'front' }) };
 }
 
 // =====================================================================
@@ -3593,12 +3621,15 @@ export function buildP91Body(car, addPanel) {
   add(rod([-0.4, 0.94, 0.4], [0.4, 0.94, 0.4], 0.018), MAT.steel, false);
   // the headlights in the nose under their covers; the mirrors on the front fenders
   // THE HEADLIGHTS (as the real car's): on each front fender's top, near its leading edge, a
-  // long clear teardrop cover faired into the bodywork, two round lamps side by side under it
+  // long clear teardrop cover faired into the bodywork, two round lamps side by side under it.
+  // Each side's one group: a hit can shatter it or knock it off
+  const lamps = [];
   for (const s of [1, -1]) {
     const cx = 0.72, z = 1.66, y = sk.topY(z, cx), slope = Math.atan2(sk.topY(z + 0.08, cx) - sk.topY(z - 0.08, cx), 0.16);
-    for (const dx of [-0.075, 0.075]) add(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 20).rotateX(-slope).translate(s * (cx + dx), y - 0.012, z), MAT.lamp);
-    add(new THREE.CylinderGeometry(0.135, 0.135, 0.004, 24).scale(1, 1, 1.9).rotateX(-slope).translate(s * cx, y - 0.016, z), MAT.dark, false);   // (the recess they sit in)
-    add(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.16, 0.035, 0.27).rotateX(-slope).translate(s * cx, y - 0.006, z), MAT.glass, false);   // (the cover)
+    const g = new THREE.Group(); g.position.set(s * cx, y, z); g.rotation.x = -slope; g.userData.side = s; car.add(g); lamps.push(g);
+    for (const dx of [-0.075, 0.075]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 20).translate(s * dx, -0.012, 0), MAT.lamp); m.userData.lens = true; g.add(m); }
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.004, 24).scale(1, 1, 1.9).translate(0, -0.016, 0), MAT.dark));   // (the recess they sit in)
+    const cover = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.16, 0.035, 0.27).translate(0, -0.006, 0), MAT.glass); cover.userData.lens = true; g.add(cover);
   }
   const mirrors = {};
   for (const s of [1, -1]) {
@@ -3674,7 +3705,7 @@ export function buildP91Body(car, addPanel) {
   addTo(wings.rear, new THREE.BoxGeometry(1.9, 0.03, 0.36).rotateX(0.16).translate(0, 0.8, -2.12), MAT.yellow);
   addTo(wings.rear, new THREE.BoxGeometry(1.9, 0.018, 0.16).rotateX(0.5).translate(0, 0.86, -2.38), MAT.green);
   for (const s of [1, -1]) addTo(wings.rear, new THREE.BoxGeometry(0.02, 0.37, 0.63).translate(s * 0.97, 0.73, -2.19), MAT.green);   // (the endplates: a third smaller, their tops kept level with the wing's)
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72, engine };
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72, engine, lamps, door: makeDoors(car, MAT.blue, MAT.glass, { x: 0.955, y0: 0.3, y1: 0.95, z0: -0.05, z1: 0.85, hinge: 'up' }) };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body }[kind] || buildF1Body);
 
