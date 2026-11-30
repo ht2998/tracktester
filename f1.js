@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 143;
+export const BUILD = 144;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3615,16 +3615,16 @@ export function buildP91Body(car, addPanel) {
   if (typeof document !== 'undefined') {
     for (const s of [1, -1]) {
       const side = s > 0 ? 'left' : 'right', xs = (z) => Math.max(...sk.at(z).map((p) => p[0])) + 0.006;
-      car.add(flatDecal(0.9, 0.14, s * xs(-0.5), 0.35, -0.5, sponsorDecal('ACCLAIM', '#f4f4f0', 1344, 210), side));
+      car.add(flatDecal(1.7, 0.26, s * xs(-0.45), 0.36, -0.45, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 314), side));   // (big, the length of the flank)
       car.add(flatDecal(0.5, 0.09, s * xs(0.9), 0.42, 0.9, sponsorDecal('ORBIT OIL', '#111111', 1024, 184), side));
       car.add(flatDecal(0.36, 0.07, s * xs(-1.5), 0.5, -1.5, sponsorDecal('TAKARA TYRES', '#f4f4f0', 1024, 200), side));
-      car.add(flatDecal(0.42, 0.16, s * xs(0.35), 0.5, 0.35, sponsorDecal('Bolt', '#f4f4f0', 768, 300), side));   // (the brand line, on the doors)
+      car.add(flatDecal(0.5, 0.2, s * xs(0.4), 0.55, 0.4, sponsorDecal('Rush', '#1b3a8c', 1024, 410), side));   // (the brand line, on the doors)
       car.add(flatDecal(0.34, 0.08, s * 0.75, sk.topY(1.45, 0.75) + 0.004, 1.45, sponsorDecal('SORA', '#111111', 768, 180), 'top', 0));
     }
-    car.add(flatDecal(0.7, 0.13, 0, sk.topY(2.0, 0) + 0.005, 1.98, sponsorDecal('ACCLAIM', '#f4f4f0', 1344, 250), 'top', -0.55));
-    car.add(flatDecal(1.2, 0.18, 0, 0.83, -2.12, sponsorDecal('ACCLAIM', '#111111', 1344, 200), 'top', 0.16));
+    car.add(flatDecal(0.95, 0.17, 0, sk.topY(2.0, 0) + 0.006, 1.98, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 366), 'top', -0.55));
+    car.add(flatDecal(1.82, 0.3, 0, 0.83, -2.12, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 338), 'top', 0.16));   // (across the whole wing, as the real one)
     car.add(flatDecal(0.5, 0.08, 0, sk.topY(-1.2, 0) + 0.004, -1.2, sponsorDecal('ROTARY POWER', '#f4f4f0', 1344, 216), 'top', 0));
-    car.add(flatDecal(0.36, 0.13, 0, sk.topY(1.5, 0) + 0.006, 1.5, sponsorDecal('Bolt', '#f4f4f0', 768, 280), 'top', -0.1));
+    car.add(flatDecal(0.4, 0.15, 0, sk.topY(1.5, 0) + 0.006, 1.5, sponsorDecal('Rush', '#1b3a8c', 1024, 384), 'top', -0.1));
   }
   // AT THE BACK: under the tail the gearbox and the diffuser's channels, the lights, the exhausts
   add(new THREE.BoxGeometry(0.4, 0.3, 0.6).translate(0, 0.32, -1.55), MAT.carbon, false);
