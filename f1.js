@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 131;
+export const BUILD = 132;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2535,19 +2535,25 @@ export function buildF76Body(car, addPanel) {
   // THE AIRBOX: tall and thin behind his head, measured as the TTF-92's (each station's top and
   // its half-width at set fractions of the way up), its mouth at the top facing forward, hollow
   {
-    const NT = F76AIRT.length, B0 = 0.62, ring = (r) => { const out = []; const [z, top] = r;
-      for (let k = 0; k < NT; k++) out.push([-r[2 + k], B0 + (top - B0) * F76AIRT[k], z]);
-      for (let k = NT - 2; k >= 0; k--) out.push([r[2 + k], B0 + (top - B0) * F76AIRT[k], z]);
-      return out; };
+    // (each side's outline cut finer, so the painted bands round it come out crisp)
+    const NT = F76AIRT.length, B0 = 0.62, SUB = 6, ring = (r) => { const half = []; const [z, top] = r;
+      for (let k = 0; k < NT; k++) for (let j = 0; j < (k < NT - 1 ? SUB : 1); j++) { const t = j / SUB, k2 = Math.min(NT - 1, k + 1);
+        half.push([r[2 + k] + (r[2 + k2] - r[2 + k]) * t, B0 + (top - B0) * (F76AIRT[k] + (F76AIRT[k2] - F76AIRT[k]) * t), z]); }
+      return [...half.map(([x, y, zz]) => [-x, y, zz]), ...half.slice(0, -1).reverse()]; };
     const rings = F76AIR.map(ring), M = rings[0].length, pos = [], idx = [];
     for (const rg of rings) for (const p of rg) pos.push(...p);
     for (let a = 0; a < rings.length - 1; a++) for (let k = 0; k < M - 1; k++) { const p = a * M + k, q = p + M; idx.push(p, p + 1, q, p + 1, q + 1, q); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(g, MAT.blue);
+    // (white, with Italian bands round it low down: green over white over red)
+    { const col = [], G = new THREE.Color(0x0f8a3c), W = MAT.yellow.color, R = MAT.blue.color;
+      for (let i = 1; i < pos.length; i += 3) { const y = pos[i]; const c = y > 0.715 && y < 0.755 ? G : y > 0.675 && y <= 0.715 ? W : y > 0.635 && y <= 0.675 ? R : W; col.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
+    const towerMat = MAT.yellow.clone(); towerMat.vertexColors = true; towerMat.color.set(0xffffff); towerMat.side = THREE.DoubleSide; towerMat.userData.shell = true;
+    add(g, towerMat);
     // (closed at the back, and the front below the mouth: no seeing through the column)
     { const plate = (rg, yMax, z) => { const sh = new THREE.Shape(); rg.map(([x, y]) => [x, Math.min(y, yMax)]).forEach(([x, y], k) => (k ? sh.lineTo(x, y) : sh.moveTo(x, y))); return new THREE.ShapeGeometry(sh).translate(0, 0, z); };
-      add(plate(rings[rings.length - 1], 9, rings[rings.length - 1][0][2]), MAT.blue);
-      add(plate(rings[0], 0.95, rings[0][0][2]), MAT.blue); }
+      add(plate(rings[rings.length - 1], 9, rings[rings.length - 1][0][2]), MAT.yellow);
+      add(plate(rings[0], 0.95, rings[0][0][2]), MAT.yellow); }
     // (the mouth: the front's upper part open, a dark duct down into it)
     const front = rings[0].filter(([, y]) => y > 0.95), zf = F76AIR[0][0];
     const dRows = [front.map((p) => [p[0], p[1], zf]), front.map((p) => [p[0] * 0.8, 0.95 + (p[1] - 0.95) * 0.85, zf - 0.01]), front.map((p) => [p[0] * 0.6, 0.95 + (p[1] - 0.95) * 0.6, zf - 0.22])];
@@ -2555,7 +2561,7 @@ export function buildF76Body(car, addPanel) {
     dRows.forEach((row) => row.forEach((p) => dp.push(...p)));
     for (let a = 0; a < 2; a++) for (let k = 0; k < N - 1; k++) { const p = a * N + k, q = p + N; di.push(p, q, p + 1, p + 1, q, q + 1); }
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.computeVertexNormals();
-    const lip = dg.clone(); lip.setIndex(di.slice(0, (N - 1) * 6)); lip.computeVertexNormals(); car.add(new THREE.Mesh(lip, MAT.blue));
+    const lip = dg.clone(); lip.setIndex(di.slice(0, (N - 1) * 6)); lip.computeVertexNormals(); car.add(new THREE.Mesh(lip, MAT.yellow));
     const duct = dg.clone(); duct.setIndex(di.slice((N - 1) * 6)); duct.computeVertexNormals();
     car.add(new THREE.Mesh(duct, new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.85, side: THREE.DoubleSide })));
     const back = new THREE.Shape(dRows[2].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -2603,15 +2609,18 @@ export function buildF76Body(car, addPanel) {
   const addTo = (g, geo, mat) => { const m = add(geo, mat); g.add(m); return m; };
   for (const s of [1, -1]) {
     const g = s > 0 ? wings.fl : wings.fr;
-    addTo(g, box(0.44, 0.02, 0.5, s * 0.22, 0.1, 1.8, 0.1), MAT.blue);          // (each half of the wing, slightly raised at the back)
-    addTo(g, box(0.4, 0.016, 0.16, s * 0.23, 0.17, 1.52, 0.4), MAT.blue);        // (its flap)
+    addTo(g, box(0.44, 0.02, 0.5, s * 0.22, 0.1, 1.8, 0.1), MAT.yellow);          // (each half of the wing, slightly raised at the back: white)
+    addTo(g, box(0.4, 0.016, 0.16, s * 0.23, 0.17, 1.52, 0.4), MAT.yellow);        // (its flap)
+    addTo(g, box(0.07, 0.022, 0.5, s * 0.3, 0.101, 1.8, 0.1), MAT.blue);           // (a red racing stripe along each half and its flap)
+    addTo(g, box(0.07, 0.018, 0.16, s * 0.3, 0.171, 1.52, 0.4), MAT.blue);
     addTo(g, box(0.012, 0.2, 0.56, s * 0.445, 0.15, 1.76), MAT.yellow);          // (the endplate)
   }
-  for (const s of [1, -1]) addTo(wings.rear, box(0.015, 0.32, 0.62, s * 0.58, 0.76, -1.68), MAT.blue);
-  addTo(wings.rear, box(1.15, 0.02, 0.44, 0, 0.82, -1.62, 0.16), MAT.blue);
-  addTo(wings.rear, box(1.15, 0.016, 0.16, 0, 0.88, -1.88, 0.5), MAT.blue);
+  for (const s of [1, -1]) addTo(wings.rear, box(0.015, 0.32, 0.62, s * 0.58, 0.76, -1.68), MAT.yellow);
+  addTo(wings.rear, box(1.15, 0.02, 0.44, 0, 0.82, -1.62, 0.16), MAT.yellow);
+  addTo(wings.rear, box(1.15, 0.016, 0.16, 0, 0.88, -1.88, 0.5), MAT.yellow);
+  for (const s of [1, -1]) { addTo(wings.rear, box(0.06, 0.022, 0.44, s * 0.5, 0.821, -1.62, 0.16), MAT.blue); addTo(wings.rear, box(0.06, 0.018, 0.16, s * 0.5, 0.881, -1.88, 0.5), MAT.blue); }   // (red racing stripes)
   addTo(wings.rear, box(0.06, 0.4, 0.2, 0, 0.6, -1.5, 0.3), MAT.steel);
-  if (typeof document !== 'undefined') { const rw = flatDecal(0.9, 0.16, 0, 0.83, -1.6, sponsorDecal('CORSARO', '#f2f2ee', 1344, 256), 'top', 0.16); wings.rear.add(rw); }
+  if (typeof document !== 'undefined') { const rw = flatDecal(0.9, 0.16, 0, 0.83, -1.6, sponsorDecal('CORSARO', '#c4121a', 1344, 256), 'top', 0.16); wings.rear.add(rw); }
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
