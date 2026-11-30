@@ -24,8 +24,9 @@
 //    Rubbered-in track grips a little better. Rain washes it away.
 import * as THREE from 'three';
 import { groundAt } from './ground.js';
+import { addCollider } from './scenery.js';
 
-export const BUILD = 9;
+export const BUILD = 10;
 
 const G = 9.81;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -356,15 +357,13 @@ export class RacingLine {
         boards[dist].push({ x: p.x + p.lx * o, z: p.z + p.lz * o, heading: p.heading });
       }
     }
+    // (each board its own piece, on its two posts: knock it and it flies off, posts and all)
     const post = new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.6, roughness: 0.4 });
     const postGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6);
     postGeo.translate(0, 0.7, 0);
     const boardGeo = new THREE.BoxGeometry(0.9, 0.6, 0.04);
     boardGeo.translate(0, 1.6, 0);
-    const allPosts = Object.values(boards).flat();
-    const posts = new THREE.InstancedMesh(postGeo, post, Math.max(1, allPosts.length * 2));
-    let n = 0;
-    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    this.brakeBoards = [];
     for (const [dist, list] of Object.entries(boards)) {
       const tex = canvasTex(128, 84, (g, w, h) => {
         g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w, h);
@@ -374,27 +373,22 @@ export class RacingLine {
       });
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
-      const mats = [post, post, post, post, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })];
-      const mesh = new THREE.InstancedMesh(boardGeo, mats, Math.max(1, list.length));
-      list.forEach((b, k) => {
-        // facing the oncoming cars
-        q.setFromAxisAngle(up, b.heading + Math.PI);
-        mtx.compose(new THREE.Vector3(b.x, 0, b.z), q, one);
-        mesh.setMatrixAt(k, mtx);
-        for (const dx of [-0.35, 0.35]) {
-          const side = new THREE.Vector3(dx, 0, 0).applyQuaternion(q);
-          mtx.compose(new THREE.Vector3(b.x + side.x, 0, b.z + side.z), q, one);
-          posts.setMatrixAt(n++, mtx);
-        }
-      });
-      mesh.count = list.length;
-      mesh.castShadow = true;
-      this.scene.add(mesh);
+      const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+      const mats = [post, post, post, post, face, face];
+      for (const b of list) {
+        const g = new THREE.Group();
+        g.position.set(b.x, groundAt(b.x, b.z), b.z);
+        g.rotation.y = b.heading + Math.PI;                       // facing the oncoming cars
+        const bm = new THREE.Mesh(boardGeo, mats); bm.castShadow = true; g.add(bm);
+        for (const dx of [-0.35, 0.35]) { const p = new THREE.Mesh(postGeo, post); p.position.x = dx; p.castShadow = true; g.add(p); }
+        this.scene.add(g);
+        const col = addCollider(b.x - 0.5, b.x + 0.5, b.z - 0.5, b.z + 0.5, 'bollard', {
+          hit: () => { col.minX = col.maxX = col.minZ = col.maxZ = 1e6; return { absorb: 0.92, fling: g }; },
+        });
+        this.brakeBoards.push({ g, col, x: b.x, z: b.z });
+      }
     }
-    posts.count = n;
-    posts.castShadow = true;
-    this.scene.add(posts);
-    this.boardCount = allPosts.length;
+    this.boardCount = this.brakeBoards.length;
   }
 
   // Old rubber: streaks from many cars, two per car (the left and right

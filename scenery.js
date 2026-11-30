@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 14;
+export const BUILD = 15;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -751,6 +751,64 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     Math.max(ax, bx) + R + STEP, HIGH * 0.22, Math.max(az, bz) + R + STEP, 0.2));
 }
 
+
+// TECPRO: the modern barrier at the fast corners: a row of linked blocks of tough plastic,
+// each a long round-ended box filled with foam (1.5 m long, 0.6 deep, 1.2 high, in four
+// stacked layers), red and white in turn. A hit shoves the blocks near it back and squashes
+// them (each block's its own hit box); the marshals push them back into line
+function buildTecPro(scene, runs) {
+  const L = 1.5, D = 0.6, H = 1.2, STEP = 1.27;   // (the blocks overlap where they're linked)
+  const blocks = runs.flatMap(([ax, az, bx, bz]) => along(ax, az, bx, bz, STEP).map((p, i) => ({ x: p.x, z: p.z, angle: p.angle, i, push: 0, tilt: 0 })));
+  // a block: round-ended in plan, stood up; the layers' seams as shallow grooves
+  const sh = new THREE.Shape(); const r = D / 2, hl = L / 2 - r;
+  sh.moveTo(-hl, -r); sh.lineTo(hl, -r); sh.absarc(hl, 0, r, -Math.PI / 2, Math.PI / 2, false); sh.lineTo(-hl, r); sh.absarc(-hl, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 10 });
+  geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI / 2);      // (stood up, its length along the run)
+  geo.translate(0, 0.02, 0);
+  const seamGeo = new THREE.TorusGeometry(1, 0.012, 4, 24).rotateX(Math.PI / 2);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+  const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
+  const seams = new THREE.InstancedMesh(seamGeo, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.8 }), blocks.length * 3);
+  const RED = new THREE.Color(0xc4161c), WHITE = new THREE.Color(0xf1f1ee);
+  blocks.forEach((b, i) => { b.gy = groundAt(b.x, b.z); mesh.setColorAt(i, b.i % 2 ? WHITE : RED); });
+  const draw = (list) => {
+    for (const b of list) {
+      const a = across(b.angle), i = blocks.indexOf(b);
+      q.setFromAxisAngle(UP, b.angle).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(b.angle), 0, Math.cos(b.angle)), b.tilt));
+      const x = b.x + a.x * b.push, z = b.z + a.z * b.push, sq = 1 - Math.min(0.35, Math.abs(b.push) * 0.5);   // (squashed across as it's shoved)
+      mesh.setMatrixAt(i, m4.compose(pos.set(x, b.gy, z), q, scl.set(sq, 1, 1)));
+      for (let k = 0; k < 3; k++) seams.setMatrixAt(i * 3 + k, m4.compose(pos.set(x, b.gy + 0.3 * (k + 1), z), q, scl.set(D / 2 * sq + 0.012, 1, L / 2 + 0.012)));
+    }
+    mesh.instanceMatrix.needsUpdate = true; seams.instanceMatrix.needsUpdate = true;
+  };
+  draw(blocks);
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh, seams);
+  const place = (b) => { const a = across(b.angle); pieceBox(b.collider, b.x + a.x * b.push, b.z + a.z * b.push, b.angle, L, D); };
+  for (const b of blocks) {
+    b.collider = addCollider(0, 0, 0, 0, 'tyres', {
+      hit: (pt, n, v) => {
+        if (v < 1.5) return null;
+        const hit = [];
+        for (const c of blocks) {
+          const d = Math.hypot(pt.x - c.x, pt.z - c.z); if (d > 3) continue;
+          const a = across(c.angle), away = -Math.sign(n.x * a.x + n.z * a.z) || 1, f = Math.pow(Math.cos(Math.PI / 2 * d / 3), 2);
+          c.push = Math.max(-0.7, Math.min(0.7, c.push + away * Math.min(0.7 - Math.abs(c.push), 0.06 * v * f)));
+          c.tilt = Math.min(0.25, c.tilt + Math.random() * 0.02 * v * f);
+          place(c); hit.push(c);
+        }
+        draw(hit);
+        return { absorb: 0.78 };          // (the foam soaks up more than tyres)
+      },
+      repair: (pt, k) => { let left = 0; const near = blocks.filter((c) => Math.hypot(pt.x - c.x, pt.z - c.z) < 4);
+        for (const c of near) { c.push *= 1 - k; c.tilt *= 1 - k; left = Math.max(left, Math.abs(c.push)); place(c); } draw(near); return left; },
+      part: blocks,
+    });
+    place(b);
+  }
+  return runs.map(([ax, az, bx, bz]) => box(Math.min(ax, bx) - 0.6, 0, Math.min(az, bz) - 0.6, Math.max(ax, bx) + 0.6, H, Math.max(az, bz) + 0.6, 0.3));
+}
+
 // Catch fence: tall posts every 3 m with chain-link mesh between them, and
 // a top section that leans in over the track. The mesh is one continuous
 // sheet per run with points every 25 cm along and 30 cm up, so a hit caves
@@ -962,7 +1020,7 @@ export function finishScenery(echoes) {
   return echoes;
 }
 export function addRoof(minX, maxX, minZ, maxZ, height) { ROOFS.push({ minX, maxX, minZ, maxZ, height }); }
-export { buildGarages, buildOffice, buildConcreteWalls, buildArmco, buildTyreWalls, buildFences, addCollider, canvasTexture, along, box as echoBox };
+export { buildGarages, buildOffice, buildConcreteWalls, buildArmco, buildTyreWalls, buildTecPro, buildFences, addCollider, canvasTexture, along, box as echoBox };
 
 export function buildScenery(scene) {
   COLLIDERS = [];
