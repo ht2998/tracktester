@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 52;
+export const BUILD = 53;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -330,11 +330,11 @@ export class Garage {
     }
     // a soft box overhead (it's what you see shining along the bodywork)
     const box = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.4), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
-    box.rotation.x = Math.PI / 2; box.position.y = 5.2;
+    box.rotation.x = Math.PI / 2; box.position.y = 5.2; box.material.color.setScalar(0.7);
     scene.add(box);
     // lights: a key from above and in front, a cool rim behind, a fill
     scene.add(new THREE.HemisphereLight(0xc8d2e0, 0x1a1c20, 0.55));
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.2);
+    const key = new THREE.DirectionalLight(0xfff4e6, 1.9);
     key.position.set(3, 7, 4);
     key.castShadow = true;
     key.shadow.mapSize.set(this.isMobile ? 1024 : 2048, this.isMobile ? 1024 : 2048);
@@ -342,7 +342,7 @@ export class Garage {
     key.shadow.bias = -0.0004;
     key.shadow.radius = 4;
     scene.add(key);
-    const rim = new THREE.SpotLight(0x9fc4ff, 30, 20, 0.6, 0.6, 1.5);
+    const rim = new THREE.SpotLight(0x9fc4ff, 18, 20, 0.6, 0.6, 1.5);
     rim.position.set(-4, 4, -5);
     scene.add(rim);
     const fill = new THREE.PointLight(0xffe2c0, 8, 14, 1.6);
@@ -412,9 +412,12 @@ export class Garage {
   buildF1Display(kind = 'f1') {
     const car = new THREE.Group();
     bodyForKind(kind)(car, () => {});
+    // (the showroom's reflections softer on the paint: at full strength they washed bright paints out)
+    car.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.envMapIntensity = Math.min(m.envMapIntensity ?? 1, 0.6); });
     const r = 0.33, tyre = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.85 });
     const rimM = new THREE.MeshStandardMaterial({ color: RIM_STYLES[kind]?.color ?? 0xc9ccd0, roughness: 0.3, metalness: 0.85 });
     const rimGeo = buildF1RimGeometry(r * 0.6, 0.3, RIM_STYLES[kind]);
+    if (rimGeo.attributes.color) rimM.vertexColors = true;
     (WHEEL_LAYOUT[kind] || WHEEL_LAYOUT.f1).forEach(([x, z, w]) => {
       const t = new THREE.Mesh(tyreGeometry(r, w, r * 0.6).rotateZ(-Math.PI / 2), tyre);      // (built round x: turned back to the old upright cylinder's axis, which is turned below)
       t.rotation.z = Math.PI / 2; t.position.set(x, r, z); t.castShadow = true;
@@ -667,6 +670,6 @@ export class Garage {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const THUMB_KEY = 'tracktester-thumb-39-';   // (a new number when a car's looks change)
+const THUMB_KEY = 'tracktester-thumb-40-';   // (a new number when a car's looks change)
 const FAR = new THREE.Vector3(1e5, 0, 1e5);
 const SIZE = new THREE.Vector2();

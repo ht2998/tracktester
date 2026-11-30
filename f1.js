@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 146;
+export const BUILD = 147;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3499,7 +3499,7 @@ export function buildP91Body(car, addPanel) {
     return m;
   };
   const FZ = 1.3, RZ = -1.36, WR = 0.33;
-  const LAMP_AT = [0, 0.5, 1.75];          // (where the headlights shine from)
+  const LAMP_AT = [0, 0.58, 1.7];          // (where the headlights shine from)
   // --- THE SKIN: one sheet, measured off a reference of the real car (350 slices, 14 points a
   // slice), the cabin's glass and the headlights' covers in it, the arches and the open bay
   // under the tail left where the body really ends
@@ -3591,11 +3591,13 @@ export function buildP91Body(car, addPanel) {
   for (const s of [1, -1]) add(rod([s * 0.47, 0.62, 0.62], [s * 0.4, 0.94, 0.4], 0.018), MAT.steel, false);
   add(rod([-0.4, 0.94, 0.4], [0.4, 0.94, 0.4], 0.018), MAT.steel, false);
   // the headlights in the nose under their covers; the mirrors on the front fenders
-  // THE HEADLIGHTS: two each side, low in the fenders' sloping fronts under clear covers
-  for (const s of [1, -1]) for (const x of [0.6, 0.8]) {
-    const z = 1.72, y = sk.topY(z, x), slope = Math.atan2(sk.topY(z + 0.05, x) - sk.topY(z - 0.05, x), 0.1);
-    add(new THREE.CylinderGeometry(0.065, 0.065, 0.02, 20).rotateX(-slope).translate(s * x, y - 0.004, z), MAT.lamp);
-    add(new THREE.SphereGeometry(0.085, 18, 8, 0, Math.PI * 2, 0, 0.6).scale(1, 0.35, 1.3).rotateX(-slope).translate(s * x, y - 0.01, z), MAT.glass, false);
+  // THE HEADLIGHTS (as the real car's): on each front fender's top, near its leading edge, a
+  // long clear teardrop cover faired into the bodywork, two round lamps side by side under it
+  for (const s of [1, -1]) {
+    const cx = 0.72, z = 1.66, y = sk.topY(z, cx), slope = Math.atan2(sk.topY(z + 0.08, cx) - sk.topY(z - 0.08, cx), 0.16);
+    for (const dx of [-0.075, 0.075]) add(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 20).rotateX(-slope).translate(s * (cx + dx), y - 0.012, z), MAT.lamp);
+    add(new THREE.CylinderGeometry(0.135, 0.135, 0.004, 24).scale(1, 1, 1.9).rotateX(-slope).translate(s * cx, y - 0.016, z), MAT.dark, false);   // (the recess they sit in)
+    add(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.16, 0.035, 0.27).rotateX(-slope).translate(s * cx, y - 0.006, z), MAT.glass, false);   // (the cover)
   }
   const mirrors = {};
   for (const s of [1, -1]) {
