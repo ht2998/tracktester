@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { groundAt } from './ground.js';
 
-export const BUILD = 8;
+export const BUILD = 9;
 
 const G = 9.81;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -644,6 +644,14 @@ class CornerPanel {
   show({ number, side, turn, dist, kmh, gear, braking }) {
     if (!this.on) return;
     if (this.el.style.display !== 'flex') this.el.style.display = 'flex';
+    // (on a phone the gauge cluster sits at the top in the middle: the panel goes in the gap
+    // between the cluster and the track map, centred in it)
+    { const dash = document.querySelector('#dash.compact'), map = document.getElementById('track-map');
+      if (dash && map && map.offsetParent !== null) {
+        const d = dash.getBoundingClientRect(), m = map.getBoundingClientRect(), w = this.el.offsetWidth;
+        const x = Math.max(d.right + w / 2 + 4, Math.min(m.left - w / 2 - 4, (d.right + m.left) / 2));
+        this.el.style.left = x + 'px';
+      } else if (this.el.style.left) this.el.style.left = ''; }
     const flash = braking && (performance.now() % 400) < 250;
     this.el.classList.toggle('brake', flash);
     const key = `${number}`;
