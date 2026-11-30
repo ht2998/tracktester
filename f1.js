@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 132;
+export const BUILD = 133;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -1063,8 +1063,12 @@ function sweptSkin(car, addPanel, add, PAINT, cfg) {
       return pts.map(([x, y]) => { const dx = x, dy = y - cy, l = Math.hypot(dx, dy); const k = l > 0.05 ? (l - 0.03) / l : 0.4; return [dx * k, cy + dy * k, z]; });
     };
     for (const s of [1, -1]) {
-      const rows = [...rowsA, ...rowsB].map((r) => inset(r.pts, r.z));
-      const m = new THREE.Mesh(mirrorX(grid(rows, NP), s), frame); m.receiveShadow = true; m.userData.noTear = true; car.add(m); addPanel(m);
+      // (the nose's and the body's frames apart: joined, the step between them made a wall right
+      // behind the pods' fronts, filling in the radiator mouths)
+      for (const part of [rowsA, rowsB]) {
+        const rows = part.map((r) => inset(r.pts, r.z));
+        const m = new THREE.Mesh(mirrorX(grid(rows, NP), s), frame); m.receiveShadow = true; m.userData.noTear = true; car.add(m); addPanel(m);
+      }
     } }
   // (one sheet: where the pieces meet (the two halves down the middle, the nose, the
   // join and the body), their shading is shared, so no seam shows; sharp edges stay sharp)
