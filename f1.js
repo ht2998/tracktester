@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 134;
+export const BUILD = 135;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2658,33 +2658,63 @@ export function buildF78Body(car, addPanel) {
     if (mat === MAT.blue || mat === MAT.yellow) addPanel(m);
     return m;
   };
-  // the livery (painted per point on the measured skin): red nose and flanks, the upper deck
-  // white, a navy pinstripe between them
-  const skinPaint = MAT.blue.clone(); skinPaint.vertexColors = true; skinPaint.color.set(0xffffff); skinPaint.userData.shell = true;
-  const sk78 = raySkin(car, addPanel, F78Z, F78X, F78Y, F78GLASS, { paint: skinPaint, glass: MAT.glass }, F78MISS);
-  { const m = sk78.paint, g = m && (m.geometry || m), p = g?.attributes?.position;
-    if (p) { const col = [], RED = new THREE.Color(0xa8121b), WHITE = new THREE.Color(0xe9e7e1), NAVY = new THREE.Color(0x14204a), c = new THREE.Color();
-      for (let i = 0; i < p.count; i++) { const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
-        const line = 0.36 + Math.max(0, z - 0.9) * 0.05;          // (the split rises a touch along the nose)
-        c.copy(z > 1.25 ? RED : y > line + 0.025 ? WHITE : y > line ? NAVY : RED);
-        if (z > 1.25 && y > 0.3 && x < 0.08) c.copy(WHITE);       // (a white stripe down the nose's spine)
+  // THE SKIN: built from the reference's own sections (20 slices), as the real car: a narrow
+  // nose with the full-width front wing across its tip; the low triangular "pyramid" of a body,
+  // its sides sloping straight up from the skirts to a ridge, the cockpit cut into its top; the
+  // pointed hump over the engine; at the back a flat-topped box as wide as the rear wheels'
+  // insides, skirted to the ground, the FAN in its back. Station: z, top in the middle, ridge
+  // x and height, shoulder x and height, outer x and height, floor
+  const ST = [
+    [2.30, 0.06, 0.12, 0.06, 0.13, 0.06, 0.14, 0.05, 0.03], [2.15, 0.22, 0.15, 0.21, 0.19, 0.18, 0.22, 0.10, 0.03],
+    [1.85, 0.27, 0.16, 0.26, 0.21, 0.21, 0.24, 0.10, 0.03], [1.60, 0.40, 0.12, 0.38, 0.26, 0.32, 0.30, 0.30, 0.04],
+    [1.40, 0.45, 0.15, 0.43, 0.28, 0.34, 0.32, 0.30, 0.04], [1.20, 0.48, 0.18, 0.45, 0.30, 0.34, 0.33, 0.30, 0.04],
+    [1.00, 0.52, 0.22, 0.48, 0.36, 0.30, 0.46, 0.14, 0.04], [0.90, 0.40, 0.24, 0.54, 0.42, 0.30, 0.62, 0.06, 0.02],
+    [0.60, 0.40, 0.24, 0.60, 0.45, 0.33, 0.68, 0.04, 0.02], [0.40, 0.42, 0.20, 0.66, 0.45, 0.37, 0.68, 0.04, 0.02],
+    [0.26, 0.62, 0.10, 0.71, 0.45, 0.40, 0.68, 0.04, 0.02], [0.12, 0.84, 0.05, 0.80, 0.45, 0.44, 0.68, 0.05, 0.02],
+    [0.00, 0.80, 0.12, 0.75, 0.45, 0.46, 0.68, 0.08, 0.02], [-0.15, 0.74, 0.15, 0.68, 0.45, 0.46, 0.68, 0.11, 0.02],
+    [-0.30, 0.62, 0.18, 0.56, 0.45, 0.46, 0.68, 0.14, 0.02], [-0.45, 0.50, 0.30, 0.49, 0.47, 0.47, 0.70, 0.40, 0.02],
+    [-0.72, 0.49, 0.30, 0.49, 0.48, 0.48, 0.70, 0.42, 0.02], [-0.80, 0.52, 0.20, 0.51, 0.48, 0.50, 0.50, 0.49, 0.02],
+    [-1.20, 0.56, 0.20, 0.53, 0.48, 0.53, 0.50, 0.53, 0.02], [-1.50, 0.57, 0.20, 0.56, 0.48, 0.56, 0.50, 0.56, 0.02],
+    [-1.86, 0.57, 0.20, 0.56, 0.48, 0.56, 0.50, 0.56, 0.02],
+  ];
+  const lerpSt = (z) => { let i = 0; while (i < ST.length - 2 && ST[i + 1][0] > z) i++; const A = ST[i], B = ST[i + 1], t = Math.min(1, Math.max(0, (A[0] - z) / (A[0] - B[0]))); return A.map((v, k) => v + (B[k] - v) * t); };
+  const half = (z) => { const [, yc, xr, yr, xs, ys, xo, yo, yf] = lerpSt(z); return [[0, yc], [xr * 0.5, (yc + yr) / 2], [xr, yr], [(xr + xs) / 2, (yr + ys) / 2], [xs, ys], [xo, yo], [xo, yf], [0.2, yf], [0, yf]]; };
+  const NZ = 160, z0 = ST[0][0], z1 = ST[ST.length - 1][0];
+  const rings = []; for (let i = 0; i <= NZ; i++) { const z = z0 + (z1 - z0) * i / NZ; rings.push({ z, p: half(z) }); }
+  // the livery, painted per point: red nose and flanks, the upper deck and hump white, a navy
+  // pinstripe between, a white stripe down the nose's spine, the back box red
+  const skinPaint = MAT.blue.clone(); skinPaint.vertexColors = true; skinPaint.color.set(0xffffff); skinPaint.side = THREE.DoubleSide; skinPaint.userData.shell = true;
+  { const M = rings[0].p.length, pos = [], col = [], idx = [], RED = new THREE.Color(0xa8121b), WHITE = new THREE.Color(0xe9e7e1), NAVY = new THREE.Color(0x14204a);
+    for (const s of [1, -1]) { const o = pos.length / 3;
+      for (const r of rings) for (const [x, y] of r.p) { pos.push(s * x, y, r.z);
+        const line = 0.3 + Math.max(0, -r.z) * 0.12, c = r.z > 1.0 ? (x < 0.06 && y > 0.25 ? WHITE : RED) : r.z < -0.78 ? (y > 0.5 && x < 0.3 ? WHITE : RED) : y > line + 0.03 ? WHITE : y > line ? NAVY : RED;
         col.push(c.r, c.g, c.b); }
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); } }
-  // the wraparound screen round the front of the cockpit (the reference's)
-  add(new THREE.CylinderGeometry(0.25, 0.25, 0.16, 18, 1, true, -1.25, 2.5).rotateX(-0.45).translate(0, 0.6, 0.95), MAT.glass, false);
-  // the red: a band along the body's flanks, our sponsor's name on it
-  if (typeof document !== 'undefined') for (const sx of [1, -1]) {
-    car.add(flatDecal(1.1, 0.12, sx * 0.6, 0.2, -0.2, sponsorDecal('ALBARA', '#b3121b', 1344, 160), sx > 0 ? 'left' : 'right', 0));
+      for (let i = 0; i < NZ; i++) for (let k = 0; k < M - 1; k++) { const a = o + i * M + k, b = a + M; if (s > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    add(g, skinPaint); }
+  // the nose's tip closed; THE BACK closed all over except the fan's round opening
+  const plate = (z, holeR = 0) => { const u = half(z), sh = new THREE.Shape(); u.forEach(([x, y], k) => (k ? sh.lineTo(x, y) : sh.moveTo(x, y))); for (let k = u.length - 1; k >= 0; k--) sh.lineTo(-u[k][0], u[k][1]);
+    if (holeR) { const h = new THREE.Path(); h.absarc(0, 0.3, holeR, 0, Math.PI * 2, true); sh.holes.push(h); } return new THREE.ShapeGeometry(sh, 24).translate(0, 0, z); };
+  add(plate(z0), MAT.yellow); add(plate(z1, 0.235), MAT.yellow);
+  // the wraparound screen round the front of the cockpit
+  add(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 18, 1, true, -1.25, 2.5).rotateX(-0.45).translate(0, 0.58, 0.93), MAT.glass, false);
+  // our sponsor's name along the flanks and on the rear wing
+  if (typeof document !== 'undefined') {
+    for (const sx of [1, -1]) car.add(flatDecal(0.6, 0.1, sx * 0.505, 0.3, -1.25, sponsorDecal('ALBARA', '#f2f2ee', 1344, 220), sx > 0 ? 'left' : 'right', 0));
+    car.add(flatDecal(0.8, 0.12, 0, 0.805, -1.68, sponsorDecal('ALBARA', '#b3121b', 1344, 200), 'top', 0.05));
   }
-  // the little front wings either side of the nose
+  // THE WINGS: the full-width front wing across the nose's tip, its endplates; the rear wing
+  // over the fan box between tall endplates
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
   for (const g of Object.values(wings)) car.add(g);
   const addTo = (g, geo, mat) => { const m = add(geo, mat); g.add(m); return m; };
   for (const s of [1, -1]) {
     const g = s > 0 ? wings.fl : wings.fr;
-    addTo(g, box(0.5, 0.016, 0.22, s * 0.52, 0.17, 1.48, 0.12, 0, -s * 0.04), MAT.yellow);
-    addTo(g, box(0.012, 0.14, 0.24, s * 0.77, 0.18, 1.48), MAT.blue);
+    addTo(g, box(0.48, 0.02, 0.34, s * 0.46, 0.14, 1.98, 0.14), MAT.yellow);
+    addTo(g, box(0.012, 0.14, 0.38, s * 0.7, 0.14, 1.98), MAT.blue);
   }
+  addTo(wings.rear, box(1.0, 0.025, 0.32, 0, 0.79, -1.66, 0.1), MAT.blue);
+  for (const s of [1, -1]) addTo(wings.rear, box(0.015, 0.36, 0.44, s * 0.505, 0.66, -1.68), MAT.yellow);
   // HIM
   const DY = 0.0, DZ = 0.0;
   add(box(0.32, 0.05, 0.34, 0, 0.1, 0.35), MAT.seat, false);
@@ -2708,13 +2738,14 @@ export function buildF78Body(car, addPanel) {
   }
   // THE FAN at the back: its round housing, a hub and six blades (turned by the engine: the
   // game spins the 'fan' group with the revs)
-  const fan = new THREE.Group(); fan.position.set(0, 0.285, -1.53); car.add(fan);
-  add(new THREE.TorusGeometry(0.262, 0.018, 8, 40).translate(0, 0.285, -1.53), MAT.carbon);
-  add(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0.285, -1.5), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.7, side: THREE.DoubleSide }));
+  const fan = new THREE.Group(); fan.position.set(0, 0.3, -1.82); car.add(fan);
+  add(new THREE.TorusGeometry(0.235, 0.016, 8, 40).translate(0, 0.3, -1.865), MAT.carbon);
+  add(new THREE.CylinderGeometry(0.235, 0.235, 0.3, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0.3, -1.72), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.7, side: THREE.DoubleSide }));
   { const bladeM = new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide });
-    for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.008).translate(0, 0.135, 0), bladeM); b.rotation.z = k / 6 * Math.PI * 2; b.rotateY(0.45); fan.add(b); }
+    for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.17, 0.008).translate(0, 0.13, 0), bladeM); b.rotation.z = k / 10 * Math.PI * 2; b.rotateY(0.45); fan.add(b); }
     fan.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16).rotateX(Math.PI / 2), MAT.steel));
-    for (let k = 0; k < 4; k++) fan.add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.012, 0.012).rotateZ(k * Math.PI / 4), MAT.carbon)); }
+    for (let k = 0; k < 4; k++) fan.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.012).rotateZ(k * Math.PI / 4).translate(0, 0, -0.04), MAT.carbon)); }
+  add(new THREE.CircleGeometry(0.236, 32).translate(0, 0.3, -1.575), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9, side: THREE.DoubleSide }));   // (the duct's end: dark)
   fan.userData.spinOnly = true;
   // THE ENGINE (under the cover: for the Garage's Clear): a 3.0 flat-12
   const engine = vEngineBay({ cyl: 6, vDeg: 180, z0: -0.25, z1: -0.85, cy: 0.24, cam: 0x8a1010 }); car.add(engine);
