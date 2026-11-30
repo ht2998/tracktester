@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 160;
+const BUILD = 161;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4431,6 +4431,45 @@ function scrapeFloor(dt) {
   if (sparked) debris.sparks.geometry.attributes.aSize.needsUpdate = true;
 }
 
+// A wing hanging by its one remaining fixing: its pivot at that fixing, swinging about the
+// car's length (the wing's free end drooping), pushed about by the bumps, resting on the road
+// where it reaches it and scraping there
+const _hgZ = new THREE.Vector3(0, 0, 1), _hgP = new THREE.Vector3(), _hgE = new THREE.Vector3();
+function updateHanging(k, g, dt) {
+  const car = carModel.car;
+  let h = g.userData.hang;
+  if (!h) {
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+    const b = new THREE.Box3(), inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
+    g.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+    h = g.userData.hang = { b, a: 0, v: 0, loose: false };
+  }
+  if (!h.loose) {
+    h.loose = true; h.a = 0; h.v = 0;
+    // which end holds: a front wing half by its root at the nose, the rear wing by one endplate
+    h.side = k === 'fl' ? 1 : k === 'fr' ? -1 : (Math.random() < 0.5 ? 1 : -1);
+    const inner = k === 'rear' ? -h.side * h.b.max.x : (h.side > 0 ? h.b.min.x : h.b.max.x);
+    const outer = k === 'rear' ? h.side * h.b.max.x : (h.side > 0 ? h.b.max.x : h.b.min.x);
+    h.pivot = new THREE.Vector3(inner, (h.b.min.y + h.b.max.y) / 2, (h.b.min.z + h.b.max.z) / 2);
+    h.end = new THREE.Vector3(outer, h.b.min.y, (h.b.min.z + h.b.max.z) / 2);
+    showToast(k === 'rear' ? 'REAR WING HANGING OFF' : 'FRONT WING HANGING OFF');
+  }
+  // swinging: gravity pulls the free end down, the car's bumps jolt it, damped
+  const bump = (physics.ground?.rate || 0) * 0.4 + (Math.random() - 0.5) * 0.6 * Math.min(1, Math.hypot(physics.vx, physics.vy) / 30);
+  h.v += (2.5 - 6 * h.a + bump * 8) * dt; h.v *= Math.exp(-2.5 * dt); h.a = Math.max(0, Math.min(1.1, h.a + h.v * dt));
+  const place = (a) => { const r = -h.side * a; g.rotation.set(0, 0, r); g.position.copy(h.pivot).sub(_hgP.copy(h.pivot).applyAxisAngle(_hgZ, r)); };
+  place(h.a);
+  // where it reaches the road it rests on it, and scrapes
+  g.updateMatrixWorld(true);
+  _hgE.copy(h.end).applyAxisAngle(_hgZ, -h.side * h.a).add(g.position); car.localToWorld(_hgE);
+  const road = groundAt(_hgE.x, _hgE.z) + 0.005;
+  if (_hgE.y < road) {
+    for (let it = 0; it < 12 && _hgE.y < road; it++) { h.a = Math.max(0, h.a - 0.04); place(h.a); _hgE.copy(h.end).applyAxisAngle(_hgZ, -h.side * h.a).add(g.position); car.localToWorld(_hgE); }
+    h.v = Math.min(0, h.v);
+    const sp = Math.hypot(physics.vx, physics.vy);
+    if (sp > 3 && surfaceAt(_hgE.x, _hgE.z) !== 'grass') { h.carry = (h.carry || 0) + sp * 0.8 * dt; while (h.carry >= 1) { _hgE.y = road + 0.01; debris.spawnRimSpark(_hgE, carVelocity, physics.heading, road, true); h.carry -= 1; } debris.sparks.geometry.attributes.aSize.needsUpdate = true; }
+  }
+}
 // WINGS SNAPPING OFF (the TT-88): a wing crushed enough breaks away and
 // flies off, tumbling, then skids to a stop on the track; the car loses
 // that end's downforce (physics)
@@ -5949,11 +5988,19 @@ renderer.setAnimationLoop(() => {
     });
     scrapeFloor(dt);
     // crushed wings sag and twist before they snap
+    // HANGING BY ONE JOINT: past half crushed, one of a wing's fixings lets go and it hangs off
+    // the other, swinging with the car's bumps and dragging along the road where it reaches it
+    // (sparks from where it scrapes); fully gone, it snaps off and flies (snapWing)
     if (F.wings) for (const [k, g] of Object.entries(F.wings)) {
       if (g.parent !== carModel.car) continue;
       const d = physics.wingDamage?.[k] || 0;
-      g.position.y = -0.035 * d;
-      g.rotation.z = (k === 'fl' ? -1 : k === 'fr' ? 1 : 0) * 0.08 * d;
+      if (d < 0.5) {
+        g.position.set(0, -0.035 * d, 0);
+        g.rotation.set(0, 0, (k === 'fl' ? -1 : k === 'fr' ? 1 : 0) * 0.08 * d);
+        if (g.userData.hang) g.userData.hang.loose = false;
+        continue;
+      }
+      updateHanging(k, g, dt);
     }
   }
   updateFlyingParts(dt);
