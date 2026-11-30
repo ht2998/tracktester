@@ -12,3 +12,5 @@ cropped, resized and in places recoloured for the game.
   https://sketchfab.com/RBG_illustrations
 - **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Gravel Material" by chrisg4919
   https://sketchfab.com/3d-models/gravel-material-fab3bd5966b3497eb24e59ea004b14bf
+- **Concrete walls and fence posts** (concrete.jpg, fencepost.jpg): "Race Fence" by Franjo Badurina
+  https://sketchfab.com/3d-models/race-fence-05ddea3908a8438d9bcf8f12428ee4d3

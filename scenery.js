@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 13;
+export const BUILD = 14;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -374,7 +374,8 @@ function buildConcreteWalls(scene, runs) {
     const t = (i + 0.5) / arr.length;
     return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, angle: p.angle, len: p.len, i };
   }));
-  const concrete = canvasTexture(128, 64, (g, w, h) => {
+  // (photographed weathered concrete, from the race-fence model: CC-BY, see CREDITS.md)
+  const concrete = typeof document !== 'undefined' ? new THREE.TextureLoader().load('concrete.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : canvasTexture(128, 64, (g, w, h) => {
     g.fillStyle = '#b8b5ae';
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 600; i++) {               // speckle
@@ -809,7 +810,10 @@ function buildFences(scene, runs) {
   const sheet = new THREE.Mesh(meshGeo, meshMat);
   const topSheet = new THREE.Mesh(topGeo, meshMat);
   sheet.frustumCulled = topSheet.frustumCulled = false;
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.5, metalness: 0.6 });
+  // (the posts and the arms over the top: painted white, weathered, rust in the joints, as the
+  // race-fence model's: CC-BY, see CREDITS.md)
+  const postTex = typeof document !== 'undefined' ? new THREE.TextureLoader().load('fencepost.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : null;
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: postTex, roughness: 0.6, metalness: 0.25 });
   const postGeo = new THREE.CylinderGeometry(0.05, 0.05, H + 0.3, 8);
   postGeo.translate(0, (H + 0.3) / 2, 0);            // pivot at the foot, so it leans from the ground
   const postMesh = new THREE.InstancedMesh(postGeo, postMat, posts);
