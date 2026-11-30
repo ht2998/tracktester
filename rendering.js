@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 159;
+const BUILD = 160;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4383,6 +4383,12 @@ function sampleBodyPoints() {
       if (!hi.has(key) || hi.get(key).y < v.y) hi.set(key, v.clone());
     }
   });
+  // (nothing of the wheels: tyres, their looks, hubs, uprights, brakes all stay out, so a wheel
+  // on the road never counts as the body touching it)
+  const wheelAt = [[TRACK_HALF, FRONT_AXLE], [-TRACK_HALF, FRONT_AXLE], [TRACK_HALF, REAR_AXLE], [-TRACK_HALF, REAR_AXLE]];
+  const offWheels = (p) => wheelAt.every(([wx, wz]) => Math.abs(p.x - wx) > WHEEL_WIDTH * 0.9 + 0.12 || Math.abs(p.z - wz) > WHEEL_RADIUS + 0.1);
+  for (const [k, p] of [...lo]) if (!offWheels(p)) lo.delete(k);
+  for (const [k, p] of [...hi]) if (!offWheels(p)) hi.delete(k);
   const low = [...lo.values()].filter((p) => p.y < 0.3), pts = [...low, ...lo.values(), ...hi.values()];
   bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length) };
 }
