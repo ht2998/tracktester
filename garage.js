@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 55;
+export const BUILD = 56;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -35,7 +35,7 @@ export const SECTIONS = [
       C('TTF-04', 2004, 'The V10 at its peak: won 15 of 18'),
       C('TTF-05', 2005, '3.0 V10, 19,200 rpm', 'f05'),
       C('TTF-09', 2009, 'Double diffuser: from nowhere to the title'),
-      C('TTF-12', 2012, 'The underdog: black and gold, a 2.4 V8, the stepped nose'),
+      C('TTF-12', 2012, 'The underdog: black and gold, a 2.4 V8, the stepped nose', 'e20'),
       C('TTF-14', 2014, 'The first hybrid turbo V6s'),
       C('TTF-18', 2018, 'The halo arrives: hybrid V6, big wings'),
       C('TTF-20', 2020, '1.6 turbo V6 hybrid, the halo era', 'f20'),
@@ -449,7 +449,9 @@ export class Garage {
     cam.aspect = size.x / size.y;
     cam.fov = 2 * Math.atan(Math.tan(13 * Math.PI / 180) * size.y / h) * 180 / Math.PI;
     cam.updateProjectionMatrix();
+    const ex = R.toneMappingExposure; R.toneMappingExposure = 1;   // (the game's exposure rises at dusk: shot at that, the pictures came out bleached)
     R.render(this.scene, cam);
+    R.toneMappingExposure = ex;
     const out = document.createElement('canvas'); out.width = 480; out.height = 300;
     const pr = R.getPixelRatio();
     out.getContext('2d').drawImage(R.domElement, (size.x - w) / 2 * pr, (size.y - h) / 2 * pr, w * pr, h * pr, 0, 0, 480, 300);
@@ -672,6 +674,6 @@ export class Garage {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const THUMB_KEY = 'tracktester-thumb-40-';   // (a new number when a car's looks change)
+const THUMB_KEY = 'tracktester-thumb-41-';   // (a new number when a car's looks change)
 const FAR = new THREE.Vector3(1e5, 0, 1e5);
 const SIZE = new THREE.Vector2();

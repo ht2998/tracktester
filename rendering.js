@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 151;
+const BUILD = 152;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1241,6 +1241,7 @@ const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { paddles: PADDLES, hPatt
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_P91 ? -0.155 : -0.27, IS_P91 ? 0.06 : -0.08, IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_F94 && f1Cockpit) f1Cockpit.group.position.z = F94_DRIVER_DZ;
+if (CAR_KIND === 'e20' && f1Cockpit) f1Cockpit.group.position.set(0, -0.04, 0.36);   // (the TTF-12's driver further forward and lying lower, clear of the tub's sides)
 if (IS_F72 && f1Cockpit) f1Cockpit.group.position.set(0, 0.06, F72_DRIVER_DZ);
 if (IS_F76 && f1Cockpit) f1Cockpit.group.position.set(0, IS_F78 ? 0.0 : 0.04, IS_F78 ? 0.3 : 0.12);     // (the TTF-76's)     // (the TTF-72's: sat up high)
 if (CAR_KIND === 'f1' && f1Cockpit) f1Cockpit.group.position.set(0, -0.02, F88_DRIVER_DZ);     // (the TTF-88's too)
@@ -4254,6 +4255,10 @@ const F1_VIEWS = CLOSED_RHD ? {
   bonnet: { spot: new THREE.Vector3(0, 0.66, 1.5), pitch: -0.05 },
   cockpit: { spot: new THREE.Vector3(IS_P91 ? -0.155 : -0.27, IS_P91 ? 0.86 : 0.8, IS_P91 ? 0.06 : -0.22 + P70_DRIVER_DZ), pitch: -0.12 },
   tcam: { spot: new THREE.Vector3(0, 1.02, -0.6), pitch: -0.08 },
+} : CAR_KIND === 'e20' ? {
+  bonnet: { spot: new THREE.Vector3(0, 0.72, 1.8), pitch: -0.07 },
+  cockpit: { spot: new THREE.Vector3(0, 0.84, 0.38), pitch: -0.25 },
+  tcam: { spot: new THREE.Vector3(0, 1.12, -0.15), pitch: -0.1 },
 } : (IS_F05 || IS_MOD) ? {
   // (the TT-05: the bonnet camera on top of the nose, in line with where the
   // front suspension meets it; the T-cam in the camera pod on the airbox)
