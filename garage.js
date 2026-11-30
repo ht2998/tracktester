@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 48;
+export const BUILD = 49;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -35,7 +35,7 @@ export const SECTIONS = [
       C('TTF-04', 2004, 'The V10 at its peak: won 15 of 18'),
       C('TTF-05', 2005, '3.0 V10, 19,200 rpm', 'f05'),
       C('TTF-09', 2009, 'Double diffuser: from nowhere to the title'),
-      C('TTF-11', 2011, 'Blown diffuser, V8, a raked stance'),
+      C('TTF-12', 2012, 'The underdog: black and gold, a 2.4 V8, the stepped nose'),
       C('TTF-14', 2014, 'The first hybrid turbo V6s'),
       C('TTF-18', 2018, 'The halo arrives: hybrid V6, big wings'),
       C('TTF-20', 2020, '1.6 turbo V6 hybrid, the halo era', 'f20'),
@@ -177,6 +177,8 @@ export const CAR_INFO = {
   f78: { name: 'TTF-78', year: 1978, cat: 'Formula', drive: 'Rear-wheel drive' },
   f94: { name: 'TTF-94', year: 1994, cat: 'Formula', drive: 'Rear-wheel drive' },
   f92: { name: 'TTF-92', year: 1992, cat: 'Formula', drive: 'Rear-wheel drive' },
+  f04: { name: 'TTF-04', year: 2004, cat: 'Formula', drive: 'Rear-wheel drive' },
+  e20: { name: 'TTF-12', year: 2012, cat: 'Formula', drive: 'Rear-wheel drive' },
   f91: { name: 'TTF-91', year: 1991, cat: 'Formula', drive: 'Rear-wheel drive' },
   f20: { name: 'TTF-20', year: 2020, cat: 'Formula', drive: 'Rear-wheel drive' },
   p70: { name: 'TTP-70', year: 1970, cat: 'Prototype', drive: 'Rear-wheel drive' },
@@ -665,6 +667,6 @@ export class Garage {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const THUMB_KEY = 'tracktester-thumb-35-';   // (a new number when a car's looks change)
+const THUMB_KEY = 'tracktester-thumb-36-';   // (a new number when a car's looks change)
 const FAR = new THREE.Vector3(1e5, 0, 1e5);
 const SIZE = new THREE.Vector2();
