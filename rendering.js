@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 156;
+const BUILD = 158;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4361,6 +4361,46 @@ let carPicker = null;
 const PLANK = [[0.12, 1.15], [-0.12, 1.15], [0.12, 0.3], [-0.12, 0.3], [0.12, -0.6], [-0.12, -0.6], [0.12, -1.35], [-0.12, -1.35]];
 const plankPt = new THREE.Vector3();
 const scrapeCarry = new Array(PLANK.length).fill(0);
+// ANY PART OF THE BODY on the ground (not only the plank): the car's own skin sampled once
+// into a few hundred points round its underside and its top (for when it's over), each
+// checked against the road under it every frame; wherever one's down, sparks fly from
+// right there where the body meets the track. (Not on grass or gravel: no sparks off dirt)
+let bodyPts = null;
+function sampleBodyPoints() {
+  const car = carModel.car, inv = new THREE.Matrix4(), m = new THREE.Matrix4(), v = new THREE.Vector3(), lo = new Map(), hi = new Map();
+  car.updateMatrixWorld(true); inv.copy(car.matrixWorld).invert();
+  const skip = new Set([carModel.tyres, carModel.rims, carModel.spokes, carModel.discs, carModel.calipers].filter(Boolean));
+  const drv = car.userData.f1?.driver;
+  car.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || skip.has(o) || !o.geometry?.attributes?.position) return;
+    for (let p = o; p && p !== car; p = p.parent) if (p === drv) return;
+    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 4000));
+    for (let i = 0; i < P.count; i += step) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m);
+      const key = Math.round(v.x / 0.18) * 1000 + Math.round(v.z / 0.18);
+      if (!lo.has(key) || lo.get(key).y > v.y) lo.set(key, v.clone());
+      if (!hi.has(key) || hi.get(key).y < v.y) hi.set(key, v.clone());
+    }
+  });
+  const low = [...lo.values()].filter((p) => p.y < 0.3), pts = [...low, ...lo.values(), ...hi.values()];
+  bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length) };
+}
+const _bodyPt = new THREE.Vector3();
+function scrapeBody(dt, speed) {
+  if (!bodyPts) sampleBodyPoints();
+  const M = carModel.car.matrixWorld; let sparked = false;
+  // (upright, only its underside can touch: just those points; over on its side or roof, all of them)
+  const upright = M.elements[5] > 0.6, n = upright ? bodyPts.nLow : bodyPts.pts.length;
+  for (let k = upright ? 0 : bodyPts.nLow; k < (upright ? n : bodyPts.pts.length); k++) { const p = bodyPts.pts[k];
+    _bodyPt.copy(p).applyMatrix4(M);
+    const road = groundAt(_bodyPt.x, _bodyPt.z) + (physics.roadHeight ? physics.roadHeight(_bodyPt.x, _bodyPt.z) : 0);
+    if (_bodyPt.y - road > 0.004) { bodyPts.carry[k] = 0; continue; }
+    const surf = surfaceAt(_bodyPt.x, _bodyPt.z); if (surf === 'grass' || surf === 'gravel') continue;
+    bodyPts.carry[k] += (4 + 40 * Math.min(1, (0.004 - (_bodyPt.y - road)) / 0.03)) * Math.min(1, speed / 20) * (1 - 0.6 * rain.wetness) * dt;
+    while (bodyPts.carry[k] >= 1) { _bodyPt.y = road + 0.01; debris.spawnRimSpark(_bodyPt, carVelocity, physics.heading, road, true); bodyPts.carry[k] -= 1; sparked = true; }
+  }
+  if (sparked) debris.sparks.geometry.attributes.aSize.needsUpdate = true;
+}
 function scrapeFloor(dt) {
   if (physics.air) return;
   const speed = Math.hypot(physics.vx, physics.vy);
@@ -4608,6 +4648,7 @@ function updateExplosion(dt) {
   updateWasherParty(dt);
   updateCrane(dt);
   updateDoor(dt);
+  { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const fan = carModel.car.userData.f1?.fan; if (fan) fan.rotation.z += Math.min(60, (heavyMode ? 0 : physics.rpm) * 0.0045) * dt; }
 }
