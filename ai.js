@@ -23,7 +23,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 import * as THREE from 'three';
 import { CarPhysics, CATERHAM } from './physics.js';
@@ -61,6 +61,7 @@ function mergeGeos(geos) {
   const pos = [], nor = [], idx = [];
   let base = 0;
   for (const g of geos) {
+    if (!g?.attributes?.position || !g.attributes.position.count) continue;   // (an empty piece: nothing to add)
     if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position, n = g.attributes.normal;
     for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); }
@@ -145,7 +146,7 @@ function f1Parts(kind = 'f1') {
   g.updateMatrixWorld(true);
   const byMat = new Map();
   g.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position) return;   // (instanced bits and empty pieces left off the computer drivers' cars)
     const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
     if (!byMat.has(o.material)) byMat.set(o.material, []);
     byMat.get(o.material).push(geo.index ? geo : geo);
