@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 54;
+export const BUILD = 55;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -331,7 +331,8 @@ export class Garage {
     // a soft box overhead (it's what you see shining along the bodywork)
     const box = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.4), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
     box.rotation.x = Math.PI / 2; box.position.y = 5.2; box.material.color.setScalar(0.7);
-    box.visible = false;   // (three.js doesn't mirror it in the paint anyway: it only showed as a grey board over the car)
+    box.visible = false;   // (the panel itself hidden: it showed as a board over the car)
+    { const top = new THREE.DirectionalLight(0xffffff, 0.7); top.position.set(0, 5.2, 0); scene.add(top); }   // (its light kept: soft, straight down from where it hung)
     scene.add(box);
     // lights: a key from above and in front, a cool rim behind, a fill
     scene.add(new THREE.HemisphereLight(0xc8d2e0, 0x1a1c20, 0.55));
