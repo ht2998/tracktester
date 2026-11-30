@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 141;
+export const BUILD = 142;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2591,12 +2591,24 @@ export function buildF76Body(car, addPanel) {
     if (mat === MAT.blue || mat === MAT.yellow) addPanel(m);
     return m;
   };
-  raySkin(car, addPanel, F76Z, F76X, F76Y, F76GLASS, { paint: MAT.blue, glass: MAT.glass }, F76MISS);
+  const sk76 = raySkin(car, addPanel, F76Z, F76X, F76Y, F76GLASS, { paint: MAT.blue, glass: MAT.glass }, F76MISS);
   // (the cockpit's opening only as big as the real one, round his shoulders and head; inside it a
   // dark liner, its sides and its front bulkhead, so nothing shows through round him or his legs)
   { const liner = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.9, side: THREE.DoubleSide });
     for (const s of [1, -1]) add(new THREE.PlaneGeometry(0.62, 0.36).rotateY(Math.PI / 2).translate(s * 0.235, 0.36, 0.15), liner, false);
     add(new THREE.PlaneGeometry(0.4, 0.34).translate(0, 0.36, 0.46), liner, false); }
+  // THE TUB under and round him: bare aluminium sheet riveted over the frame, as the 1970s cars
+  // were built (its sides, its floor, the bulkhead at his feet), with the rivet lines on it
+  { const alu = new THREE.MeshStandardMaterial({ color: 0xa9adb3, roughness: 0.38, metalness: 0.85, side: THREE.DoubleSide });
+    for (const s of [1, -1]) add(new THREE.BoxGeometry(0.012, 0.3, 1.5).translate(s * 0.225, 0.22, 0.45), alu, false);
+    add(new THREE.BoxGeometry(0.46, 0.012, 1.5).translate(0, 0.075, 0.45), alu, false);
+    add(new THREE.BoxGeometry(0.44, 0.3, 0.012).translate(0, 0.22, 1.2), alu, false);
+    const rivet = new THREE.MeshStandardMaterial({ color: 0x6f737a, roughness: 0.5, metalness: 0.9 });
+    const rv = new THREE.InstancedMesh(new THREE.SphereGeometry(0.005, 6, 4), rivet, 2 * 2 * 30); let n = 0; const m4 = new THREE.Matrix4();
+    for (const s of [1, -1]) for (const y of [0.1, 0.35]) for (let k = 0; k < 30; k++) rv.setMatrixAt(n++, m4.makeTranslation(s * 0.232, y, -0.28 + k * 0.05));
+    car.add(rv); }
+  // THE BACK: the body's open ends closed off, so from behind there's no looking into it
+  for (const z of [-1.035, -1.37, -1.56, -1.9]) { try { sk76.cap(z, MAT.carbon); } catch (e) { /* (no body at that slice) */ } }
   // the inside of the body, dark (seen through the radiator mouths and the cockpit)
   // THE AIRBOX: tall and thin behind his head, measured as the TTF-92's (each station's top and
   // its half-width at set fractions of the way up), its mouth at the top facing forward, hollow
