@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 144;
+export const BUILD = 145;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3668,7 +3668,7 @@ export const RIM_STYLES = {
   f1: { pattern: 'straight', spokes: 10, color: 0xb9bcc1 },
   f94: { pattern: 'cross', spokes: 10, color: 0xc7c9cc },
   f92: { pattern: 'straight', spokes: 6, color: 0x2a2c30 },
-  f76: { pattern: 'star', spokes: 5, color: 0xc7c9cc },
+  f76: { pattern: 'star', spokes: 5, color: 0xb7b2a6 },      // (the cast five-pointed stars, magnesium)
   f78: { pattern: 'straight', spokes: 10, color: 0xc9a046 },
   f91: { pattern: 'straight', spokes: 6, color: 0x2a2c30 },
   f04: { pattern: 'split', spokes: 10, color: 0xb8bcc2 },
@@ -3676,6 +3676,8 @@ export const RIM_STYLES = {
   f72: { pattern: 'straight', spokes: 8, color: 0xc9a046 },     // (gold, eight spokes, as the 1972 cast wheels)
   f05: { pattern: 'split', spokes: 6, color: 0x2e3035 },
   f20: { pattern: 'split', spokes: 5, color: 0x1a1b1e },
+  p70: { pattern: 'star', spokes: 5, color: 0xc9ccd0 },      // (the 1970 long-tail's five-pointed star wheels)
+  p91: { pattern: 'disc', spokes: 6, color: 0xd6d8db },      // (the 1991 car's wheels under flat aero discs, as it raced)
 };
 export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 6 }) {
   const parts = [
@@ -3697,6 +3699,14 @@ export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 
     if (style.pattern === 'cross') {
       // (two crossing ways round: one layer leaning forward, one back, a touch apart, so they lattice)
       parts.push(spoke(a, r * 0.26, a + 0.42, r * 0.97, 0.018, 0.016, x + 0.006), spoke(a, r * 0.26, a - 0.42, r * 0.97, 0.018, 0.016, x - 0.006));
+    } else if (style.pattern === 'star') {
+      // (a five-pointed star: each point two spokes from the hub meeting at the rim, a gap between)
+      parts.push(spoke(a - 0.18, r * 0.28, a, r * 0.97, 0.03, 0.03, x), spoke(a + 0.18, r * 0.28, a, r * 0.97, 0.03, 0.03, x));
+    } else if (style.pattern === 'disc') {
+      // (under a flat cover: a few spokes behind, the disc over the face)
+      parts.push(spoke(a, r * 0.26, a, r * 0.97, 0.018, 0.02, x - 0.02));
+      if (k === 0) parts.push(new THREE.CylinderGeometry(r * 0.985, r * 0.985, 0.01, 32).rotateZ(Math.PI / 2).translate(w * 0.42, 0, 0),
+        new THREE.TorusGeometry(r * 0.5, 0.006, 6, 32).rotateY(Math.PI / 2).translate(w * 0.43, 0, 0));
     } else if (style.pattern === 'split') {
       // (out from the hub as one, then forking into a Y at the rim)
       const m = r * 0.62;
