@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 158;
+const BUILD = 159;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -411,7 +411,7 @@ const surfaceClear = (want) => (x, z) => {
 };
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
-    groundY: sepang.groundY, near: isMobile ? 8 : 10, far: isMobile ? 90 : 170, density: isMobile ? 18 : 36, maxTufts: isMobile ? 60000 : 200000,   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
+    groundY: sepang.groundY, near: isMobile ? 8 : 10, far: isMobile ? 55 : 110, density: isMobile ? 14 : 26, maxTufts: isMobile ? 35000 : 110000,   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: isMobile ? 15000 : 40000 });
 const stones = SEPANG
@@ -920,7 +920,7 @@ function buildCar() {
     beam.visible = !!body.lampMat;
     if (body.lampAt) { beam.position.set(...body.lampAt); beam.target.position.set(0, 0, 14); }
     // (two beams, one from each side's lamps)
-    beam2 = beam.clone(); beam2.target = new THREE.Object3D();
+    beam2 = beam.clone(); beam2.target = new THREE.Object3D(); beam2.visible = false;
     { const lx = body.lampX ?? 0.7; beam.position.x = lx; beam2.position.x = -lx; beam.target.position.x = lx; beam2.target.position.copy(beam.target.position).setX(-lx); }
     car.add(beam, beam.target, beam2, beam2.target);
     tailLens = body.rainMat;                                                 // the rain light does the braking and lights glow
@@ -1032,7 +1032,7 @@ function buildCar() {
     beam = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.3);
     beam.position.set(0.5, 0.64, 1.32);
     beam.target.position.set(0.5, 0, 14);
-    beam2 = beam.clone(); beam2.target = new THREE.Object3D(); beam2.position.x = -0.5; beam2.target.position.set(-0.5, 0, 14);   // (one beam from each lamp)
+    beam2 = beam.clone(); beam2.target = new THREE.Object3D(); beam2.visible = false; beam2.position.x = -0.5; beam2.target.position.set(-0.5, 0, 14);   // (one beam from each lamp)
     car.add(beam, beam.target, beam2, beam2.target);
 
     // --- Tail lights on the back of the rear wings: dim red with the lights
@@ -1605,7 +1605,8 @@ function setLights(mode) {
   const l = LIGHTS[mode];
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
-    b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;            // (each side a little over half: together a touch brighter than the one beam was)
+    b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;
+    if (b === beam2) b.visible = mode > 0 && beam.visible;   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
     b.angle = l.angle;
     b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }

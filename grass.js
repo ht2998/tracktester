@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 14;
+export const BUILD = 15;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -24,7 +24,7 @@ BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
   const root = new THREE.Color(0x8fae72), tip = new THREE.Color(0xffffff);   // (bright, as before: the new clumps' photo is darker than the old blades')
-  const blades = 9;
+  const blades = 7;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
     const lean = 0.15 + Math.random() * 0.35;
