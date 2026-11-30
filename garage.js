@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 43;
+export const BUILD = 44;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -104,9 +104,9 @@ export const SECTIONS = [
     ] },
   ] },
   { title: 'Rivalries', groups: [
-    { cat: 'The rally saloons', note: 'Blue and gold against red, turbo four-wheel drive', cars: [
-      C('TTR-97', 1997, 'Flat-four turbo, blue and gold'),
-      C('TTR-99', 1999, 'Turbo four, the evolution of a saloon'),
+    { cat: 'The rally road cars', note: 'Blue and gold against red, turbo four-wheel drive', cars: [
+      C('TTR-98', 1998, 'Widebody coupé: 2.2 flat-four turbo, blue and gold, one of 400'),
+      C('TTR-00', 2000, 'Turbo four saloon, red, a champion\'s edition'),
     ] },
     { cat: 'The mountain V8s', note: 'Red against blue round the mountain', cars: [
       C('TTS-98', 1998, 'V8 saloon, red, the lion'),
