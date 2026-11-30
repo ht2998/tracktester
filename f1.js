@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 147;
+export const BUILD = 148;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3441,7 +3441,7 @@ export function buildP70Body(car, addPanel) {
   const addTo = (g, geo, mat) => { const m = add(geo, mat); g.add(m); return m; };
   for (const s of [1, -1]) addTo(s > 0 ? wings.fl : wings.fr, new THREE.BoxGeometry(0.16, 0.012, 0.1).rotateZ(-s * 0.15).translate(s * 0.82, 0.24, 2.08), MAT.carbon);
   addTo(wings.rear, new THREE.BoxGeometry(0.95, 0.012, 0.1).rotateX(0.3).translate(0, sk.topY(-1.9, 0) + 0.02, -1.9), MAT.blue);
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT };
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72 };
 }
 
 // =====================================================================
@@ -3673,7 +3673,7 @@ export function buildP91Body(car, addPanel) {
   addTo(wings.rear, new THREE.BoxGeometry(1.9, 0.03, 0.36).rotateX(0.16).translate(0, 0.8, -2.12), MAT.yellow);
   addTo(wings.rear, new THREE.BoxGeometry(1.9, 0.018, 0.16).rotateX(0.5).translate(0, 0.86, -2.38), MAT.green);
   for (const s of [1, -1]) addTo(wings.rear, new THREE.BoxGeometry(0.02, 0.37, 0.63).translate(s * 0.97, 0.73, -2.19), MAT.green);   // (the endplates: a third smaller, their tops kept level with the wing's)
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, engine };
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: LAMP_AT, lampX: 0.72, engine };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body }[kind] || buildF1Body);
 

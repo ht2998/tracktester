@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 150;
+const BUILD = 151;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -953,7 +953,7 @@ function buildTrophy() {
 function buildCar() {
   const car = new THREE.Group();
 
-  let crush, headLens, beam, tailLens;
+  let crush, headLens, beam, beam2, tailLens;
   let cycleWings = [];
   if (IS_F1) {
     // THE TT-88's body (f1.js): every painted panel can be dented
@@ -974,7 +974,10 @@ function buildCar() {
     beam = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.3);
     beam.visible = !!body.lampMat;
     if (body.lampAt) { beam.position.set(...body.lampAt); beam.target.position.set(0, 0, 14); }
-    car.add(beam, beam.target);
+    // (two beams, one from each side's lamps)
+    beam2 = beam.clone(); beam2.target = new THREE.Object3D();
+    { const lx = body.lampX ?? 0.7; beam.position.x = lx; beam2.position.x = -lx; beam.target.position.x = lx; beam2.target.position.copy(beam.target.position).setX(-lx); }
+    car.add(beam, beam.target, beam2, beam2.target);
     tailLens = body.rainMat;                                                 // the rain light does the braking and lights glow
     car.userData.f1 = body;
   } else {
@@ -1082,9 +1085,10 @@ function buildCar() {
     // two, and looks the same from the driver's seat). It's always there,
     // just at zero when off, so switching on doesn't stall the game.
     beam = new THREE.SpotLight(0xfff1d6, 0, 60, 0.5, 0.5, 1.3);
-    beam.position.set(0, 0.64, 1.32);
-    beam.target.position.set(0, 0, 14);
-    car.add(beam, beam.target);
+    beam.position.set(0.5, 0.64, 1.32);
+    beam.target.position.set(0.5, 0, 14);
+    beam2 = beam.clone(); beam2.target = new THREE.Object3D(); beam2.position.x = -0.5; beam2.target.position.set(-0.5, 0, 14);   // (one beam from each lamp)
+    car.add(beam, beam.target, beam2, beam2.target);
 
     // --- Tail lights on the back of the rear wings: dim red with the lights
     // on, bright when braking ---
@@ -1224,7 +1228,7 @@ function buildCar() {
   calipers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   car.add(calipers);
 
-  return { car, tyres, rims, spokes, discs, calipers, headLens, beam, tailLens, crush, linkage, cycleWings };
+  return { car, tyres, rims, spokes, discs, calipers, headLens, beam, beam2, tailLens, crush, linkage, cycleWings };
 }
 
 const carModel = buildCar();
@@ -1653,11 +1657,12 @@ const LIGHTS = [
 function setLights(mode) {
   lightsMode = mode;
   const l = LIGHTS[mode];
-  const { beam, headLens } = carModel;
-  beam.intensity = l.intensity;
-  beam.distance = l.distance;
-  beam.angle = l.angle;
-  beam.target.position.set(...l.aim);
+  const { beam, beam2, headLens } = carModel;
+  for (const b of [beam, beam2]) { if (!b) continue;
+    b.intensity = l.intensity * 0.55;            // (each side a little over half: together a touch brighter than the one beam was)
+    b.distance = l.distance;
+    b.angle = l.angle;
+    b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
   headLens.emissive.setHex(mode ? 0xfff1c8 : 0x332a10);
   headLens.emissiveIntensity = mode ? l.glow : 1;
 }
