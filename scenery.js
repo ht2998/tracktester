@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 15;
+export const BUILD = 16;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -863,6 +863,10 @@ function buildFences(scene, runs) {
     return geo;
   };
   const meshGeo = grid(verts, ROWS, (r) => r.v0);
+  // (where each run's squares start in the mesh's list, so a tear can take some out; the
+  // whole list kept, to mend it)
+  { let q0 = 0; for (const r of list) { r.q0 = q0; q0 += (r.n - 1) * (ROWS - 1); r.torn = new Set(); } }
+  const index0 = meshGeo.index.array.slice();
   const topGeo = grid(topVerts, TOP_ROWS, (r) => r.t0);
   const meshMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 });
   const sheet = new THREE.Mesh(meshGeo, meshMat);
@@ -940,6 +944,7 @@ function buildFences(scene, runs) {
         if (Math.abs(v) > Math.abs(d)) d = v;
       }
       const sm = (r.s[c.i0] + r.s[c.i1]) / 2;
+      if (r.torn?.has(c.i0) && r.torn.has(Math.max(c.i0, c.i1 - 1))) { c.collider.minX = c.collider.maxX = c.collider.minZ = c.collider.maxZ = 1e6; continue; }   // (torn open: nothing to hit)
       pieceBox(c.collider, r.ax + r.u.x * sm + r.a.x * d, r.az + r.u.z * sm + r.a.z * d, r.angle, r.s[c.i1] - r.s[c.i0], 0.12);
     }
   };
@@ -980,9 +985,28 @@ function buildFences(scene, runs) {
         r.raw[k] += away * Math.min(room, push * f * h);
       }
     }
+    // TORN: hit hard enough, the mesh rips open where the car went into it, a hole about the
+    // car's size (bigger the harder the hit), its edges left hanging; through the hole the car
+    // can go on into what's behind
+    if (speed > 16) {
+      const w = Math.min(2.2, 0.5 + 0.06 * (speed - 16)), hTop = Math.min(2.4, 1.0 + 0.05 * (speed - 16));
+      const idx = meshGeo.index.array; let tore = false;
+      for (let i = 0; i < r.n - 1; i++) {
+        if (Math.abs(r.s[i] - s0) > w) continue;
+        for (let j = 0; j < ROWS - 1; j++) {
+          if (j * ROW > hTop * (1 - 0.3 * Math.abs(r.s[i] - s0) / w)) break;       // (a ragged top to the hole)
+          if (Math.random() < 0.12) continue;                                        // (a few strands left across it)
+          const q0 = (r.q0 + i * (ROWS - 1) + j) * 6; for (let k = 1; k < 6; k++) idx[q0 + k] = idx[q0];
+          tore = true;
+        }
+        r.torn.add(i);
+        for (let j = 0; j < ROWS; j++) { const k = i * ROWS + j; r.raw[k] += away * 0.35 * Math.random(); }   // (its torn edges flap back)
+      }
+      if (tore) meshGeo.index.needsUpdate = true;
+    }
     draw(r);
     finish();
-    return { absorb: 0.6 };
+    return { absorb: speed > 16 ? 0.35 : 0.6 };   // (a tearing fence stops the car less)
   };
   // Repaired: the mesh pulled back flat round the point
   const mendAt = (r, point, k) => {
@@ -991,6 +1015,10 @@ function buildFences(scene, runs) {
     for (let i = 0; i < r.n; i++) {
       if (Math.abs(r.s[i] - s0) > 4) continue;
       for (let j = 0; j < ROWS; j++) { const q2 = i * ROWS + j; r.raw[q2] *= 1 - k; left = Math.max(left, Math.abs(r.raw[q2])); }
+      if (r.torn.has(i) && k > 0.3) {   // (new mesh wired in where it was torn)
+        r.torn.delete(i); const idx = meshGeo.index.array, a0 = (r.q0 + i * (ROWS - 1)) * 6, a1 = a0 + (ROWS - 1) * 6;
+        for (let q = a0; q < a1; q++) idx[q] = index0[q]; meshGeo.index.needsUpdate = true;
+      }
     }
     draw(r);
     finish();
