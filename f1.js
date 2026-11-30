@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 129;
+export const BUILD = 130;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -73,7 +73,7 @@ export const ENGINES = {
   v10r: { engineInertia: 0.065, name: '3.5 V10, 1992 (sound unfinished)', cylinders: 10, idleRpm: 3800, redline: 14500, launchRpm: 10000, engineBraking: 80, peakTorque: 400, massDelta: 0,
     shiftAt: [13900 / 14500, 14000 / 14500, 14100 / 14500, 14200 / 14500, 14300 / 14500], landAt: [10600, 11000, 11400, 11800, 12200],
     torqueCurve: [[2500, 160], [5000, 250], [8000, 330], [10000, 385], [11500, 400], [12800, 395], [14200, 381], [14500, 368], [14800, 140], [15100, 0]], turbo: null },
-  // (the TTF-78F's: a 3.0 flat-12, about 520 hp at 12,000 rpm)
+  // (the TTF-78's: a 3.0 flat-12, about 520 hp at 12,000 rpm)
   flat12a: { engineInertia: 0.08, name: '3.0 flat-12, 1978 (sound unfinished)', cylinders: 12, idleRpm: 3500, redline: 12400, launchRpm: 8500, engineBraking: 62, peakTorque: 340, massDelta: 0,
     torqueCurve: [[2500, 160], [5000, 230], [7500, 290], [9500, 330], [10500, 340], [11500, 330], [12000, 312], [12400, 298], [12700, 120], [13000, 0]], turbo: null },
   // (the TTF-76's: a 3.0 flat-12, about 500 hp at 12,200 rpm, five gears through the lever)
@@ -331,12 +331,12 @@ export const F76_CAR = {
   gears: [2.75, 2.0, 1.55, 1.25, 1.05],
   fuelCapacity: 200,
 };
-// THE TTF-78F (a tribute to the 1978 fan car): 595 kg, the flat-12 about 520 hp; its FAN,
+// THE TTF-78 (a tribute to the 1978 fan car): 595 kg, the flat-12 about 520 hp; its FAN,
 // geared to the engine, pulls it down by about 4,500 N at full revs whatever the speed
 // (the square of the revs: half revs, a quarter of it), most of it under the back
 export const F78F_CAR = {
   ...F76_CAR,
-  name: 'TTF-78F',
+  name: 'TTF-78',
   body: 'f78',
   stockEngine: 'flat12a',
   baseMass: 670,
@@ -2611,7 +2611,7 @@ export function buildF76Body(car, addPanel) {
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, stripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, engine };
 }
-// THE TTF-78F: a tribute to the 1978 fan car (no real make, sponsor or badges): the low
+// THE TTF-78: a tribute to the 1978 fan car (no real make, sponsor or badges): the low
 // pyramid of a body, the wraparound screen, a flat-12, and at the back the FAN: driven off
 // the gearbox, it sucks the air out from under the sealed car, so it's pressed down at any
 // speed, even standing still (see F78F_CAR.fan in the physics). It spins with the engine.

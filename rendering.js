@@ -697,7 +697,7 @@ fenderMat.side = THREE.DoubleSide;
 const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'p70', 'p91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
 const IS_F05 = CAR_KIND === 'f05';        // (the TT-05: the 2005-style V10 car)
 const IS_F20 = CAR_KIND === 'f20';        // (the TTF-20: the 2020-style hybrid car)
-const IS_F78 = CAR_KIND === 'f78';        // (the TTF-78F: the fan car)
+const IS_F78 = CAR_KIND === 'f78';        // (the TTF-78: the fan car)
 const IS_F76 = CAR_KIND === 'f76' || IS_F78;   // (laid out like the TTF-76: the 1970s flat-12s, five gears through a lever)        // (the TTF-76: the 1976 flat-12, five gears through a lever)
 const IS_F72 = CAR_KIND === 'f72';        // (the TTF-72: the 1972 wedge, a V8 and five gears through a lever)
 const IS_F94 = CAR_KIND === 'f94' || CAR_KIND === 'f92';   // (the TT-94, the 1994-style V12 car; and the TTF-92, laid out the same: driver forward, paddles)
