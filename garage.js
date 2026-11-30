@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 56;
+export const BUILD = 57;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -433,7 +433,7 @@ export class Garage {
   }
 
   // a neat three-quarter picture of a car (front corner, a little above)
-  shoot(model) {
+  shoot(model, own = false) {
     const R = this.renderer, cam = new THREE.PerspectiveCamera(26, 16 / 10, 0.1, 60);
     const keep = this.model;
     if (keep) keep.visible = false;
@@ -456,6 +456,12 @@ export class Garage {
     const pr = R.getPixelRatio();
     out.getContext('2d').drawImage(R.domElement, (size.x - w) / 2 * pr, (size.y - h) / 2 * pr, w * pr, h * pr, 0, 0, 480, 300);
     this.carSpot.remove(model);
+    // (a picture taken: the car built for it thrown away, its shapes, paints and pictures freed;
+    // kept, every car in the garage stayed in memory)
+    if (own) model.traverse((o) => {
+      o.geometry?.dispose?.();
+      for (const m of [].concat(o.material || [])) { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.shared) m[k].dispose?.(); m.dispose?.(); }
+    });
     if (keep) keep.visible = true;
     try { return out.toDataURL('image/jpeg', 0.85); } catch (e) { return null; }
   }
@@ -465,7 +471,7 @@ export class Garage {
     let url = null;
     try { url = localStorage.getItem(THUMB_KEY + kind); } catch (e) { /* storage blocked */ }
     if (!url && kind === this.kind && this.model) url = this.shoot(this.model.clone(true));
-    if (!url && WHEEL_LAYOUT[kind]) url = this.shoot(this.buildF1Display(kind));
+    if (!url && WHEEL_LAYOUT[kind]) url = this.shoot(this.buildF1Display(kind), true);
     if (url) { this.thumbs[kind] = url; try { localStorage.setItem(THUMB_KEY + kind, url); } catch (e) { /* full */ } }
     return url;
   }

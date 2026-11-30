@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 153;
+export const BUILD = 154;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -1223,6 +1223,9 @@ function sponsorMat(c) {
 }
 function sponsorDecal(text, ink, w = 1024, h = 256, opts = {}) { return sponsorMat(sponsorCanvas(text, ink, w, h, opts)); }
 function sponsorCanvas(text, ink, w = 1024, h = 256, { name = true, logo = true } = {}) {
+  // (no wider than 1024: a sharper picture than that isn't seen at the size they're drawn, and each
+  // one costs memory four times over on the graphics card)
+  if (w > 1024) { h = Math.round(h * 1024 / w); w = 1024; }
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   g.clearRect(0, 0, w, h);
   // (the badge a true circle at the picture's height, the name after it at its natural
