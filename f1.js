@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 145;
+export const BUILD = 146;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -2646,7 +2646,7 @@ export function buildF76Body(car, addPanel) {
     car.add(new THREE.Mesh(new THREE.ShapeGeometry(back).translate(0, 0, zf - 0.22), new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9, side: THREE.DoubleSide })));
     // (the white panel on its side, our sponsor's name on it)
     if (typeof document !== 'undefined') for (const sx of [1, -1]) {
-      const d = flatDecal(0.34, 0.14, sx * 0.09, 1.08, -0.33, sponsorDecal('CORSARO', '#c4121a', 768, 320), sx > 0 ? 'left' : 'right');
+      const d = flatDecal(0.34, 0.14, sx * 0.09, 1.08, -0.33, sponsorDecal('CORSARO', '#c4121a', 768, 320), 'side');
       car.add(d);
     }
   }
@@ -2777,7 +2777,7 @@ export function buildF78Body(car, addPanel) {
   add(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 18, 1, true, -1.25, 2.5).rotateX(-0.45).translate(0, 0.58, 0.93), MAT.glass, false);
   // our sponsor's name along the flanks and on the rear wing
   if (typeof document !== 'undefined') {
-    for (const sx of [1, -1]) car.add(flatDecal(0.6, 0.1, sx * 0.505, 0.3, -1.25, sponsorDecal('ALBARA', '#f2f2ee', 1344, 220), sx > 0 ? 'left' : 'right', 0));
+    for (const sx of [1, -1]) car.add(flatDecal(0.6, 0.1, sx * 0.505, 0.3, -1.25, sponsorDecal('ALBARA', '#f2f2ee', 1344, 220), 'side', 0));
     car.add(flatDecal(0.8, 0.12, 0, 0.805, -1.68, sponsorDecal('ALBARA', '#b3121b', 1344, 200), 'top', 0.05));
   }
   // THE WINGS: the full-width front wing across the nose's tip, its endplates; the rear wing
@@ -2888,7 +2888,7 @@ export function buildF91Body(car, addPanel) {
   add(new THREE.CircleGeometry(0.07, 20).scale(1, 0.8, 1).translate(0, 0.9, 0.245), MAT.dark, false);
   // our sponsors, all invented: big on the flanks and the rear wing, on the nose
   if (typeof document !== 'undefined') {
-    for (const sx of [1, -1]) car.add(flatDecal(0.9, 0.14, sx * (Math.max(...sk.at(-0.3).map((q) => q[0])) + 0.006), 0.32, -0.3, sponsorDecal('FIZZ', '#f2f2ee', 1024, 220), sx > 0 ? 'left' : 'right', 0));
+    for (const sx of [1, -1]) car.add(flatDecal(0.9, 0.14, sx * (Math.max(...sk.at(-0.3).map((q) => q[0])) + 0.006), 0.32, -0.3, sponsorDecal('FIZZ', '#f2f2ee', 1024, 220), 'side', 0));
     car.add(flatDecal(0.36, 0.08, 0, sk.topY(1.7, 0) + 0.006, 1.7, sponsorDecal('FIZZ', '#1d4fa8', 1024, 220), 'top', -0.08));
   }
   // THE WINGS: the front wing low on its endplates under the raised nose; the rear wing high
@@ -2970,7 +2970,7 @@ function measuredF1Body(car, addPanel, D, cfg) {
   add(new THREE.TorusGeometry(1, 0.1, 8, 24).scale(A.w / 2, A.h / 2, 1).translate(0, A.y, A.z), skinPaint);
   add(new THREE.CircleGeometry(0.85, 20).scale(A.w / 2, A.h / 2, 1).translate(0, A.y, A.z - 0.235), MAT.dark, false);
   if (typeof document !== 'undefined') {
-    for (const sx of [1, -1]) car.add(flatDecal(0.7, 0.12, sx * (Math.max(...sk.at(cfg.sideDecalZ).map((q) => q[0])) + 0.006), cfg.sideDecalY, cfg.sideDecalZ, sponsorDecal(cfg.sponsor, cfg.ink, 1344, 230), sx > 0 ? 'left' : 'right', 0));
+    for (const sx of [1, -1]) car.add(flatDecal(0.7, 0.12, sx * (Math.max(...sk.at(cfg.sideDecalZ).map((q) => q[0])) + 0.006), cfg.sideDecalY, cfg.sideDecalZ, sponsorDecal(cfg.sponsor, cfg.ink, 1344, 230), 'side', 0));
     car.add(flatDecal(0.32, 0.07, 0, sk.topY(1.5, 0) + 0.006, 1.5, sponsorDecal(cfg.sponsor, cfg.ink, 1024, 220), 'top', -0.06));
   }
   // THE WINGS (the reference's): the front wing low and wide on its endplates, its flaps; the
@@ -3499,7 +3499,7 @@ export function buildP91Body(car, addPanel) {
     return m;
   };
   const FZ = 1.3, RZ = -1.36, WR = 0.33;
-  const LAMP_AT = [0, 0.36, 1.95];          // (where the headlights shine from)
+  const LAMP_AT = [0, 0.5, 1.75];          // (where the headlights shine from)
   // --- THE SKIN: one sheet, measured off a reference of the real car (350 slices, 14 points a
   // slice), the cabin's glass and the headlights' covers in it, the arches and the open bay
   // under the tail left where the body really ends
@@ -3591,7 +3591,12 @@ export function buildP91Body(car, addPanel) {
   for (const s of [1, -1]) add(rod([s * 0.47, 0.62, 0.62], [s * 0.4, 0.94, 0.4], 0.018), MAT.steel, false);
   add(rod([-0.4, 0.94, 0.4], [0.4, 0.94, 0.4], 0.018), MAT.steel, false);
   // the headlights in the nose under their covers; the mirrors on the front fenders
-  for (const s of [1, -1]) for (const x of [0.62, 0.8]) add(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16).rotateX(Math.PI / 2 - 0.5).translate(s * x, 0.36, 1.82), MAT.lamp);
+  // THE HEADLIGHTS: two each side, low in the fenders' sloping fronts under clear covers
+  for (const s of [1, -1]) for (const x of [0.6, 0.8]) {
+    const z = 1.72, y = sk.topY(z, x), slope = Math.atan2(sk.topY(z + 0.05, x) - sk.topY(z - 0.05, x), 0.1);
+    add(new THREE.CylinderGeometry(0.065, 0.065, 0.02, 20).rotateX(-slope).translate(s * x, y - 0.004, z), MAT.lamp);
+    add(new THREE.SphereGeometry(0.085, 18, 8, 0, Math.PI * 2, 0, 0.6).scale(1, 0.35, 1.3).rotateX(-slope).translate(s * x, y - 0.01, z), MAT.glass, false);
+  }
   const mirrors = {};
   for (const s of [1, -1]) {
     const mz = 1.05, mx = s * 0.74, my = 0.78;
@@ -3610,21 +3615,34 @@ export function buildP91Body(car, addPanel) {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() });
     for (const s of [1, -1]) { const x = Math.max(...sk.at(0.05).map((p) => p[0])) + 0.008; const d = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.28), numMat); d.position.set(s * x, 0.5, 0.05); d.rotation.y = s * Math.PI / 2; car.add(d); }
   }
-  // THE SPONSORS (all invented): the big name along each flank, again across the nose and on
-  // the wing; smaller ones on the fenders and the tail; the number on the nose too
+  // THE SPONSORS (all invented), laid ON the body: each decal a fine grid pressed onto the
+  // skin's own surface (sides onto the flank's curve, tops onto the deck's), so it follows the
+  // body's shape and slope instead of standing flat
+  const sideX = (z, y) => { const u = sk.at(z); let x = 0; for (let k = 0; k < u.length - 1; k++) { const [x1, y1] = u[k], [x2, y2] = u[k + 1]; if ((y - y1) * (y - y2) <= 0 && y1 !== y2) x = Math.max(x, x1 + (x2 - x1) * (y - y1) / (y2 - y1)); } return x; };
+  const wrap = (w, h, cx, cy, cz, mat, face, s = 1) => {
+    const NU = 28, NV = 6, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= NV; j++) for (let k = 0; k <= NU; k++) {
+      const u = (k / NU - 0.5) * w, v = (j / NV - 0.5) * h;
+      if (face === 'side') { const z = cz - s * u, y = cy + v; pos.push(s * (sideX(z, y) + 0.006), y, z); }
+      else { const x = cx + u, z = cz - v; pos.push(x, sk.topY(z, Math.abs(x)) + 0.006, z); }
+      uv.push(k / NU, j / NV);
+    }
+    for (let j = 0; j < NV; j++) for (let k = 0; k < NU; k++) { const p = j * (NU + 1) + k, q = p + NU + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.renderOrder = 2; car.add(m); return m;
+  };
   if (typeof document !== 'undefined') {
     for (const s of [1, -1]) {
-      const side = s > 0 ? 'left' : 'right', xs = (z) => Math.max(...sk.at(z).map((p) => p[0])) + 0.006;
-      car.add(flatDecal(1.7, 0.26, s * xs(-0.45), 0.36, -0.45, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 314), side));   // (big, the length of the flank)
-      car.add(flatDecal(0.5, 0.09, s * xs(0.9), 0.42, 0.9, sponsorDecal('ORBIT OIL', '#111111', 1024, 184), side));
-      car.add(flatDecal(0.36, 0.07, s * xs(-1.5), 0.5, -1.5, sponsorDecal('TAKARA TYRES', '#f4f4f0', 1024, 200), side));
-      car.add(flatDecal(0.5, 0.2, s * xs(0.4), 0.55, 0.4, sponsorDecal('Rush', '#1b3a8c', 1024, 410), side));   // (the brand line, on the doors)
-      car.add(flatDecal(0.34, 0.08, s * 0.75, sk.topY(1.45, 0.75) + 0.004, 1.45, sponsorDecal('SORA', '#111111', 768, 180), 'top', 0));
+      wrap(1.7, 0.26, 0, 0.36, -0.45, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 314), 'side', s);   // (big, the length of the flank)
+      wrap(0.5, 0.09, 0, 0.42, 0.95, sponsorDecal('ORBIT OIL', '#111111', 1024, 184), 'side', s);
+      wrap(0.36, 0.07, 0, 0.5, -1.5, sponsorDecal('TAKARA TYRES', '#f4f4f0', 1024, 200), 'side', s);
+      wrap(0.5, 0.2, 0, 0.56, 0.4, sponsorDecal('Rush', '#1b3a8c', 1024, 410), 'side', s);   // (the brand line, on the doors)
+      wrap(0.34, 0.08, s * 0.75, 0, 1.3, sponsorDecal('SORA', '#111111', 768, 180), 'top');
     }
-    car.add(flatDecal(0.95, 0.17, 0, sk.topY(2.0, 0) + 0.006, 1.98, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 366), 'top', -0.55));
+    wrap(0.95, 0.17, 0, 0, 1.95, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 366), 'top');
+    wrap(0.4, 0.15, 0, 0, 1.5, sponsorDecal('Rush', '#1b3a8c', 1024, 384), 'top');
+    wrap(0.5, 0.08, 0, 0, -1.2, sponsorDecal('ROTARY POWER', '#f4f4f0', 1344, 216), 'top');
     car.add(flatDecal(1.82, 0.3, 0, 0.83, -2.12, sponsorDecal('RENOMMÉ', '#1b3a8c', 2048, 338), 'top', 0.16));   // (across the whole wing, as the real one)
-    car.add(flatDecal(0.5, 0.08, 0, sk.topY(-1.2, 0) + 0.004, -1.2, sponsorDecal('ROTARY POWER', '#f4f4f0', 1344, 216), 'top', 0));
-    car.add(flatDecal(0.4, 0.15, 0, sk.topY(1.5, 0) + 0.006, 1.5, sponsorDecal('Rush', '#1b3a8c', 1024, 384), 'top', -0.1));
   }
   // AT THE BACK: under the tail the gearbox and the diffuser's channels, the lights, the exhausts
   add(new THREE.BoxGeometry(0.4, 0.3, 0.6).translate(0, 0.32, -1.55), MAT.carbon, false);
@@ -3677,7 +3695,7 @@ export const RIM_STYLES = {
   f05: { pattern: 'split', spokes: 6, color: 0x2e3035 },
   f20: { pattern: 'split', spokes: 5, color: 0x1a1b1e },
   p70: { pattern: 'star', spokes: 5, color: 0xc9ccd0 },      // (the 1970 long-tail's five-pointed star wheels)
-  p91: { pattern: 'disc', spokes: 6, color: 0xd6d8db },      // (the 1991 car's wheels under flat aero discs, as it raced)
+  p91: { pattern: 'disc', spokes: 6, color: 0xf2f2ee },      // (the 1991 car's wheels under flat aero discs, as it raced)
 };
 export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 6 }) {
   const parts = [
@@ -3706,7 +3724,7 @@ export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 
       // (under a flat cover: a few spokes behind, the disc over the face)
       parts.push(spoke(a, r * 0.26, a, r * 0.97, 0.018, 0.02, x - 0.02));
       if (k === 0) parts.push(new THREE.CylinderGeometry(r * 0.985, r * 0.985, 0.01, 32).rotateZ(Math.PI / 2).translate(w * 0.42, 0, 0),
-        new THREE.TorusGeometry(r * 0.5, 0.006, 6, 32).rotateY(Math.PI / 2).translate(w * 0.43, 0, 0));
+        new THREE.RingGeometry(r * 0.2, r * 0.36, 32).rotateY(Math.PI / 2).translate(w * 0.428, 0, 0));
     } else if (style.pattern === 'split') {
       // (out from the hub as one, then forking into a Y at the rim)
       const m = r * 0.62;
@@ -3715,7 +3733,13 @@ export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 
       parts.push(spoke(a, r * 0.26, a, r * 0.97, 0.018, 0.02, x));
     }
   }
-  return mergeAll(parts.map((g) => g.index ? g.toNonIndexed() : g));
+  const out = mergeAll(parts.map((g) => g.index ? g.toNonIndexed() : g));
+  // (the disc: white, a yellow ring painted round the nut)
+  if (style.pattern === 'disc') { const p = out.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), rr = Math.hypot(p.getY(i), p.getZ(i)); const ring = x > w * 0.424 && rr > r * 0.19 && rr < r * 0.37;
+      col.push(...(ring ? [0.95, 0.78, 0.05] : [1, 1, 1])); }
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
+  return out;
 }
 
 export function buildF1() {

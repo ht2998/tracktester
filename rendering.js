@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 149;
+const BUILD = 150;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1188,6 +1188,7 @@ function buildCar() {
   const rimStyle = RIM_STYLES[CAR_KIND];
   const rimGeo = IS_F1 ? buildF1RimGeometry(RIM_R, WHEEL_WIDTH, rimStyle) : buildRimGeometry(RIM_R, WHEEL_WIDTH);
   if (rimStyle) MAT.rim.color.setHex(rimStyle.color);
+  if (rimGeo.attributes.color) MAT.rim.vertexColors = true;   // (a painted disc: its ring in its own colour)
   // (old spokes: kept but hidden, the rim has its own now)
   const spokeGeo = new THREE.BoxGeometry(0.001, 0.001, 0.001);
 
