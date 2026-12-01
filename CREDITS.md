@@ -22,4 +22,4 @@ cropped, resized and in places recoloured for the game.
 - Grandstand construction studied from "Race Track/ Stadium Viewing Stand and Seating" by William Prosser, CC-BY-4.0 (rebuilt in code, the model itself isn't used).
 - Steering wheel layouts studied from CC-BY-4.0 models: "Race Steering wheel" by SDC PERFORMANCE, "Steering Wheel (Racing)" by Cakeservant, and an OEM four-spoke wheel by Asadawut.Kaewma (all rebuilt in code; no model or badge used).
 - Bucket seat style studied from a bucket-seat model by erfet (Sketchfab), CC-BY-4.0; brake disc and caliper from "Brake disk and caliper" by Vladi (vladivpg), CC-BY-4.0 (both rebuilt in code).
-- TTJ-89 body (r90.bin): a 1989 coupe model by RPMRender (Sketchfab, Sketchfab Standard licence), lightened for the game, names removed, its own wheels left out.
+- TTJ-89 body (r90.bin): a 1989 coupe model by RPMRender (Sketchfab, Sketchfab Standard licence), at full detail, names removed, its own wheels left out.

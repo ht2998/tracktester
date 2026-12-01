@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 162;
+export const BUILD = 163;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3815,8 +3815,8 @@ export function buildP91Body(car, addPanel) {
 // =====================================================================
 // THE TTJ-89 (a tribute to the second-generation small mid-engined coupe of
 // 1989; no real make, badges or names): the body is a reference model of the
-// real car, lightened for the game (r90.bin: its parts by material, merged,
-// thinned out, its own wheels left out) with every name taken out of it. The
+// real car at its full detail (r90.bin: its parts by material, merged,
+// its own wheels left out) with every name taken out of it. The
 // POP-UP HEADLIGHTS are cut out of it whole (lid, housing, lamp) and hinged
 // at their back edges: they swing up with the lights on. A 2.0 turbo four
 // behind the seats, five gears through a gated lever with a wooden knob; the
