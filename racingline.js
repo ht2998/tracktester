@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import { groundAt } from './ground.js';
 import { addCollider } from './scenery.js';
 
-export const BUILD = 11;
+export const BUILD = 12;
 
 const G = 9.81;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -354,7 +354,7 @@ export class RacingLine {
         const i = (turnIn - Math.round(dist / 2) + m) % m;
         const p = line[i];
         const o = -c.side * (p.width / 2 + 3.5);            // outside of the coming corner
-        boards[dist].push({ x: p.x + p.lx * o, z: p.z + p.lz * o, heading: p.heading, y: groundAt(p.x, p.z) });   // (the road's height beside it: the ground off the edge can be a roof or a stand)
+        boards[dist].push({ x: p.x + p.lx * o, z: p.z + p.lz * o, heading: p.heading, y: 0 });   // (at 0: the whole track's lifted onto the hills just after it's built, these with it)
       }
     }
     // (each board its own piece, on its two posts: knock it and it flies off, posts and all)
