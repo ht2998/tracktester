@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import { groundAt } from './ground.js';
 import { addCollider } from './scenery.js';
 
-export const BUILD = 12;
+export const BUILD = 14;
 
 const G = 9.81;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -696,7 +696,7 @@ class CornerPanel {
 // still timed but won't count as a best. Bests are remembered.
 // =====================================================================
 export class LapTimer {
-  constructor(racing, { onTrack, storeKey = 'tracktester-sepang-best-v2' }) {
+  constructor(racing, { onTrack, storeKey = 'tracktester-sepang-best-v2', splitsAt = null }) {
     this.r = racing;
     this.onTrack = onTrack;          // (x, z) -> is that on the track (tarmac or kerb)?
     this.storeKey = storeKey;
@@ -711,7 +711,12 @@ export class LapTimer {
       if (gap > m / 2) return Math.round((start + end) / 2) % m;   // (the two corners run into each other)
       return (end + Math.round(gap / 2)) % m;
     };
-    this.cuts = [between(4, 5), between(11, 12), 0];          // where S1, S2 and S3 end
+    // (where each circuit's real timing splits are: Sepang, sector 1 ends after the Langkawi
+    // corner (T4) and sector 3 starts at T10; Suzuka, sector 1 ends after the Dunlop curve (T7),
+    // before the Degners, and sector 2 on the back straight after Spoon (T14), before 130R)
+    // (or, for a circuit without official corner numbers, given as how far round the lap they are)
+    const atShare = (f) => { const P = racing.pts; let tot = 0; const cum = [0]; for (let i = 1; i <= m; i++) { tot += Math.hypot(P[i % m].x - P[i - 1].x, P[i % m].z - P[i - 1].z); cum.push(tot); } return cum.findIndex((d) => d >= f * tot) % m; };
+    this.cuts = splitsAt ? [atShare(splitsAt[0]), atShare(splitsAt[1]), 0] : [between(4, 5), between(9, 10), 0];   // where S1, S2 and S3 end
     this.best = { lap: null, sectors: [null, null, null], splits: null };
     try { Object.assign(this.best, JSON.parse(localStorage.getItem(storeKey) || '{}')); } catch (e) { /* storage blocked */ }
     this.running = false;

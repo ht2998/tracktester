@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 177;
+const BUILD = 178;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -339,7 +339,7 @@ function applyDamageSetting() {
 try { racingLineOn = localStorage.getItem('tracktester-racingline') !== 'off'; } catch (e) { /* storage blocked */ }
 racing?.setVisible(racingLineOn);
 // Lap and sector timing, and the track map in the corner
-const lapTimer = racing ? new LapTimer(racing, { onTrack: (x, z) => { const s = sepang.surfaceAt(x, z); return s === 'tarmac' || s === 'kerb' || !!pits?.inLane(x, z); } }) : null;   // (the pit lane counts as track)
+const lapTimer = racing ? new LapTimer(racing, { splitsAt: SUZUKA ? [0.353, 0.775] : null, onTrack: (x, z) => { const s = sepang.surfaceAt(x, z); return s === 'tarmac' || s === 'kerb' || !!pits?.inLane(x, z); } }) : null;   // (the pit lane counts as track)
 const trackMap = racing ? new TrackMap(racing, lapTimer.cuts) : null;
 // Lay the circuit, its barriers, buildings and the racing line onto the hills
 if (sepang) liftOntoGround([...scene.children].filter((o) => !beforeTrack.has(o) && !o.userData?.noLift));
