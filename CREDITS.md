@@ -16,3 +16,6 @@ cropped, resized and in places recoloured for the game.
   https://sketchfab.com/3d-models/race-fence-05ddea3908a8438d9bcf8f12428ee4d3
 - **TecPro barriers** (their shape and colours, modelled after): "TECPRO Barriers" by Dylan Jade
   https://sketchfab.com/3d-models/tecpro-barriers-03701e54c27b418e9e1dfda73d69dc76
+
+- Road surface (asphalt.jpg, asphaltnrm.jpg): "Road texture" by DaveTse, CC-BY-4.0 (lane lines cut out, made to tile).
+- Guardrail steel (armco.jpg): from "Road Traffic Barrier" by MarkoJ, CC-BY-4.0.

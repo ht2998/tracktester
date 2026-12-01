@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 18;
+export const BUILD = 19;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -511,8 +511,15 @@ function buildArmco(scene, runs) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(position, 3).setUsage(THREE.DynamicDrawUsage));
+  // (the galvanised look: a photographed steel, a tile every 2 m along, once round the W)
+  { const uv = new Float32Array(verts * 2);
+    for (const r of list) RAILS.forEach((_, k) => { const base = r.v0 + k * r.n * PROFILE.length;
+      for (let i = 0; i < r.n; i++) for (let j = 0; j < PROFILE.length; j++) { const v = base + i * PROFILE.length + j; uv[v * 2] = i * SP / 2; uv[v * 2 + 1] = j / (PROFILE.length - 1); } });
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   geo.setIndex(index);
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c6, roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide });
+  const galv = typeof document !== 'undefined' ? new THREE.TextureLoader().load('armco.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : null;
+  if (galv) galv.wrapS = galv.wrapT = THREE.RepeatWrapping;
+  const steel = new THREE.MeshStandardMaterial({ color: galv ? 0xe4e8ec : 0xb9c0c6, map: galv, roughness: 0.4, metalness: 0.75, side: THREE.DoubleSide });
   const railMesh = new THREE.Mesh(geo, steel);
   railMesh.castShadow = railMesh.receiveShadow = true;
   railMesh.frustumCulled = false;
