@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 17;
+export const BUILD = 18;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -720,6 +720,7 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     redrawTyres(hit);
     return { absorb: 0.7 };
   };
+  let tyresBuilt = false;
   spots.forEach((t, i) => { t.i = i; });   // (each one's ground height looked up when it's first moved: at build the hills aren't in yet)
   function redrawTyres(cols = null) {
     (cols ? cols.flatMap((c) => c.tyres) : spots).forEach((t) => { const i = t.i;
@@ -727,12 +728,12 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
       const row = Math.hypot(t.x - t.col.x, t.z - t.col.z) > 0.1 ? 0.6 : 1;
       const shift = t.col.push * row;
       q.setFromAxisAngle(UP, t.spin).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(t.col.angle), 0, Math.cos(t.col.angle)), t.tilt * Math.sign(t.col.push || 1)));
-      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, (t.gy ??= groundAt(t.x, t.z)) + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
+      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, (tyresBuilt ? (t.gy ??= groundAt(t.x, t.z)) : 0) + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
     });
     tyres.instanceMatrix.needsUpdate = true;
     drawPanels();
   }
-  redrawTyres();          // (sat on the ground where they are: the hills)
+  redrawTyres(); tyresBuilt = true;   // (drawn at 0: the track's lifted onto the hills afterwards, these with it)
   // Repaired: the stacks pushed back into line and the tyres straightened
   const restackAt = (point, k) => {
     let left = 0; const near = [];
