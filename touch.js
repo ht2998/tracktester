@@ -16,7 +16,7 @@ import { setTouch, tap } from './input.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 export function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
@@ -246,10 +246,7 @@ export class TouchControls {
     });
     const item = (label, action) => {
       const b = this.tapButton(label, 'small', action, label);
-      b.addEventListener('pointerup', () => {
-        this.sheet.classList.remove('open');
-        menu.setAttribute('aria-expanded', 'false');
-      });
+      // (the menu stays open after a pick: closed with its own button)
       return b;
     };
     this.soundItem = item('Sound: on', 'mute');

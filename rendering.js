@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 170;
+const BUILD = 172;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -81,13 +81,25 @@ const updateScreen = startUpdates({
 // Phones get lighter settings so they stay smooth and don't overheat.
 // ---------------------------------------------------------------------
 const isMobile = window.matchMedia('(pointer: coarse)').matches;
+// GRAPHICS DETAIL: Low, Medium or High, picked in the menus (Medium unless you've picked);
+// Low is what phones used to get, High what computers used to get, Medium between the two.
+// Changing it reloads the page (most of it is set as the track's built)
+const GFX = (() => { try { return localStorage.getItem('tracktester-gfx') || 'medium'; } catch (e) { return 'medium'; } })();
+const GFX_LOW = GFX === 'low';
+function Q(lo, hi) {
+  if (GFX === 'low') return lo; if (GFX === 'high') return hi;
+  if (typeof lo === 'number' && typeof hi === 'number') { const m = (lo + hi) / 2; return Number.isInteger(lo) && Number.isInteger(hi) ? Math.round(m) : m; }
+  return hi;
+}
+function setGraphics(level) { try { localStorage.setItem('tracktester-gfx', level); } catch (e) { /* storage blocked */ } location.reload(); }
+const GFX_NAMES = { low: 'Low', medium: 'Medium', high: 'High' };
 
 const QUALITY = {
-  pixelRatio: Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2),
-  shadowMapSize: isMobile ? 1024 : 2048,
-  antialias: !isMobile,
-  smokeParticles: isMobile ? 200 : 400,
-  smokeRate: isMobile ? 18 : 30,
+  pixelRatio: Math.min(window.devicePixelRatio, Q(1.5, 2)),
+  shadowMapSize: Q(1024, 2048),
+  antialias: GFX === 'high',
+  smokeParticles: Q(200, 400),
+  smokeRate: Q(18, 30),
 };
 
 // ---------------------------------------------------------------------
@@ -160,7 +172,7 @@ sun.shadow.mapSize.set(QUALITY.shadowMapSize, QUALITY.shadowMapSize);
 // The shadows cover a big square (72 m across, 56 m on phones), pushed
 // ahead of the car towards where you're looking, so buildings cast their
 // shadows long before you reach them instead of popping in up close
-const SHADOW_HALF = isMobile ? 28 : 36;
+const SHADOW_HALF = Q(28, 36);
 sun.shadow.camera.left = -SHADOW_HALF;
 sun.shadow.camera.right = SHADOW_HALF;
 sun.shadow.camera.top = SHADOW_HALF;
@@ -176,7 +188,7 @@ scene.add(sun.target);
 // light, brings out the stars at night and the clouds when it's cloudy
 // (the sun follows its real path for where the track is: Sepang, Malaysia;
 // the test area uses Singapore. North is -z in both.)
-const sky = new SkySystem(scene, { sun, hemi: hemiLight, isMobile,
+const sky = new SkySystem(scene, { sun, hemi: hemiLight, isMobile: GFX_LOW,
   place: SEPANG ? { lat: 2.76, solarNoon: 13.15, north: { x: 0, z: -1 } } : { lat: 1.35, solarNoon: 13.05, north: { x: 0, z: -1 } } });
 
 // Moves the sun's shadow square: centred about 14 m ahead of the car (the
@@ -291,13 +303,13 @@ if (!SEPANG) scene.add(grid);
 // (gravel stone colours, for the textures and the loose stones)
 const GRAVEL_SHADES = ['#9c8158', '#c9b086', '#a88d61', '#d8c39c', '#8a7350', '#bfa476', '#b39769'];
 const beforeTrack = new Set(scene.children);
-const sepang = SEPANG ? (SUZUKA ? buildSuzuka : buildSepang)(scene, { isMobile, gravelMaps: makeGravelMaps() }) : null;
+const sepang = SEPANG ? (SUZUKA ? buildSuzuka : buildSepang)(scene, { isMobile: GFX_LOW, gravelMaps: makeGravelMaps() }) : null;
 // The ground's hills and dips, for everything that sits on it (ground.js)
 if (sepang) setGround(sepang.heightAt, sepang.deckAt);
 // The racing line, braking zones, corner panel, distance boards and old
 // rubber on the track (racingline.js). On by default; L (or the phone
 // menu) switches the line and the corner panel off and on.
-const racing = sepang ? new RacingLine(scene, { line: sepang.line, corners: sepang.cornerList || [], car: CATERHAM, isMobile }) : null;
+const racing = sepang ? new RacingLine(scene, { line: sepang.line, corners: sepang.cornerList || [], car: CATERHAM, isMobile: GFX_LOW }) : null;
 let racingLineOn = true;
 // Damage on (crashes break things) or off (only scratches and dents)
 let damageOn = true;
@@ -374,7 +386,7 @@ function buildGravel() {
   scene.add(patch);
 
   // A scattering of real 3D stones on top, half sunk in (one draw call)
-  const count = isMobile ? 350 : 700;
+  const count = Q(350, 700);
   const stones = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(1, 0),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }),
@@ -411,11 +423,11 @@ const surfaceClear = (want) => (x, z) => {
 };
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
-    groundY: sepang.groundY, near: isMobile ? 8 : 10, far: isMobile ? 55 : 110, density: isMobile ? 11 : 21, maxTufts: isMobile ? 35000 : 110000,   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
+    groundY: sepang.groundY, near: Q(8, 10), far: Q(55, 110), density: Q(11, 21), maxTufts: Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
-  : new GrassPatch(scene, GRASS, { tufts: isMobile ? 15000 : 40000 });
+  : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });
 const stones = SEPANG
-  ? new StoneField(scene, surfaceClear('gravel'), { groundY: 0.0005, near: 10, far: isMobile ? 25 : 45, density: 7, maxStones: isMobile ? 2500 : 8000, shades: GRAVEL_SHADES })
+  ? new StoneField(scene, surfaceClear('gravel'), { groundY: 0.0005, near: 10, far: Q(25, 45), density: 7, maxStones: Q(2500, 8000), shades: GRAVEL_SHADES })
   : null;
 
 // ---------------------------------------------------------------------
@@ -460,7 +472,7 @@ if (!SEPANG) {
   const rnd = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
   const blocked = (x, z, r) => (echoSurfaces.colliders || []).some((c) => x + r > c.minX - 6 && x - r < c.maxX + 6 && z + r > c.minZ - 6 && z - r < c.maxZ + 6)
     || (echoSurfaces.roofs || []).some((c) => x + r > c.minX - 6 && x - r < c.maxX + 6 && z + r > c.minZ - 6 && z - r < c.maxZ + 6);
-  for (let tries = 0; tries < 400 && ISLANDS.length < (isMobile ? 16 : 26); tries++) {
+  for (let tries = 0; tries < 400 && ISLANDS.length < (Q(16, 26)); tries++) {
     const a = rnd() * Math.PI * 2, d = 95 + rnd() * 200, r = 10 + rnd() * 22;
     const x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (Math.hypot(x, z) - r < 80) continue;                                  // keep the middle open
@@ -517,7 +529,7 @@ const flora = (() => {
     // thick woods further out: lots of trees in simpler shapes, kept well
     // away from the track (you see them across the run-offs and beyond)
     const woods = buildFlora(scene, {
-      isMobile, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77,
+      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77,
       area: { minX: minX - 600, maxX: maxX + 600, minZ: minZ - 600, maxZ: maxZ + 600 },
       colliders,
       canPlace: (x, z) => {
@@ -527,7 +539,7 @@ const flora = (() => {
       },
     });
     const near = buildFlora(scene, {
-      isMobile, style: SUZUKA ? 'temperate' : 'tropical',
+      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical',
       area: { minX: minX - 260, maxX: maxX + 260, minZ: minZ - 260, maxZ: maxZ + 260 },
       colliders,
       canPlace: (x, z, clear) => {
@@ -543,13 +555,13 @@ const flora = (() => {
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
   const onIslands = buildFlora(scene, {
-    isMobile, style: 'temperate', seed: 99, density: 0.6, groves: false,
+    isMobile: GFX_LOW, style: 'temperate', seed: 99, density: 0.6, groves: false,
     area: { minX: -310, maxX: 310, minZ: -310, maxZ: 310 },
     colliders,
     canPlace: (x, z, clear, isTree) => onIsland(x, z, isTree ? 3 : 0.8) && !nearSolid(x, z, 2),
   });
   const woods = buildFlora(scene, {
-    isMobile, style: 'temperate',
+    isMobile: GFX_LOW, style: 'temperate',
     area: { minX: -480, maxX: 480, minZ: -480, maxZ: 480 },
     colliders,
     canPlace: (x, z) => !(Math.abs(x) < 310 && Math.abs(z) < 310) && !underRoof(x, z) && !nearSolid(x, z, 4),
@@ -592,10 +604,10 @@ function pickPuddleSpots(count) {
   return spots;
 }
 const rain = new RainSystem(scene, {
-  isMobile,
+  isMobile: GFX_LOW,
   roofs: echoSurfaces.roofs || [],         // rain stops on the garage and race control roofs
   spots: {
-    puddles: sepang ? sepang.puddles : pickPuddleSpots(isMobile ? 12 : 18),
+    puddles: sepang ? sepang.puddles : pickPuddleSpots(Q(12, 18)),
     // Mud: low spots in the grass patch
     mud: sepang ? sepang.mud : Array.from({ length: 6 }, (_, i) => ({
       x: -21 + Math.random() * 13, z: 19 + (i / 6) * 22 + Math.random() * 3,
@@ -1178,7 +1190,7 @@ function buildCar() {
 
 const carModel = buildCar();
 // The cockpit and the driver (cockpit.js)
-const cockpit = new Cockpit(carModel.car, MAT, { isMobile, redline: CATERHAM.redline });
+const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CATERHAM.redline });
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
@@ -2083,12 +2095,12 @@ function oilColourNow(out) {
 const skids = new SkidMarks(scene);
 // Tyre tracks in the gravel: the same marks, in the gravel dust's shade
 const gravelTrails = new SkidMarks(scene, {
-  maxSegments: isMobile ? 800 : 1600, tyreWidth: 0.17, rubberBonus: 0,
+  maxSegments: Q(800, 1600), tyreWidth: 0.17, rubberBonus: 0,
   threshold: 0.05, height: 0.006, base: 0xa88c5f, mark: 0x8a7049,
 });
 // ...and in the grass: dark brown, where the tyres have pressed it into the earth
 const grassTrails = new SkidMarks(scene, {
-  maxSegments: isMobile ? 800 : 1600, tyreWidth: 0.18, rubberBonus: 0,
+  maxSegments: Q(800, 1600), tyreWidth: 0.18, rubberBonus: 0,
   threshold: 0.05, height: 0.006, base: 0x4a3b28, mark: 0x33261a,
 });
 // The heavy's track marks: the imprint of the track's cleats, two to each
@@ -2113,9 +2125,9 @@ function cleatPattern() {
 const cleats = cleatPattern();
 const TRACK_STEP = 0.27;   // two links of the heavy's track
 const trackMarks = {
-  tarmac: new SkidMarks(scene, { maxSegments: isMobile ? 1200 : 3000, tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.0035, base: 0x4a4d50, mark: 0x26272a, step: TRACK_STEP, pattern: cleats }),
-  grass: new SkidMarks(scene, { maxSegments: isMobile ? 1200 : 3000, tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.007, base: 0x4a3b28, mark: 0x2c2116, step: TRACK_STEP, pattern: cleats }),
-  gravel: new SkidMarks(scene, { maxSegments: isMobile ? 800 : 2000, tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.007, base: 0xa88c5f, mark: 0x7d6442, step: TRACK_STEP, pattern: cleats }),
+  tarmac: new SkidMarks(scene, { maxSegments: Q(1200, 3000), tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.0035, base: 0x4a4d50, mark: 0x26272a, step: TRACK_STEP, pattern: cleats }),
+  grass: new SkidMarks(scene, { maxSegments: Q(1200, 3000), tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.007, base: 0x4a3b28, mark: 0x2c2116, step: TRACK_STEP, pattern: cleats }),
+  gravel: new SkidMarks(scene, { maxSegments: Q(800, 2000), tyreWidth: 0.43, rubberBonus: 0, threshold: 0.05, height: 0.007, base: 0xa88c5f, mark: 0x7d6442, step: TRACK_STEP, pattern: cleats }),
 };
 const trackWorld = new THREE.Vector3();
 function layTrackMarks(speed) {
@@ -2141,7 +2153,7 @@ function layTrackMarks(speed) {
 }
 
 // Strips of tread flung off a blown tyre (they land as crumbs of rubber)
-const shreds = new TyreShreds(scene, skids, { max: isMobile ? 40 : 60 });
+const shreds = new TyreShreds(scene, skids, { max: Q(40, 60) });
 // What's under a tyre: 'gravel', 'grass', 'soil' (see SURFACES in
 // physics.js) or 'tarmac'. There's a gravel trap and a grass patch so far.
 // (Sepang also has kerbs: grippy like tarmac when dry, slippery when wet)
@@ -2262,7 +2274,7 @@ smoke.setViewport(renderer.domElement.height, camera.fov);
 // (small puffs that rise fast and drift off on a breeze, so a stopped car
 // trails a column of smoke instead of sitting inside a cloud)
 const engineSmoke = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 200 : 320, puffsPerSecond: isMobile ? 22 : 34,
+  maxParticles: Q(200, 320), puffsPerSecond: Q(22, 34),
   color: 0x3a3a3c, thickness: 2.2, sizeScale: 0.5, rise: 3.4, lifeScale: 1.5,
   wind: { x: 1.1, z: 0.6 },
 });
@@ -2270,7 +2282,7 @@ engineSmoke.setViewport(renderer.domElement.height, camera.fov);
 // The heavy's diesel exhaust: a light grey haze at idle, and a thick black
 // puff when you floor it (more fuel than the turbo has air for yet)
 const dieselSmoke = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 160 : 260, puffsPerSecond: isMobile ? 26 : 40,
+  maxParticles: Q(160, 260), puffsPerSecond: Q(26, 40),
   color: 0x1b1b1c, thickness: 2.4, sizeScale: 0.42, rise: 1.6, lifeScale: 1.3,
   wind: { x: 1.1, z: 0.6 },
 });
@@ -2282,7 +2294,7 @@ const exhaustWorld = new THREE.Vector3();
 // the sides from scraping along walls, steam from a holed or boiling
 // radiator, and fire ---
 const steam = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 160 : 260, puffsPerSecond: isMobile ? 16 : 24,
+  maxParticles: Q(160, 260), puffsPerSecond: Q(16, 24),
   color: 0xeef1f4, thickness: 1.2, sizeScale: 0.4, rise: 2.4, lifeScale: 0.8,
   wind: { x: 1.1, z: 0.6 }, carry: 0.5,
 });
@@ -2290,13 +2302,13 @@ steam.setViewport(renderer.domElement.height, camera.fov);
 // Flames: bright puffs that add light, shoot up and shrink away, with a
 // hotter yellow core
 const flames = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 160 : 280, puffsPerSecond: isMobile ? 40 : 64,
+  maxParticles: Q(160, 280), puffsPerSecond: Q(40, 64),
   color: 0xff5a14, thickness: 2.4, sizeScale: 0.75, rise: 3.4, lifeScale: 0.24,
   wind: { x: 0.8, z: 0.4 }, carry: 0.7, glow: true, shrink: true,
 });
 flames.setViewport(renderer.domElement.height, camera.fov);
 const flameCore = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 100 : 180, puffsPerSecond: isMobile ? 30 : 48,
+  maxParticles: Q(100, 180), puffsPerSecond: Q(30, 48),
   color: 0xffc640, thickness: 2.2, sizeScale: 0.42, rise: 2.6, lifeScale: 0.16,
   wind: { x: 0.8, z: 0.4 }, carry: 0.7, glow: true, shrink: true,
 });
@@ -2305,13 +2317,13 @@ flameCore.setViewport(renderer.domElement.height, camera.fov);
 // phones: an extra light costs every surface some drawing time)
 // Coolant bursting out of a holed radiator: a quick pink spray
 const coolantMist = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 120 : 200, puffsPerSecond: isMobile ? 60 : 90,
+  maxParticles: Q(120, 200), puffsPerSecond: Q(60, 90),
   color: 0xf06090, thickness: 1.6, sizeScale: 0.32, rise: 0.6, lifeScale: 0.45,
   wind: { x: 0.8, z: 0.4 }, carry: 0.6,
 });
 coolantMist.setViewport(renderer.domElement.height, camera.fov);
 let coolantBurst = 0;      // seconds of spray left
-const fireLight = isMobile ? null : new THREE.PointLight(0xff7a2a, 0, 10, 2);
+const fireLight = GFX_LOW ? null : new THREE.PointLight(0xff7a2a, 0, 10, 2);
 if (fireLight) scene.add(fireLight);
 const RADIATOR = IS_F1 ? new THREE.Vector3(0.52, 0.3, 0.5) : new THREE.Vector3(0, 0.42, 1.5);   // (the TT-88's radiators: in the sidepods, steam from the left one's mouth)
 const radiatorWorld = new THREE.Vector3();
@@ -2533,7 +2545,7 @@ function updateDas(dt, input) {
 // is the very bit of the skin that was there, its own shape and colour,
 // thrown off the car in a shower with the car's speed, tumbling, skidding
 // to rest; the panel keeps the hole. (softbody.js tearPanel)
-const CHUNK_MAX = isMobile ? 40 : 90;                  // (lying about at once; the oldest go)
+const CHUNK_MAX = Q(40, 90);                  // (lying about at once; the oldest go)
 const chunkMats = new Map();
 const _chC = new THREE.Vector3(), _chQ = new THREE.Quaternion(), _chW = new THREE.Vector3();
 function tearChunks() {
@@ -2598,7 +2610,7 @@ function clearDents() {
 // Scratches: short, thin bright lines of bare metal where the side of the
 // car scraped along a wall. Each sits on the face of the panel it's on
 // (kept clear of its rounded edges) and moves with any dent there.
-const SCRATCH_MAX = isMobile ? 120 : 240;
+const SCRATCH_MAX = Q(120, 240);
 const scratches = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
   new THREE.MeshStandardMaterial({ color: 0xcfd1d3, metalness: 0.75, roughness: 0.32 }), SCRATCH_MAX);
 scratches.count = 0;
@@ -2665,7 +2677,7 @@ const CRASH_SOFT = { tyres: 0.55, fence: 0.7, armco: 0.85, concrete: 1, building
 
 // Tan dust kicked up by tyres rolling through the gravel (instead of tyre smoke)
 const dust = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 160 : 260, puffsPerSecond: isMobile ? 18 : 28,
+  maxParticles: Q(160, 260), puffsPerSecond: Q(18, 28),
   color: 0xc4a87a, thickness: 1.3, sizeScale: 0.75, rise: 0.4, lifeScale: 0.75,
   wind: { x: 0.5, z: 0.3 },
 });
@@ -2674,25 +2686,25 @@ dust.setViewport(renderer.domElement.height, camera.fov);
 // Spray thrown up behind the tyres on a wet track (much thicker through
 // puddles): pale, and carried along with the car
 const spray = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 260 : 460, puffsPerSecond: isMobile ? 26 : 44,
+  maxParticles: Q(260, 460), puffsPerSecond: Q(26, 44),
   color: 0xd5dde4, thickness: 0.9, sizeScale: 0.85, rise: 0.15, lifeScale: 0.55, carry: 0.55,
 });
 spray.setViewport(renderer.domElement.height, camera.fov);
 // ...and the water pumped out sideways by treaded tyres
 const sideSpray = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 220 : 400, puffsPerSecond: isMobile ? 30 : 50,
+  maxParticles: Q(220, 400), puffsPerSecond: Q(30, 50),
   color: 0xdde4ea, thickness: 0.75, sizeScale: 0.5, rise: 0.25, lifeScale: 0.35, carry: 1,
 });
 sideSpray.setViewport(renderer.domElement.height, camera.fov);
 const sideOut = new THREE.Vector3(), sideVel = new THREE.Vector3(), sidePos = new THREE.Vector3();
 // Off the tarmac: brown dust from dry grass, brown muddy spray from wet grass
 const grassDust = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 140 : 220, puffsPerSecond: isMobile ? 16 : 24,
+  maxParticles: Q(140, 220), puffsPerSecond: Q(16, 24),
   color: 0x8c6c48, thickness: 1.0, sizeScale: 0.7, rise: 0.35, lifeScale: 0.7, wind: { x: 0.5, z: 0.3 },
 });
 grassDust.setViewport(renderer.domElement.height, camera.fov);
 const mudSpray = new TyreSmoke(scene, {
-  maxParticles: isMobile ? 160 : 260, puffsPerSecond: isMobile ? 20 : 32,
+  maxParticles: Q(160, 260), puffsPerSecond: Q(20, 32),
   color: 0x5a4330, thickness: 1.3, sizeScale: 0.7, rise: 0.1, lifeScale: 0.5, carry: 0.45,
 });
 mudSpray.setViewport(renderer.domElement.height, camera.fov);
@@ -2702,23 +2714,23 @@ WIND_USERS.push([smoke, 0.5], [engineSmoke, 0.6], [dieselSmoke, 0.6], [steam, 0.
 const flatLast = {};      // (where each tyre last pressed the grass down)
 // Bits flung by the tyres: grass clippings, and clumps of mud
 const grassBits = new FlyingBits(scene, {
-  max: isMobile ? 160 : 300, colours: [0x4f7a2c, 0x5d8a33, 0x3f6524, 0x6e9440], size: [0.025, 0.06], flat: true,
+  max: Q(160, 300), colours: [0x4f7a2c, 0x5d8a33, 0x3f6524, 0x6e9440], size: [0.025, 0.06], flat: true,
 });
 const mudClumps = new FlyingBits(scene, {
-  max: isMobile ? 90 : 160, colours: [0x3b2a1a, 0x4a3522, 0x2f2215], size: [0.02, 0.05], flat: false,
+  max: Q(90, 160), colours: [0x3b2a1a, 0x4a3522, 0x2f2215], size: [0.02, 0.05], flat: false,
 });
 // dry earth torn up out of the grass, and stones flung out of the gravel traps
 const soilBits = new FlyingBits(scene, {
-  max: isMobile ? 90 : 180, colours: [0x6b4f33, 0x7a5c3c, 0x5a4029, 0x8a6a45], size: [0.02, 0.05], flat: false,
+  max: Q(90, 180), colours: [0x6b4f33, 0x7a5c3c, 0x5a4029, 0x8a6a45], size: [0.02, 0.05], flat: false,
 });
 const gravelBits = new FlyingBits(scene, {
-  max: isMobile ? 120 : 260, colours: GRAVEL_SHADES.map((c) => parseInt(c.slice(1), 16)), size: [0.012, 0.035], flat: false,
+  max: Q(120, 260), colours: GRAVEL_SHADES.map((c) => parseInt(c.slice(1), 16)), size: [0.012, 0.035], flat: false,
 });
 // Glittery metal shavings ground off a bare rim
-const flakes = new MetalFlakes(scene, { max: isMobile ? 900 : 1600 });
+const flakes = new MetalFlakes(scene, { max: Q(900, 1600) });
 // Pale scratches scored into the road by a bare rim or a dragging frame
 const gouges = new SkidMarks(scene, {
-  maxSegments: isMobile ? 600 : 1200, tyreWidth: 0.035, rubberBonus: 0,
+  maxSegments: Q(600, 1200), tyreWidth: 0.035, rubberBonus: 0,
   threshold: 0.05, height: 0.0035, base: 0x4a4d50, mark: 0xb4b5b1,
 });
 // A wheel that has come off (one per corner)
@@ -2732,7 +2744,7 @@ for (const w of looseWheels) w.wallHit = (a, b, v, r) => wallHit(a, b, v, r, 0.4
 const ENGINE_BAY = IS_F1 ? new THREE.Vector3(0, 0.55, -0.85) : new THREE.Vector3(0, 0.62, 0.95);   // (the TT-88's engine sits behind the driver)
 
 // Sparks and flying metal when the engine blows
-const debris = new EngineDebris(scene, { maxSparks: isMobile ? 140 : 220, chunkCount: isMobile ? 8 : 12 });
+const debris = new EngineDebris(scene, { maxSparks: Q(140, 220), chunkCount: Q(8, 12) });
 debris.wallHit = (a, b, v, r) => wallHit(a, b, v, r, 0.3);
 debris.setViewport(renderer.domElement.height, camera.fov);
 let debrisPending = false;
@@ -2969,7 +2981,7 @@ const CAR_POINTS = [];
 for (let x = -CAR_HALF_W; x <= CAR_HALF_W + 1e-6; x += CAR_HALF_W / 3) CAR_POINTS.push([x, CAR_FRONT], [x, -CAR_REAR]);
 for (let z = -CAR_REAR + 0.3; z < CAR_FRONT - 0.1; z += 0.3) CAR_POINTS.push([CAR_HALF_W, z], [-CAR_HALF_W, z]);
 const lastHit = new Map();
-const chips = new FlyingBits(scene, { max: isMobile ? 80 : 140, colours: [0xb8b5ae, 0xa9a59c, 0xd0cdc5], size: [0.02, 0.06], flat: false });
+const chips = new FlyingBits(scene, { max: Q(80, 140), colours: [0xb8b5ae, 0xa9a59c, 0xd0cdc5], size: [0.02, 0.06], flat: false });
 const chipVel = new THREE.Vector3();
 
 // Hit boxes sorted into 16 m squares, so only the ones near the car are
@@ -3766,7 +3778,7 @@ const _bp = new THREE.Vector3(), _bv = new THREE.Vector3();
 // BLOOD: red droplets flung out, falling and splashing into spots on the
 // ground; and a pool spreading under anyone left lying hurt
 const blood = (() => {
-  const N = isMobile ? 160 : 320, D = isMobile ? 60 : 140;
+  const N = Q(160, 320), D = Q(60, 140);
   const drop = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.03, 0), new THREE.MeshStandardMaterial({ color: 0x7a0a0a, roughness: 0.35 }), N);
   const spot = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5c0707, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -3, transparent: true, opacity: 0.92, depthWrite: false }), D);
   drop.frustumCulled = spot.frustumCulled = false; drop.count = 0; spot.count = 0;
@@ -4009,7 +4021,7 @@ function renderSightInset() {
 }
 // The driver's periscope: what its head on the roof sees, drawn into the
 // window in front of his face (like the car's mirrors)
-const periscopeRT = new THREE.WebGLRenderTarget(isMobile ? 512 : 1024, isMobile ? 164 : 328, { type: THREE.HalfFloatType, depthBuffer: true });
+const periscopeRT = new THREE.WebGLRenderTarget(Q(512, 1024), Q(164, 328), { type: THREE.HalfFloatType, depthBuffer: true });
 const periscopeCam = new THREE.PerspectiveCamera(32, 0.5 / 0.16, 0.2, 500);
 function renderPeriscope() {
   heavy.periscopeView(periscopeCam.position, periscopeCam.quaternion);
@@ -4203,7 +4215,7 @@ function applyCamera() {
 }
 
 // SUN RAYS (godrays.js): shafts of sunlight, blocked by buildings and the car
-const godRays = new GodRays(renderer, scene, camera, { isMobile });
+const godRays = new GodRays(renderer, scene, camera, { isMobile: GFX_LOW });
 
 // ---------------------------------------------------------------------
 // KEEP IT FITTING THE SCREEN when the window resizes or the phone rotates
@@ -4373,6 +4385,30 @@ let carPicker = null;
     box.appendChild(b);
     panel.insertBefore(box, panel.firstChild);
     panel.insertBefore(heading, box);
+  }
+}
+// GRAPHICS: Low / Medium / High, in the side panel and the phone menu (reloads to apply)
+{
+  const next = { low: 'medium', medium: 'high', high: 'low' };
+  const panel = document.querySelector('#sidepanel .sp-panel');
+  if (panel) {
+    const heading = document.createElement('div'); heading.className = 'sp-heading'; heading.textContent = 'Graphics';
+    const box = document.createElement('div'); box.className = 'tyre-box'; box.style.cssText = 'display:flex;gap:6px';
+    for (const lv of ['low', 'medium', 'high']) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = GFX_NAMES[lv];
+      b.style.cssText = 'flex:1;padding:8px 0;border-radius:9px;border:1px solid rgba(255,255,255,0.16);font:inherit;font-weight:600;cursor:pointer;' + (lv === GFX ? 'background:#e5b53d;color:#15171a' : 'background:#1d2127;color:#fff');
+      b.addEventListener('click', () => { if (lv !== GFX) setGraphics(lv); });
+      box.appendChild(b);
+    }
+    panel.appendChild(heading); panel.appendChild(box);
+  }
+  const sheet = document.querySelector('#touch .t-sheet');
+  if (sheet) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = sheet.querySelector('button')?.className || 't-btn small';
+    b.textContent = 'Graphics: ' + GFX_NAMES[GFX];
+    b.addEventListener('click', () => setGraphics(next[GFX]));
+    sheet.appendChild(b);
   }
 }
 
@@ -5475,7 +5511,7 @@ function addPaintScratch(at, nx, nz, size = 1) {
   m.scale.set(len, 0.6 + Math.random() * 0.6, 1);
   carModel.car.add(m);
   scratchDecals.push(m);
-  if (scratchDecals.length > (isMobile ? 30 : 70)) carModel.car.remove(scratchDecals.shift());
+  if (scratchDecals.length > (Q(30, 70))) carModel.car.remove(scratchDecals.shift());
 }
 function clearScratchDecals() { for (const m of scratchDecals) carModel.car.remove(m); scratchDecals.length = 0; }
 
@@ -5547,6 +5583,7 @@ const CAMERA_NAMES = { chase: 'Chase', close: 'Close chase', bonnet: 'Bonnet', t
 // sound, lights, racing line, gearbox and the rest), and every press counts, not just the last
 function pausedMenus() {
   let changed = false;
+  while (wasTapped('reset')) { if (!heavyMode) { returnToTrack(); pauseDraw = true; } }   // (back on track straight away, still paused)
   while (wasTapped('camera')) { switchCamera(); changed = true; }
   while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
   const lightsHere = HAS_LIGHTS || heavyMode;
@@ -5618,6 +5655,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && isM
     #pause-screen .ps-title { font-size: 26px; letter-spacing: 0.2em; margin-bottom: 16px; }
     #pause-screen .ps-go { font: inherit; font-size: 17px; padding: 12px 34px; border-radius: 12px; border: 0; background: #e5b53d; color: #15171a; cursor: pointer; }
     body.paused:not(.countdown) #touch > *:not(.t-menu):not(.t-sheet):not(.t-rotate) { visibility: hidden !important; }
+    body.paused #touch { z-index: 60; }   /* (its menu button above the pause screen: usable while paused) */
+    body.paused #sidepanel { z-index: 61; }
     /* the phone menu: two columns on a short screen, and it scrolls if it still doesn't fit */
     #touch .t-sheet { max-height: calc(100vh - 72px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
     #touch .t-sheet .t-btn { touch-action: pan-y; }
@@ -5635,13 +5674,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && isM
     for (const el of [document.getElementById('sidepanel'), document.querySelector('#touch .t-sheet')]) if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] });
   }
   // (something picked from the phone menu: carry on and do it)
-  document.querySelector('#touch .t-sheet')?.addEventListener('pointerup', (e) => { if (e.target.closest?.('button')) setTimeout(() => resumeGame(true), 0); });
+  // (picking from the phone menu does it and leaves the menu open, the game still paused: the
+  // menu closes with its own button, and Continue carries on)
 }
 
 // AI CARS (ai.js): other Caterhams to practise with or race, at Sepang.
 // Their settings are in the side panel.
 const aiField = racing ? new AIField(scene, {
-  racing, track: sepang.line, start: sepang.start, colliders: COLLIDERS, isMobile, sound: engineSound,
+  racing, track: sepang.line, start: sepang.start, colliders: COLLIDERS, isMobile: GFX_LOW, sound: engineSound,
   // (they drive what you drive: TT-88s when you're in the TT-88, with its stock engine)
   spec: IS_F1 ? withEngine(specForKind(CAR_KIND), STOCK_ENGINE[CAR_KIND]) : null,
   hooks: {
@@ -5675,7 +5715,7 @@ const aiField = racing ? new AIField(scene, {
 // THE GARAGE (garage.js): a studio away from the track with your car on a
 // turntable, its figures, and the collection to pick another from
 const garage = new Garage({
-  renderer, sound: engineSound, env: scene.environment, isMobile,
+  renderer, sound: engineSound, env: scene.environment, isMobile: GFX_LOW,
   getModel: () => carModel.car, kind: CAR_KIND,
   unlocked: (kind) => { try { return kind === 'caterham' && (CAR_KIND === 'caterham' || localStorage.getItem('tracktester-caterham') === '1'); } catch (e) { return false; } },
   onDrive: () => closeGarage(),
@@ -5707,7 +5747,7 @@ const pits = sepang ? (() => {
     return { x, z, r: WHEEL_RADIUS, w: WHEEL_WIDTH * WHEEL_WIDTHS[i] };
   });
   return new PitStop(scene, {
-    physics, groundAt, sound: engineSound, isMobile,
+    physics, groundAt, sound: engineSound, isMobile: GFX_LOW,
     hooks: {
       car: carModel.car, wheels, f1: carModel.car.userData.f1 || null,
       len: { nose: Math.min(2.6, b.max.z), tail: Math.min(2.4, -b.min.z) },
@@ -5740,7 +5780,7 @@ const pits = sepang ? (() => {
 })() : null;
 // RACE CONTROL (racecontrol.js): Sepang only, with the computer cars' racing line
 raceControl = sepang && aiField && trackside ? new RaceControl(scene, { craneSpots: sepang.craneSpots,
-  line: sepang.line, trackside, aiField, groundAt, isMobile, pit: SEPANG_PIT, corners: sepang.cornerList || [],
+  line: sepang.line, trackside, aiField, groundAt, isMobile: GFX_LOW, pit: SEPANG_PIT, corners: sepang.cornerList || [],
   hooks: {
     driverWaiting: () => !!driverOut && !driverOut.gone,
     // the repair crew at work: every barrier within a few metres straightened a little
