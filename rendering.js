@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 175;
+const BUILD = 176;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5902,7 +5902,27 @@ function closeGarage() {
   clock.getDelta();
 }
 
+// PERFORMANCE READOUT: tap the fps counter (or press P) to see where each frame's time goes
+const perf = { on: false, t0: 0, phys: 0, ai: 0, grass: 0, js: 0, draw: 0, n: 0, acc: { phys: 0, ai: 0, grass: 0, js: 0, draw: 0 } };
+const perfBox = document.createElement('div');
+perfBox.style.cssText = 'position:fixed;right:12px;top:calc(34px + env(safe-area-inset-top));z-index:40;display:none;padding:4px 8px;border-radius:6px;background:rgba(14,16,19,0.7);color:#e8e4da;font:11px ui-monospace,monospace;white-space:pre;pointer-events:none';
+document.body.appendChild(perfBox);
+const perfToggle = () => { perf.on = !perf.on; perfBox.style.display = perf.on ? 'block' : 'none'; };
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !(e.target && e.target.tagName === 'INPUT')) perfToggle(); });
+document.addEventListener('pointerdown', (e) => { if (e.target?.id === 'fps') perfToggle(); });
+{ const s = document.createElement('style'); s.textContent = '#fps { pointer-events: auto; cursor: pointer; }'; document.head.appendChild(s); }
+const pt = () => performance.now();
+function perfShow() {
+  const a = perf.acc, n = Math.max(1, perf.n), i = renderer.info.render;
+  perfBox.textContent = `${GFX_NAMES[GFX]}  ${(renderer.getPixelRatio()).toFixed(2)}x  ${renderer.domElement.width}x${renderer.domElement.height}\n` +
+    `game ${(a.js / n).toFixed(1)} ms  (physics ${(a.phys / n).toFixed(1)}, cars ${(a.ai / n).toFixed(1)}, grass ${(a.grass / n).toFixed(1)})\n` +
+    `draw ${(a.draw / n).toFixed(1)} ms  ${i.calls} calls  ${(i.triangles / 1000).toFixed(0)}k tris\n` +
+    `memory ${renderer.info.memory.geometries} shapes  ${renderer.info.memory.textures} pictures`;
+  for (const k in a) a[k] = 0; perf.n = 0;
+}
+setInterval(() => { if (perf.on) perfShow(); }, 500);
 renderer.setAnimationLoop(() => {
+  perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
   // paused (a menu open on a phone): nothing moves; the last picture stays
@@ -5984,7 +6004,7 @@ renderer.setAnimationLoop(() => {
       Object.assign(heavyPhys, { x: physics.x, z: physics.z, vx: physics.vx, vy: physics.vy, yawRate: physics.yawRate });
     } else {
       const sp0 = WASHER ? Math.hypot(physics.vx, physics.vy) : 0;
-      physics.update(input, dt / steps);
+      { const t = pt(); physics.update(input, dt / steps); perf.acc.phys += pt() - t; }
       // (the washing machine never lets go: whatever it's doing, it goes
       // where it's pointing, its speed carried round with it)
       if (WASHER && !physics.air) {
@@ -6007,7 +6027,7 @@ renderer.setAnimationLoop(() => {
       collide(clock.elapsedTime);
     }
   }
-  aiField?.update(dt, { player: physics, camera, playerMass: heavyMode ? 8720 : physics.spec.mass, wetness: rain.wetness });
+  { const t = pt(); aiField?.update(dt, { player: physics, camera, playerMass: heavyMode ? 8720 : physics.spec.mass, wetness: rain.wetness }); perf.acc.ai += pt() - t; }
   updateTrackside(dt);
   pits?.update(dt, camera);
   engineSound.setHorn(input.horn && (HAS_HORN || heavyMode));
@@ -6178,8 +6198,8 @@ renderer.setAnimationLoop(() => {
     camera.getWorldDirection(viewDir);
     camera.getWorldPosition(viewAt);
     const halfView = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
-    grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView);
-    stones.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView);
+    { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView);
+    stones.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView); perf.acc.grass += pt() - t; }
   }
   rain.update(dt, camera, carVelocity, sky.daylight);
   physics.trackWetness = rain.wetness;
@@ -6271,7 +6291,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  if (ultraFx) ultraFx.render(); else renderer.render(scene, camera);
+  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
   renderSightInset();
