@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 183;
+const BUILD = 184;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4827,7 +4827,7 @@ function updateExplosion(dt) {
   updateDoor(dt);
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
-  { const pu = carModel.car.userData.f1?.popups; if (pu) for (const g of pu) { g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * Math.PI / 2; } }   // (the pop-up lights, up while they're on)
+  { const pu = carModel.car.userData.f1?.popups; if (pu) for (const g of pu) { g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * 0.95; } }   // (the pop-up lights, up while they're on)
   { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
 }
 // THE DRIVER GETS OUT, as a real one would. Three ways:
