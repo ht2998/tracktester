@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 16;
+export const BUILD = 17;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -23,7 +23,7 @@ const BLADE_TEX = new THREE.TextureLoader().load('grassblades2.png');   // (four
 BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
-  const root = new THREE.Color(0x8fae72), tip = new THREE.Color(0xffffff);   // (bright, as before: the new clumps' photo is darker than the old blades')
+  const root = new THREE.Color(0x87977a), tip = new THREE.Color(0xe6e9dc);   // (softer: less neon)   // (bright, as before: the new clumps' photo is darker than the old blades')
   const blades = 7;
   for (let b = 0; b < blades; b++) {
     const angle = (b / blades) * Math.PI * 2 + Math.random() * 0.8;
@@ -46,7 +46,9 @@ function makeTuftGeometry() {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
+  // (lit like the ground they grow from: every blade's normal points up, so a card seen edge-on
+  // or from its back isn't shaded dark against the light, a silhouette)
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   return geo;
 }
 
@@ -142,7 +144,7 @@ export class GrassPatch {
       const len = LENGTHS[kind] * (0.8 + Math.random() * 0.4);
       q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
       mesh.setMatrixAt(index, m.compose(p.set(x, 0.004, z), q, s.set(1 + Math.random() * 0.4, len, 1 + Math.random() * 0.4)));
-      mesh.setColorAt(index, tint.setHSL(0.22 + Math.random() * 0.06, 0.35, 0.72 + Math.random() * 0.2));   // a slight shade per tuft
+      mesh.setColorAt(index, tint.setHSL(0.22 + Math.random() * 0.05, 0.24, 0.66 + Math.random() * 0.16));   // a slight shade per tuft
       const tuft = { kind, index, x, z, flat: false };
       this.tufts.push(tuft);
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;

@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 179;
+const BUILD = 180;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4581,6 +4581,33 @@ function snapWing(part) {
 }
 const _q = new THREE.Quaternion(), _wv = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _fb = new THREE.Box3(), _fa = new THREE.Vector3(), _fc = new THREE.Vector3();
 const _fprev = new THREE.Vector3();
+// The fan car's fan: blows loose bits lying behind the car away (clippings, earth,
+// stones, chips, broken-off parts), harder with the revs
+const _fanAt = new THREE.Vector3();
+function fanBlow(dt) {
+  const rpm = heavyMode ? 0 : physics.rpm;
+  if (rpm < 1500) return;
+  const fx = Math.sin(physics.heading), fz = Math.cos(physics.heading);
+  const ox = physics.x - fx * 1.9, oz = physics.z - fz * 1.9, oy = groundAt(ox, oz);
+  const dx = -fx, dz = -fz, reach = 7, power = 60 * Math.min(1.4, rpm / 9000);
+  for (const bits of [grassBits, mudClumps, soilBits, gravelBits, chips]) bits.blow(ox, oy, oz, dx, dz, reach, power, dt);
+  for (const p of flyingParts) {
+    const o = p.obj.position, rx = o.x - ox, rz = o.z - oz, along = rx * dx + rz * dz;
+    if (along < -0.3 || along > reach || o.y - oy > 1.5 || p.obj === engineBlock) continue;
+    if (Math.abs(rx * dz - rz * dx) > 0.7 + along * 0.35) continue;
+    const k = power * 0.12 * (1 - along / reach) * dt;   // (heavier than clippings: nudged, not flung)
+    if (k < 0.04 && p.rest) continue;
+    p.v.x += dx * k; p.v.z += dz * k; p.v.y += k * 0.3; p.rest = false;
+  }
+  for (const piece of debris.pieces) {
+    const o = piece.pos, rx = o.x - ox, rz = o.z - oz, along = rx * dx + rz * dz;
+    if (along < -0.3 || along > reach || o.y - oy > 1.5) continue;
+    if (Math.abs(rx * dz - rz * dx) > 0.7 + along * 0.35) continue;
+    const k = power * 0.15 * (1 - along / reach) * dt;
+    piece.vel.x += dx * k; piece.vel.z += dz * k; piece.vel.y += k * 0.3;
+    piece.resting = false;
+  }
+}
 function updateFlyingParts(dt) {
   carBoxTick++;
   updateFallingTrees(dt);
@@ -4782,7 +4809,7 @@ function updateExplosion(dt) {
   updateDoor(dt);
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
-  { const fan = carModel.car.userData.f1?.fan; if (fan) fan.rotation.z += Math.min(60, (heavyMode ? 0 : physics.rpm) * 0.0045) * dt; }
+  { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
 }
 // THE DRIVER GETS OUT, as a real one would. Three ways:
 //   - the car's on fire (or blown up round him): he unclips, climbs out

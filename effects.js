@@ -14,7 +14,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -75,6 +75,21 @@ export class FlyingBits {
     };
     this.mesh.setColorAt(i, this.colours[(Math.random() * this.colours.length) | 0]);
     this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  // A blast of air (the fan car's fan): bits within reach of (ox,oz) and in the
+  // direction (dx,dz) get pushed along it, and ones lying about get picked up again
+  blow(ox, oy, oz, dx, dz, reach, strength, dt) {
+    for (const b of this.items) {
+      if (!b) continue;
+      const rx = b.x - ox, rz = b.z - oz, along = rx * dx + rz * dz;
+      if (along < -0.3 || along > reach || b.y - oy > 1.5) continue;
+      const across = Math.abs(rx * dz - rz * dx);
+      if (across > 0.6 + along * 0.35) continue;
+      const k = strength * (1 - along / reach) * dt;
+      b.vx += dx * k; b.vz += dz * k; b.vy += k * 0.25;
+      if (b.landed && k > 0.05) { b.landed = false; b.y += 0.02; b.life = Math.min(b.life, b.maxLife - 1); }
+    }
   }
 
   update(dt) {
