@@ -19,3 +19,4 @@ cropped, resized and in places recoloured for the game.
 
 - Road surface (asphalt.jpg, asphaltnrm.jpg): "Road texture" by DaveTse, CC-BY-4.0 (lane lines cut out, made to tile).
 - Guardrail steel (armco.jpg): from "Road Traffic Barrier" by MarkoJ, CC-BY-4.0.
+- Grandstand construction studied from "Race Track/ Stadium Viewing Stand and Seating" by William Prosser, CC-BY-4.0 (rebuilt in code, the model itself isn't used).

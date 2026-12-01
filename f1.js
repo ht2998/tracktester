@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 156;
+export const BUILD = 157;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -1091,6 +1091,12 @@ function sweptSkin(car, addPanel, add, PAINT, cfg) {
       car.add(new THREE.Mesh(mirrorX(grid(rows, loop.length), s), duct));
       const rad = new THREE.Shape(); loop.forEach((p, i) => { const q = inset(p); if (i) rad.lineTo(q[0], q[1]); else rad.moveTo(q[0], q[1]); });
       add(mirrorX(slantRad(new THREE.ShapeGeometry(rad), z1), s), radMat, false);
+      // (a dark rim round the inlet, standing just proud of the face, so the opening reads from
+      // any angle, even where the pod's top lip shades it)
+      { const rimO = loop.map(([x, y]) => [cx + (x - cx) * 1.06, cy + (y - cy) * 1.08]), sh = new THREE.Shape();
+        rimO.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+        const inner = new THREE.Path(); loop.slice().reverse().forEach(([x, y], i) => (i ? inner.lineTo(x, y) : inner.moveTo(x, y))); sh.holes.push(inner);
+        car.add(new THREE.Mesh(mirrorX(new THREE.ShapeGeometry(sh, 4).translate(0, 0, z0 + 0.004), s), new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.6, side: THREE.DoubleSide }))); }
     }
     // the mouth: a dark duct back into the pod, the radiator at the back of it
     if (!cfg.face) { const r = rowsB[0].pts, z0 = rowsB[0].z, z1 = z0 - (cfg.duct ?? 0.32);

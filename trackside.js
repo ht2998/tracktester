@@ -35,7 +35,7 @@ import { Person } from './pits.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -807,8 +807,12 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
   // The crowd stands up and cheers as you go past. ---
   const crowds = [];
   {
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0x8c9096, roughness: 0.8 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.6, side: THREE.DoubleSide });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0xb4b6b8, roughness: 0.85 });   // (the concrete-grey treads and risers)
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide,
+      map: canvasTexture(64, 8, (g2, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + 40 * Math.sin(x / w * Math.PI * 16); g2.fillStyle = `rgb(${v},${v},${v + 4})`; g2.fillRect(x, 0, 1, h); } }, 6, 1) });   // (corrugated sheet)
+    const mergeBoxes = (list) => { const pos = [], nor = [];
+      for (const geo of list) { const n = geo.index ? geo.toNonIndexed() : geo; const P = n.attributes?.position, N = n.attributes?.normal; if (P?.array) pos.push(...P.array); if (N?.array) nor.push(...N.array); }
+      const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (nor.length === pos.length) out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return out; };
     const steelM = new THREE.MeshStandardMaterial({ color: 0x9a9ea3, roughness: 0.45, metalness: 0.6 });
     const shirts = [0xd8312a, 0x2a62c9, 0xf2c12e, 0x2b9a52, 0xf4f4f0, 0x15171a, 0xff7a12, 0x7c1f8f];
     // (a seated fan, in two parts: his shirt and arms, tinted each his own
@@ -844,16 +848,61 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       const g = new THREE.Group();
       const y = groundAt(spot.x, spot.z), ry = towardTrack(spot.x, spot.z, spot.i);
       g.position.set(spot.x, y, spot.z); g.rotation.y = ry;
-      // the stepped seating, rising away from the track (its front faces +z: the track)
-      for (let r = 0; r < rows; r++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(len, 0.45, 0.85), seatMat);
-        step.position.set(0, 0.22 + r * 0.45, -r * 0.85); step.receiveShadow = true; g.add(step);
-      }
-      if (roof) {
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(len + 2, rows * 0.85 + 3), roofMat);
-        top.rotation.x = -Math.PI / 2 + 0.12; top.position.set(0, rows * 0.45 + 3.2, -rows * 0.42); g.add(top);
-        for (const sx of [-len / 2, 0, len / 2]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, rows * 0.45 + 3.2, 0.25).translate(0, (rows * 0.45 + 3.2) / 2, 0), steelM); post.position.set(sx, 0, -rows * 0.85); g.add(post); }
-      }
+      // BUILT AS A REAL ONE IS (after a CC-BY stand model): not solid blocks but an open steel frame,
+      // raker beams sloping up on columns every 6 m, thin treads and risers on them, a plastic seat
+      // with a back on every place, railings at the back and up the sides, the advertising boards
+      // along the front parapet, and over it all a cantilevered roof: tall columns at the back,
+      // each with a tapering beam reaching out over the seats and a stay behind, corrugated sheet
+      const H = rows * 0.45, D = rows * 0.85;
+      { const tread = [], riser = [];
+        for (let r = 0; r < rows; r++) {
+          tread.push(new THREE.BoxGeometry(len, 0.07, 0.85).translate(0, 0.415 + r * 0.45, -r * 0.85));
+          riser.push(new THREE.BoxGeometry(len, 0.45, 0.04).translate(0, 0.225 + r * 0.45, -r * 0.85 + 0.425));
+        }
+        const one = (list) => { const m = new THREE.Mesh(mergeBoxes(list), seatMat); m.receiveShadow = true; m.castShadow = !isMobile; g.add(m); };
+        one(tread); one(riser); }
+      { const parts = [], slope = Math.atan2(H, D), Lr = Math.hypot(H, D);
+        for (let x = -len / 2 + 0.3; x <= len / 2 - 0.29; x += Math.max(4, (len - 0.6) / Math.round((len - 0.6) / 6))) {
+          parts.push(new THREE.BoxGeometry(0.22, 0.4, Lr + 0.4).rotateX(slope).translate(x, H / 2 + 0.05, -D / 2 + 0.2));          // (the raker beam)
+          for (const f of [0.35, 0.7, 1]) parts.push(new THREE.BoxGeometry(0.22, H * f, 0.22).translate(x, H * f / 2, -D * f + 0.3));   // (its columns)
+        }
+        // (railings: along the back, up both sides)
+        for (let x = -len / 2; x <= len / 2 + 0.01; x += 2) parts.push(new THREE.BoxGeometry(0.05, 1.0, 0.05).translate(x, H + 0.95, -D + 0.45));
+        parts.push(new THREE.BoxGeometry(len, 0.06, 0.06).translate(0, H + 1.45, -D + 0.45));
+        for (const sx of [-len / 2, len / 2]) { parts.push(new THREE.BoxGeometry(0.06, 0.06, Lr).rotateX(Math.atan2(H, D)).translate(sx, H / 2 + 1.4, -D / 2 + 0.4));
+          for (let r = 0; r < rows; r += 2) parts.push(new THREE.BoxGeometry(0.05, 1.0, 0.05).translate(sx, r * 0.45 + 0.95, -r * 0.85)); }
+        const m = new THREE.Mesh(mergeBoxes(parts), steelM); m.castShadow = !isMobile; g.add(m); }
+      // (the seats: blue, with white blocks; one per half metre along every row)
+      { const seatGeo = mergeBoxes([new THREE.BoxGeometry(0.42, 0.05, 0.38).translate(0, 0.07, 0.02), new THREE.BoxGeometry(0.42, 0.36, 0.04).translate(0, 0.27, -0.17).rotateX(-0.1)]);
+        const per = Math.floor((len - 0.6) / 0.5), n = per * rows;
+        const seatsM = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }), n);
+        const m4 = new THREE.Matrix4(), c = new THREE.Color(); let k = 0;
+        for (let r = 0; r < rows; r++) for (let j = 0; j < per; j++) {
+          const x = -len / 2 + 0.55 + j * 0.5;
+          seatsM.setMatrixAt(k, m4.makeTranslation(x, 0.45 + r * 0.45, -r * 0.85 + 0.12));
+          seatsM.setColorAt(k, c.setHex(Math.floor((j + 4) / 8) % 3 === 0 ? 0xeeeeea : 0x1f4fa8)); k++;
+        }
+        seatsM.castShadow = false; seatsM.receiveShadow = true; g.add(seatsM); }
+      // (the boards along the front parapet: our invented sponsors)
+      { const bw = len / Math.max(1, Math.round(len / 6));
+        for (let x = -len / 2 + bw / 2, k = 0; x < len / 2; x += bw, k++) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.06, 0.9, 0.06), [seatMat, seatMat, seatMat, seatMat, sponsorMats[(k + (spot.i | 0)) % sponsorMats.length], seatMat]);
+          b.position.set(x, 0.45, 0.48); g.add(b); } }
+      // (THE ROOF, on every stand: cantilevered out over the seats from the back)
+      { const top = H + 4.2, reach = D + 2.2, parts = [];
+        const nCol = Math.max(2, Math.round(len / 9) + 1);
+        for (let c2 = 0; c2 < nCol; c2++) { const x = -len / 2 + c2 * len / (nCol - 1);
+          parts.push(new THREE.BoxGeometry(0.35, top, 0.35).translate(x, top / 2, -D - 0.2));                                  // (the column)
+          parts.push(new THREE.BoxGeometry(0.2, 0.55, reach).translate(0, -0.2, 0).rotateX(-0.06).translate(x, top + 0.25, -D - 0.2 + reach / 2));   // (the cantilever)
+          { const a = new THREE.Vector3(x, top + 0.4, -D - 0.2), b2 = new THREE.Vector3(x, top - 2.5, -D - 3.2), mid = a.clone().add(b2).multiplyScalar(0.5);   // (its stay, down to the ground behind)
+            parts.push(new THREE.BoxGeometry(0.08, 0.08, a.distanceTo(b2)).rotateX(Math.atan2(a.y - b2.y, a.z - b2.z)).translate(mid.x, mid.y, mid.z)); }
+        }
+        parts.push(new THREE.BoxGeometry(len, 0.25, 0.25).translate(0, top + 0.1, -D - 0.2));     // (the beam along the column tops)
+        const frame = new THREE.Mesh(mergeBoxes(parts), steelM); frame.castShadow = !isMobile; g.add(frame);
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(len + 1.2, reach + 0.4), roofMat);
+        sheet.rotation.x = -Math.PI / 2 - 0.06; sheet.position.set(0, top + 0.35, -D - 0.2 + reach / 2); sheet.castShadow = !isMobile; sheet.receiveShadow = true; g.add(sheet);
+        // (the edge facing the track: a fascia)
+        const fascia = new THREE.Mesh(new THREE.BoxGeometry(len + 1.2, 0.6, 0.08), steelM); fascia.position.set(0, top + 0.3 + reach * 0.03, -D - 0.2 + reach + 0.2); g.add(fascia); }
       // the people: a crowd of simple figures in bright shirts
       const per = isMobile ? 0.35 : 0.8;
       const n = Math.floor(len * rows * per);
@@ -879,7 +928,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         const ex = Math.abs(ax) * hl + Math.abs(bx) * hw, ez = Math.abs(az) * hl + Math.abs(bz) * hw;
         const c = addSolid(cx - ex, cx + ex, cz - ez, cz + ez, 'building'); c.ob = { x: cx, z: cz, ux: ax, uz: az, hl, hw }; }
     };
-    const S = [[1, 40, 10, true], [2, 30, 8, false], [4, 26, 6, false], [15, 46, 12, true]];
+    const S = [[1, 40, 10, true], [2, 30, 8, true], [4, 26, 6, true], [15, 46, 12, true]];
     for (const [n, len, rows, roof] of S) {
       const c = byNumber(n);
       if (!c) continue;
