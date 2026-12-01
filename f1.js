@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 158;
+export const BUILD = 159;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3386,6 +3386,31 @@ function raySkin(car, addPanel, Z, X, Y, GLASS, mats, MISS = [], iron = null) {
   return { ...out, at, topY, cap };
 }
 
+// A BUCKET SEAT (the style of a 90s fixed-back racing bucket, studied from a CC-BY model): a
+// one-piece shell, deep bolsters up the thighs and round the ribs, the back raked, wings at the
+// shoulders, the head section part of it with the harness slots through it, on steel runners.
+// Origin: the middle of the cushion; it faces +z
+export function bucketSeat(fabric = 0x8a1414) {
+  const g = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color: fabric, roughness: 0.95 });
+  const shell = new THREE.MeshStandardMaterial({ color: new THREE.Color(fabric).multiplyScalar(0.7), roughness: 0.7 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.4, metalness: 0.85 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 1 });
+  const m = (geo, mat) => { const o = new THREE.Mesh(geo, mat); o.castShadow = false; o.receiveShadow = true; g.add(o); return o; };
+  const rbox = (w, h, d, r) => new THREE.CapsuleGeometry(r, 1, 4, 8).scale(w / (2 * r), h / (2 * r + 1), d / (2 * r));
+  m(new THREE.BoxGeometry(0.36, 0.05, 0.42).translate(0, 0, 0.02), cloth);                                  // (the cushion)
+  for (const s of [1, -1]) {
+    m(new THREE.BoxGeometry(0.07, 0.1, 0.4).rotateZ(-s * 0.35).translate(s * 0.19, 0.04, 0.03), cloth);   // (the thigh bolsters)
+    m(new THREE.BoxGeometry(0.06, 0.42, 0.11).rotateZ(s * 0.18).translate(s * 0.2, 0.0, 0).rotateX(-0.25).translate(0, 0.3, -0.21), cloth);   // (the bolsters round the ribs)
+    m(new THREE.BoxGeometry(0.07, 0.16, 0.1).rotateZ(-s * 0.3).translate(s * 0.21, 0, 0).rotateX(-0.25).translate(0, 0.56, -0.28), cloth);   // (the shoulder wings)
+  }
+  const back = m(new THREE.BoxGeometry(0.34, 0.74, 0.05).translate(0, 0.37, 0).rotateX(-0.25).translate(0, 0.0, -0.21), cloth);   // (the back, up into the head section)
+  m(new THREE.BoxGeometry(0.4, 0.78, 0.03).translate(0, 0.37, -0.035).rotateX(-0.25).translate(0, 0.0, -0.21), shell);   // (the shell behind)
+  m(new THREE.BoxGeometry(0.42, 0.04, 0.46).translate(0, -0.035, 0.02), shell);                                         // (its base)
+  for (const s of [1, -1]) m(new THREE.BoxGeometry(0.05, 0.025, 0.012).translate(s * 0.07, 0.62, 0.026).rotateX(-0.25).translate(0, 0, -0.21), dark);   // (the harness slots)
+  for (const s of [1, -1]) m(new THREE.BoxGeometry(0.03, 0.035, 0.5).translate(s * 0.17, -0.07, 0), steel);          // (the runners)
+  return g;
+}
 // =====================================================================
 // THE TTP-70 AS THE PLAYER'S CAR (and the computer drivers', and the
 // Garage's): the body. A tribute to the 1970 short-tail long-distance
@@ -3503,8 +3528,7 @@ export function buildP70Body(car, addPanel) {
   // HIM, on the right: the seat, his body and the wheel (the computer drivers' and
   // the Garage's; the player's has its own cockpit)
   const DX = -0.27, DZ = P70_DRIVER_DZ;
-  add(new THREE.BoxGeometry(0.42, 0.06, 0.42).translate(DX, 0.2, -0.15 + DZ), MAT.seat, false);
-  add(new THREE.BoxGeometry(0.42, 0.5, 0.06).rotateX(-0.35).translate(DX, 0.43, -0.4 + DZ), MAT.seat, false);
+  { const st = bucketSeat(0x1c2a4a); st.position.set(DX, 0.2, -0.17 + DZ); car.add(st); }   // (his bucket seat)
   const driver = new THREE.Group(); driver.position.z = DZ; car.add(driver);
   const dAdd = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; driver.add(m); return m; };
   dAdd(new THREE.CapsuleGeometry(0.15, 0.14, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.75, 0.8).translate(DX, 0.54, -0.25), MAT.suit);
@@ -3738,8 +3762,7 @@ export function buildP91Body(car, addPanel) {
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.06, 0.065, 0.16, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.12, 0.36, -1.85), MAT.exhaust);
   // HIM, on the right, where the reference has the seat and the wheel
   const DX = -0.155;
-  add(new THREE.BoxGeometry(0.42, 0.06, 0.42).translate(DX, 0.2, 0.15), MAT.seat, false);
-  add(new THREE.BoxGeometry(0.42, 0.6, 0.06).rotateX(-0.35).translate(DX, 0.5, -0.1), MAT.seat, false);
+  { const st = bucketSeat(0x1a1c22); st.position.set(DX, 0.2, 0.13); car.add(st); }   // (his bucket seat)
   const driver = new THREE.Group(); car.add(driver);
   const dAdd = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; driver.add(m); return m; };
   dAdd(new THREE.CapsuleGeometry(0.15, 0.14, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.75, 0.8).translate(DX, 0.56, 0.02), MAT.suit);
@@ -4020,7 +4043,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen' } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4120,9 +4143,22 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const lever = new THREE.Group();
   lever.position.set(-0.2, 0.42, 0.3);
   group.add(lever);
-  add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8).translate(0, 0.07, 0), M.steel, lever);
-  const knob = add(new THREE.SphereGeometry(0.022, 12, 10).translate(0, 0.145, 0), M.knob, lever);
-  const gate = add(box(0.05, 0.02, 0.1, -0.2, 0.42, 0.3), M.carbon);              // its gate
+  // (the five-speed cars: an open metal gate, its H cut right through, a chrome rod and a turned
+  // wooden knob, as on the classic road and racing cars of the era; the others a plain lever)
+  const wood = new THREE.MeshPhysicalMaterial({ color: 0x7a3e1c, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dbe0, roughness: 0.15, metalness: 1 });
+  add(new THREE.CylinderGeometry(gated ? 0.006 : 0.008, gated ? 0.007 : 0.008, gated ? 0.16 : 0.14, 10).translate(0, gated ? 0.08 : 0.07, 0), gated ? chrome : M.steel, lever);
+  const knob = gated ? add(new THREE.CylinderGeometry(0.016, 0.019, 0.05, 16).translate(0, 0.18, 0), wood, lever)
+    : add(new THREE.SphereGeometry(0.022, 12, 10).translate(0, 0.145, 0), M.knob, lever);
+  if (gated) add(new THREE.SphereGeometry(0.016, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.205, 0), wood, lever);
+  const gate = gated ? new THREE.Group() : add(box(0.05, 0.02, 0.1, -0.2, 0.42, 0.3), M.carbon);              // its gate
+  if (gated) { gate.position.set(-0.2, 0.425, 0.3); group.add(gate);
+    add(new THREE.BoxGeometry(0.075, 0.006, 0.1), chrome, gate);
+    const slot = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 });
+    add(new THREE.BoxGeometry(0.06, 0.0065, 0.008), slot, gate);                                             // (across: the neutral plane)
+    for (const x of [-0.024, 0, 0.024]) add(new THREE.BoxGeometry(0.008, 0.0065, 0.07), slot, gate);         // (the three legs of the H: 1-2, 3-4, 5)
+    for (const [x, z] of [[0.033, 0.042], [0.033, -0.042], [-0.033, 0.042], [-0.033, -0.042]]) add(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 8).translate(x, 0.004, z), chrome, gate);   // (its screws)
+    add(new THREE.BoxGeometry(0.08, 0.04, 0.105).translate(0, -0.023, 0), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 }), gate); }
   // (the TT-05 has none: it changes gear on paddles behind the wheel)
   if (paddles) lever.visible = gate.visible = false;
   // THE PEDALS, down in the footwell under the scuttle, his feet on them:

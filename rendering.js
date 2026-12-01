@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 181;
+const BUILD = 182;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1188,6 +1188,17 @@ function buildCar() {
     new THREE.CylinderGeometry(RIM_R * 0.68, RIM_R * 0.68, 0.024, 36).rotateZ(Math.PI / 2),     // the disc
     new THREE.CylinderGeometry(RIM_R * 0.36, RIM_R * 0.36, 0.05, 24).rotateZ(Math.PI / 2).translate(0.02, 0, 0),   // its hat, out to the hub
   ]);
+  // (the disc's face drilled and slotted: rows of cross-drilled holes and curved slots across the
+  // friction band, the darker hat in the middle)
+  const discMap = typeof document !== 'undefined' ? (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#9a9b9d'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#3a3b3e'; g.beginPath(); g.arc(128, 128, 128 * 0.53, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(60,60,64,0.6)'; g.lineWidth = 1; for (let r = 72; r < 128; r += 6) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2;
+      g.fillStyle = '#18181a'; for (const r of [84, 100, 116]) { const aa = a + r * 0.004; g.beginPath(); g.arc(128 + Math.cos(aa) * r, 128 + Math.sin(aa) * r, 3.2, 0, Math.PI * 2); g.fill(); }
+      const b = a + Math.PI / 24; g.strokeStyle = '#202022'; g.lineWidth = 3; g.beginPath(); g.arc(128 + Math.cos(b) * 30, 128 + Math.sin(b) * 30, 70, b - 0.25, b + 0.05); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() : null;
+  if (discMap) { MAT.disc.map = discMap; MAT.disc.color.set(0xffffff); }
   const discs = [0, 1, 2, 3].map(() => {
     const m = new THREE.Mesh(discGeo, MAT.disc.clone());
     m.matrixAutoUpdate = false;
@@ -1195,8 +1206,14 @@ function buildCar() {
     car.add(m);
     return m;
   });
-  const caliperGeo = new THREE.BoxGeometry(0.05, 0.085, 0.045);
-  caliperGeo.translate(0, RIM_R * 0.62, 0);
+  // (the caliper: a big multi-piston one, its body arched round the disc's edge, two pistons'
+  // bulges on its face; studied from a CC-BY brake model. Its colour: MAT.caliper)
+  const caliperGeo = mergeGeos([
+    new THREE.BoxGeometry(0.056, 0.13, 0.05).translate(0, RIM_R * 0.6, 0),
+    new THREE.CylinderGeometry(0.02, 0.02, 0.02, 12).rotateZ(Math.PI / 2).translate(-0.035, RIM_R * 0.6 + 0.03, 0),
+    new THREE.CylinderGeometry(0.02, 0.02, 0.02, 12).rotateZ(Math.PI / 2).translate(-0.035, RIM_R * 0.6 - 0.03, 0),
+    new THREE.BoxGeometry(0.03, 0.02, 0.06).translate(0.0, RIM_R * 0.6 + 0.075, 0),
+  ]);
   caliperGeo.rotateX(-0.9);                    // at the back of the disc, a little above the middle
   const calipers = new THREE.InstancedMesh(caliperGeo, MAT.caliper, 4);
   calipers.castShadow = true;
@@ -1212,7 +1229,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { wheelStyle: ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { gated: IS_F72 || IS_F76, wheelStyle: ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_P91 ? -0.155 : -0.27, IS_P91 ? 0.06 : -0.08, IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_F94 && f1Cockpit) f1Cockpit.group.position.z = F94_DRIVER_DZ;
