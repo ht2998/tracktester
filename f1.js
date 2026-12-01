@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 157;
+export const BUILD = 158;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4020,7 +4020,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen' } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4055,7 +4055,32 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const wheel = new THREE.Group();
   column.add(wheel);
   const paddleMeshes = [];                         // (right: up, left: down)
-  {
+  const leds = [];                                 // (the shift lights: lit by the revs in update)
+  const ledMat = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: 0.3 });
+  const ledRow = (n, w, y, z, parent) => { for (let k = 0; k < n; k++) { const c = k < n * 0.4 ? 0x20ff40 : k < n * 0.8 ? 0xff2020 : 0x3060ff; const m = add(new THREE.BoxGeometry(w / n * 0.7, 0.007, 0.006).translate(-w / 2 + (k + 0.5) * w / n, y, z), ledMat(c), parent); leds.push(m); } };
+  if (wheelStyle === 'screen') {
+    // THE MODERN WHEEL (laid out as a CC-BY 2020s racing wheel): a wide plate, wider at the top
+    // with angled ears; the shift lights in a strip right along the top edge; a big screen in
+    // the middle above the centre; a column of buttons down each side of it; four rotaries
+    // along the bottom; the grips hanging down outside, joined by a bar under it; paddles behind
+    const sh = new THREE.Shape();
+    [[-0.1, -0.03], [-0.085, 0.072], [0.085, 0.072], [0.1, -0.03], [0.07, -0.045], [-0.07, -0.045]].forEach(([x, y], k) => (k ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+    add(new THREE.ExtrudeGeometry(sh, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 }).translate(0, 0, -0.012), M.carbon, wheel);
+    for (const sx of [1, -1]) {
+      add(new THREE.BoxGeometry(0.034, 0.12, 0.05).rotateZ(sx * 0.12).translate(sx * 0.128, -0.005, -0.004), M.grip, wheel);          // (the grip)
+      add(new THREE.BoxGeometry(0.05, 0.03, 0.026).rotateZ(-sx * 0.5).translate(sx * 0.115, 0.06, -0.004), M.carbon, wheel);         // (the ear at the top corner)
+      add(new THREE.CylinderGeometry(0.006, 0.006, 0.008, 8).rotateX(Math.PI / 2).translate(sx * 0.118, 0.062, -0.019), M.steel, wheel);
+      for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 10).rotateX(Math.PI / 2).translate(sx * (0.064 + (k % 2) * 0.008), 0.052 - k * 0.016, -0.016), new THREE.MeshStandardMaterial({ color: [0xf4f4f0, 0x2a62c9, 0xd8312a, 0xf2c12e][k], roughness: 0.4 }), wheel);
+    }
+    add(new THREE.BoxGeometry(0.17, 0.012, 0.02).translate(0, -0.062, -0.004), M.carbon, wheel);   // (the bar under it)
+    for (const [x, c] of [[-0.05, 0xd8312a], [-0.018, 0x2b9a52], [0.018, 0x2a62c9], [0.05, 0xf2c12e]]) {
+      add(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12).rotateX(Math.PI / 2).translate(x, -0.022, -0.017), M.steel, wheel);
+      add(new THREE.BoxGeometry(0.004, 0.012, 0.004).translate(x, -0.018, -0.024), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }), wheel); }
+    ledRow(15, 0.12, 0.067, -0.014, wheel);
+    for (const sx of [1, -1]) paddleMeshes.push(add(new THREE.BoxGeometry(0.05, 0.06, 0.006).translate(sx * 0.09, 0.02, 0.024), M.steel, wheel));
+  } else if (wheelStyle === 'butterfly') {
+    // THE LATE-90s WHEEL: a cut-down plate, the shift lights along its top, buttons and knobs,
+    // the screen not on it but on the dash
     // the plate: a rounded rectangle, a little wider at the top
     const W = 0.135, Ht = 0.07, Hb = 0.06, r = 0.022;
     const sh = new THREE.Shape();
@@ -4072,10 +4097,25 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     for (const [x, y, c] of KNOBS) add(new THREE.CylinderGeometry(0.011, 0.011, 0.012, 10).rotateX(Math.PI / 2).translate(x, y, -0.016), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }), wheel);
     const BUTTONS = [[-0.085, 0.045, 0xf4f4f0], [0.085, 0.045, 0xf4f4f0], [-0.085, 0.015, 0xd8312a], [0.085, 0.015, 0x2b9a52]];
     for (const [x, y, c] of BUTTONS) add(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 10).rotateX(Math.PI / 2).translate(x, y, -0.014), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }), wheel);
+    ledRow(10, 0.11, 0.075, -0.012, wheel);
+  } else {
+    // A ROUND WHEEL (the older cars, the rally and endurance cars): a small suede-covered rim on
+    // three slotted alloy spokes, dished toward him, a marker at the top; no screen on it
+    const rim = add(new THREE.TorusGeometry(0.13, 0.014, 10, 40), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.95 }), wheel);
+    rim.position.z = -0.03;
+    add(new THREE.TorusGeometry(0.13, 0.0145, 10, 4, 0.12).rotateZ(Math.PI / 2 - 0.06).translate(0, 0, -0.03), new THREE.MeshStandardMaterial({ color: 0xff7a12, roughness: 0.8 }), wheel);   // (the straight-ahead marker)
+    for (const a of [Math.PI * 0, Math.PI, -Math.PI / 2]) {
+      const sp = add(new THREE.BoxGeometry(0.115, 0.022, 0.005), M.steel, wheel);
+      sp.position.set(Math.cos(a) * 0.065, Math.sin(a) * 0.065, -0.015); sp.rotation.z = a; sp.rotation.y = 0; }
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 16).rotateX(Math.PI / 2), M.carbon, wheel);
+    for (const sx of [1, -1]) paddleMeshes.push(add(new THREE.BoxGeometry(0.05, 0.04, 0.005).translate(sx * 0.07, 0.03, 0.02), M.steel, wheel));
+    paddleMeshes.forEach((m) => { m.visible = paddles; });
   }
   // the screen, on the wheel itself (facing him)
-  const screen = add(new THREE.PlaneGeometry(0.1, 0.0375), new THREE.MeshBasicMaterial({ map: tex }), wheel);
-  screen.position.set(0, 0.022, -0.0125); screen.rotation.set(0, Math.PI, 0);
+  const screen = wheelStyle === 'screen' ? add(new THREE.PlaneGeometry(0.1, 0.0375).scale(0.9, 1.4, 1), new THREE.MeshBasicMaterial({ map: tex }), wheel)
+    : add(new THREE.PlaneGeometry(0.1, 0.0375), new THREE.MeshBasicMaterial({ map: tex }));
+  if (wheelStyle === 'screen') { screen.position.set(0, 0.03, -0.0135); screen.rotation.set(0, Math.PI, 0); }
+  else { screen.position.set(0, 0.56, 0.585); screen.rotation.set(-0.5, Math.PI, 0); }   // (on the dash, ahead of the wheel)
   // the gear lever on the right (sequential: pull back to change up, push to change down)
   const lever = new THREE.Group();
   lever.position.set(-0.2, 0.42, 0.3);
@@ -4189,7 +4229,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
     update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null }) {
-      column.position.z = 0.45 - 0.04 * das;          // (dual-axis steering: the wheel pulled back toward him on the straights)
+      column.position.z = 0.45 - 0.04 * das;
+      { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
+        leds.forEach((m, k) => { m.material.emissiveIntensity = flash ? 2.5 : k < lit ? 2.2 : 0; }); }          // (dual-axis steering: the wheel pulled back toward him on the straights)
       t += dt;
       // the pedals pressed as far as he's pressing them, his feet on them
       // (the right foot across to the brake in the TT-88, back to the throttle after)
