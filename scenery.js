@@ -22,7 +22,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 16;
+export const BUILD = 17;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -720,14 +720,14 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     redrawTyres(hit);
     return { absorb: 0.7 };
   };
-  spots.forEach((t, i) => { t.i = i; t.gy = groundAt(t.x, t.z); });
+  spots.forEach((t, i) => { t.i = i; });   // (each one's ground height looked up when it's first moved: at build the hills aren't in yet)
   function redrawTyres(cols = null) {
     (cols ? cols.flatMap((c) => c.tyres) : spots).forEach((t) => { const i = t.i;
       const a = across(t.col.angle);
       const row = Math.hypot(t.x - t.col.x, t.z - t.col.z) > 0.1 ? 0.6 : 1;
       const shift = t.col.push * row;
       q.setFromAxisAngle(UP, t.spin).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(t.col.angle), 0, Math.cos(t.col.angle)), t.tilt * Math.sign(t.col.push || 1)));
-      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, t.gy + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
+      tyres.setMatrixAt(i, m4.compose(pos.set(t.x + a.x * shift + t.jx, (t.gy ??= groundAt(t.x, t.z)) + t.y, t.z + a.z * shift + t.jz), q, scl.set(1, 1.15 * (1 - Math.abs(shift) * 0.25 * row), 1)));
     });
     tyres.instanceMatrix.needsUpdate = true;
     drawPanels();
@@ -770,18 +770,20 @@ function buildTecPro(scene, runs) {
   const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
   const seams = new THREE.InstancedMesh(seamGeo, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.8 }), blocks.length * 3);
   const RED = new THREE.Color(0xc4161c), WHITE = new THREE.Color(0xf1f1ee);
-  blocks.forEach((b, i) => { b.gy = groundAt(b.x, b.z); mesh.setColorAt(i, b.i % 2 ? WHITE : RED); });
+  blocks.forEach((b, i) => { mesh.setColorAt(i, b.i % 2 ? WHITE : RED); });
+  let built = false;   // (the first drawing's at height 0, the track's then lifted onto the hills with it; later ones look the ground up)
   const draw = (list) => {
     for (const b of list) {
       const a = across(b.angle), i = blocks.indexOf(b);
       q.setFromAxisAngle(UP, b.angle).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(b.angle), 0, Math.cos(b.angle)), b.tilt));
       const x = b.x + a.x * b.push, z = b.z + a.z * b.push, sq = 1 - Math.min(0.35, Math.abs(b.push) * 0.5);   // (squashed across as it's shoved)
-      mesh.setMatrixAt(i, m4.compose(pos.set(x, b.gy, z), q, scl.set(sq, 1, 1)));
-      for (let k = 0; k < 3; k++) seams.setMatrixAt(i * 3 + k, m4.compose(pos.set(x, b.gy + 0.3 * (k + 1), z), q, scl.set(D / 2 * sq + 0.012, 1, L / 2 + 0.012)));
+      const gy = built ? (b.gy ??= groundAt(b.x, b.z)) : 0;
+      mesh.setMatrixAt(i, m4.compose(pos.set(x, gy, z), q, scl.set(sq, 1, 1)));
+      for (let k = 0; k < 3; k++) seams.setMatrixAt(i * 3 + k, m4.compose(pos.set(x, gy + 0.3 * (k + 1), z), q, scl.set(D / 2 * sq + 0.012, 1, L / 2 + 0.012)));
     }
     mesh.instanceMatrix.needsUpdate = true; seams.instanceMatrix.needsUpdate = true;
   };
-  draw(blocks);
+  draw(blocks); built = true;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, seams);
   const place = (b) => { const a = across(b.angle); pieceBox(b.collider, b.x + a.x * b.push, b.z + a.z * b.push, b.angle, L, D); };
