@@ -21,4 +21,4 @@ cropped, resized and in places recoloured for the game.
 - Guardrail steel (armco.jpg): from "Road Traffic Barrier" by MarkoJ, CC-BY-4.0.
 - Grandstand construction studied from "Race Track/ Stadium Viewing Stand and Seating" by William Prosser, CC-BY-4.0 (rebuilt in code, the model itself isn't used).
 - Steering wheel layouts studied from CC-BY-4.0 models: "Race Steering wheel" by SDC PERFORMANCE, "Steering Wheel (Racing)" by Cakeservant, and an OEM four-spoke wheel by Asadawut.Kaewma (all rebuilt in code; no model or badge used).
-- Bucket seat style studied from "DC2 Integra Recaro seats SR3" by erfet, CC-BY-4.0; brake disc and caliper from "Brake disk and caliper" by Vladi (vladivpg), CC-BY-4.0 (both rebuilt in code).
+- Bucket seat style studied from a bucket-seat model by erfet (Sketchfab), CC-BY-4.0; brake disc and caliper from "Brake disk and caliper" by Vladi (vladivpg), CC-BY-4.0 (both rebuilt in code).
