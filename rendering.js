@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 174;
+const BUILD = 175;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -94,7 +94,22 @@ function Q(lo, hi) {
   if (typeof lo === 'number' && typeof hi === 'number') { const m = (lo + hi) / 2; return Number.isInteger(lo) && Number.isInteger(hi) ? Math.round(m) : m; }
   return hi;
 }
-function setGraphics(level) { try { localStorage.setItem('tracktester-gfx', level); } catch (e) { /* storage blocked */ } location.reload(); }
+function setGraphics(level) {
+  const go = () => { try { localStorage.setItem('tracktester-gfx', level); } catch (e) { /* storage blocked */ } location.reload(); };
+  if (level !== 'ultra') { go(); return; }
+  // (Super high asks first: it's for gaming computers, and can bring others to a crawl)
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(8,10,13,0.7);font:600 15px system-ui,-apple-system,sans-serif;color:#f2efe6';
+  box.innerHTML = '<div style="max-width:340px;margin:16px;padding:20px 22px;border-radius:14px;background:#1d2127;border:1px solid rgba(255,255,255,0.14);text-align:left;line-height:1.45">' +
+    '<div style="font-size:18px;margin-bottom:8px">Super high graphics?</div>' +
+    '<div style="font-weight:400;color:#cfcac0;margin-bottom:16px">Ray-traced reflections, sharper picture, bigger shadows and more grass. It\'s made for gaming computers: on most laptops and phones the game will run very slowly. You can switch back in this menu.</div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="gx-no" style="font:inherit;padding:9px 16px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#fff;cursor:pointer">Cancel</button>' +
+    '<button type="button" class="gx-yes" style="font:inherit;padding:9px 16px;border-radius:9px;border:0;background:#e5b53d;color:#15171a;cursor:pointer">Use Super high</button></div></div>';
+  box.querySelector('.gx-no').addEventListener('click', () => box.remove());
+  box.querySelector('.gx-yes').addEventListener('click', go);
+  box.addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.body.appendChild(box);
+}
 const GFX_NAMES = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Super high' };
 
 const QUALITY = {
