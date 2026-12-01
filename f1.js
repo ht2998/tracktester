@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 154;
+export const BUILD = 155;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4139,7 +4139,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
-    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0 }) {
+    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null }) {
       column.position.z = 0.45 - 0.04 * das;          // (dual-axis steering: the wheel pulled back toward him on the straights)
       t += dt;
       // the pedals pressed as far as he's pressing them, his feet on them
@@ -4229,9 +4229,24 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         const lit = Math.max(0, Math.min(10, Math.round((rpm / redline - 0.75) / 0.025)));
         for (let k = 0; k < 10; k++) { g.fillStyle = k < lit ? (k < 4 ? '#2bd14a' : k < 8 ? '#ff3b2b' : '#3a7bff') : '#1a1c22'; g.fillRect(8 + k * 24.5, 6, 20, 12); }
         g.fillStyle = '#f2f2ea'; g.font = 'bold 48px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(gear, 128, 60);
-        g.font = 'bold 20px sans-serif'; g.textAlign = 'left'; g.fillText(String(Math.round(kmh)), 10, 62);
-        g.textAlign = 'right'; g.fillText(String(Math.round(rpm / 100) * 100), 248, 62);
+        g.fillText(gear, 128, 58);
+        g.font = 'bold 18px sans-serif'; g.textAlign = 'left'; g.fillText(String(Math.round(kmh)), 10, 46);
+        g.textAlign = 'right'; g.fillText(String(Math.round(rpm / 100) * 100), 248, 46);
+        // (a gauge under each: the speed's bar filling to the right, the revs' to the left, red near the limit)
+        const bar = (x, w, f, fromRight, hot) => {
+          g.fillStyle = '#1a1c22'; g.fillRect(x, 60, w, 8);
+          const fw = Math.max(0, Math.min(1, f)) * w;
+          g.fillStyle = hot ? '#ff3b2b' : '#e5b53d'; g.fillRect(fromRight ? x + w - fw : x, 60, fw, 8);
+          g.fillStyle = '#05070a'; for (let k = 1; k < 8; k++) g.fillRect(x + (w * k) / 8, 60, 1, 8);   // (ticks)
+        };
+        bar(10, 80, kmh / 340, false, false);
+        bar(166, 80, rpm / redline, true, rpm > redline * 0.92);
+        // (the tyres' wear, tiny: four blocks laid out as on the car, green to red as they go)
+        if (wear) wear.forEach((w, k) => {
+          const x = 104 + (k % 2) * 26, y = 76 + Math.floor(k / 2) * 9;
+          const c = Math.max(0, Math.min(1, w)), rr = Math.round(60 + 195 * Math.min(1, c * 2)), gg = Math.round(210 * Math.min(1, 2 - c * 2));
+          g.fillStyle = `rgb(${rr},${gg},60)`; g.fillRect(x, y, 20, 7);
+        });
         tex.needsUpdate = true;
       }
     },
