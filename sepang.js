@@ -45,7 +45,7 @@ import { buildTrackside } from './trackside.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+export const BUILD = 36;
 
 // [x, z] in metres, in driving order (clockwise from the start/finish line)
 const SEPANG_OUTLINE = [[0.0,0.0],[-1.1,-301.1],[1.1,-314.8],[8.2,-326.7],[17.8,-334.5],[30.3,-338.2],[44.0,-337.7],[57.9,-331.6],[67.8,-319.1],[71.6,-303.0],[66.5,-284.9],[51.7,-251.7],[52.7,-240.1],[61.4,-229.8],[72.7,-225.7],[88.2,-227.7],[104.4,-236.7],[134.6,-257.7],[152.7,-266.2],[173.7,-271.1],[194.5,-272.6],[217.9,-270.7],[275.0,-260.6],[301.3,-249.4],[327.7,-232.9],[344.4,-217.1],[362.6,-193.4],[376.0,-169.0],[383.0,-143.9],[416.7,-3.4],[448.9,102.3],[473.0,173.2],[489.5,219.0],[494.5,234.8],[493.2,246.2],[486.2,255.5],[473.6,258.1],[366.4,268.9],[311.1,276.3],[243.7,287.6],[217.3,297.6],[198.1,309.6],[178.0,331.2],[164.1,353.1],[156.7,375.4],[154.0,397.6],[155.8,423.3],[163.8,450.0],[175.5,469.4],[211.0,508.3],[220.2,526.8],[227.5,555.2],[226.4,578.9],[221.5,601.9],[212.3,620.2],[197.7,636.0],[-46.0,819.4],[-57.2,819.6],[-69.5,814.0],[-143.2,773.8],[-149.6,762.9],[-151.5,750.5],[-147.8,566.0],[-154.4,391.9],[-162.4,296.1],[-169.0,286.6],[-180.8,282.8],[-194.9,289.7],[-237.2,354.2],[-253.1,367.8],[-275.7,376.4],[-298.8,379.9],[-331.2,376.5],[-358.1,370.0],[-384.2,361.8],[-416.9,343.1],[-449.7,316.3],[-456.9,302.5],[-458.0,289.7],[-454.3,275.6],[-446.0,264.8],[-257.0,67.5],[-250.5,53.2],[-247.9,34.3],[-251.5,13.2],[-284.6,-66.7],[-289.4,-87.7],[-290.8,-112.4],[-288.9,-133.7],[-278.6,-173.1],[-265.4,-199.4],[-250.1,-215.9],[-217.4,-237.1],[-193.6,-243.6],[-179.4,-243.8],[-164.3,-232.6],[-157.2,-210.8],[-69.8,636.8],[-60.2,649.6],[-40.9,660.0],[-23.8,656.8],[-6.9,642.9],[-1.1,618.2]];
@@ -158,6 +158,7 @@ function findCorners(line) {
 // lateral offset o0 to o1 (+ = left), at height y. uvScale: metres per texture repeat along.
 // (the ground being built on, for strips laid on a bridge's deck: held at the deck's height)
 let TERRAIN = null;
+export const DEBUG_TRACK = {};   // (the last circuit's line and ground, for the checks run on it outside the game)
 function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1) {
   const m = line.length;
   const at = (i) => line[((i % m) + m) % m];
@@ -177,7 +178,7 @@ function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1) {
     for (let j = 0; j <= n; j++) {
       const o = a + (b - a) * (j / n);
       const vx = p.x + p.lx * o, vz = p.z + p.lz * o;
-      pos.push(vx, y + (p.deck && TERRAIN ? (p.y - TERRAIN.heightAt(vx, vz)) * (p.deckEase ?? 1) : 0), vz);   // (eased on at the deck's ends, as the physics is)
+      pos.push(vx, y + (p.deck && TERRAIN ? p.y - TERRAIN.heightAt(vx, vz) + (TERRAIN.heightAt(vx, vz) - TERRAIN.heightAt(p.x, p.z)) * (1 - (p.endEase ?? 1)) : 0), vz);   // (eased on at the deck's ends, as the physics is)
       uv.push(along, (Math.abs(b - a) * (j / n)) / uvAcross);
     }
     if (i < i1) {
@@ -332,7 +333,32 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   minX -= 80; maxX += 80; minZ -= 80; maxZ += 80;
   const GW = Math.ceil(maxX - minX), GH = Math.ceil(maxZ - minZ);
   const terrain = buildTerrain(line, minX, maxX, minZ, maxZ, isMobile ? 6 : 4);
-  TERRAIN = terrain;
+  TERRAIN = terrain; DEBUG_TRACK.line = line; DEBUG_TRACK.terrain = terrain;
+  // THE ROAD SMOOTHED: its height along the lap (as driven: the ground, or on a bridge the deck
+  // eased in) evened out over about 20 m, and the ground under it moved to match, twice over, so
+  // there are no lumps where two bits of track meet in the ground (as under the bridge) or
+  // anywhere else; on a deck it's the deck's own heights evened instead
+  // (a deck's ends folded into its own heights: blended there from the ground's height at the road's
+  // middle up to the deck's, then the deck's road is just its own heights, level across, no
+  // ground under its edges pulling it about)
+  for (const p of line) if (p.deck && (p.deckEase ?? 1) < 1) { const t = terrain.heightAt(p.x, p.z); p.y = t + (p.y - t) * p.deckEase; p.endEase = p.deckEase; p.deckEase = 1; }   // (endEase: how much of the ground's tilt across it keeps, to meet the road off the end)
+  for (let pass = 0; pass < 6; pass++) {
+    const asks = [];
+    // (along the middle, and along each edge, so it's level across as well as along)
+    for (const side of [0, -1, 1]) {
+      const off = (p) => side * (p.width / 2 - 0.5);
+      const hNow = line.map((p) => { const x = p.x + p.lx * off(p), z = p.z + p.lz * off(p), t = terrain.heightAt(x, z); return p.deck ? p.y + (t - terrain.heightAt(p.x, p.z)) * (1 - (p.endEase ?? 1)) : t; });
+      line.forEach((p, i) => {
+        let sw = 0, sh = 0; for (let k = -10; k <= 10; k++) { const w = Math.exp(-(k * k) / 32); sw += w; sh += w * hNow[(i + k + m) % m]; }
+        const dy = sh / sw - hNow[i];
+        if (Math.abs(dy) < 0.005) return;
+        if (p.deck) { if (side === 0) { p.y += dy; return; } if ((p.endEase ?? 1) >= 1) return; }   // (on a bridge: its deck evened; near its ends, the tilt across it too)
+        if (p.deckCore) return;
+        asks.push({ x: p.x + p.lx * off(p), z: p.z + p.lz * off(p), dy, r: side === 0 ? p.width / 2 + KERB + 6 : 4 });
+      });
+    }
+    terrain.smoothUnderRoad(asks);
+  }
   // the decks: where on a bridge (x, z) is, its road's height (else null), for the
   // physics (a car above it rides on it; one below drives underneath)
   const deckPts = line.filter((p) => p.deck);
@@ -349,8 +375,8 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     const yd = best.y + (q.y - best.y) * Math.min(1, Math.abs(along) / seg);
     // (near the deck's ends, eased into the ground's own height there: they didn't quite meet, so
     // the road stepped up onto the bridge and dropped off it, a ramp that threw cars in the air)
-    const e = best.deckEase ?? 1;
-    return e >= 1 ? yd : terrain.heightAt(x, z) * (1 - e) + yd * e;
+    const e = best.endEase ?? 1;   // (near its ends the deck keeps some of the ground's tilt across, to meet the road)
+    return e >= 1 ? yd : yd + (terrain.heightAt(x, z) - terrain.heightAt(best.x, best.z)) * (1 - e);
   } : null;
   // the bridge itself: a concrete deck under the road, its parapets (solid for a car up on the
   // deck, not for one on the road underneath)
@@ -989,7 +1015,7 @@ function buildTerrain(line, minX, maxX, minZ, maxZ, cell) {
           if (!list) continue;
           for (let k = 0; k < list.length; k += 2) {        // (every other point is plenty)
             const p = line[list[k]];
-            if (p.deckCore) continue;                        // (a bridge's deck, over the road below: the ground follows that road)
+            if (p.deckCore || (p.deck && (p.deckEase ?? 1) > 0.3)) continue;   // (a bridge's deck: the ground follows the road below, only the deck's very ends pin it)
             const d2 = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
             if (d2 < R * R) {
               const dd = Math.sqrt(d2);
@@ -1065,7 +1091,23 @@ function buildTerrain(line, minX, maxX, minZ, maxZ, cell) {
     g.computeVertexNormals();
     return g;
   }
-  return { heightAt, geometry, mean, base, cell, nodes: NX * NZ };
+  // (the road's own lumps smoothed out: each road point says how far its ground should move
+  // (dy) and over how wide (r); every grid point near the road moves by the average of what the
+  // points round it ask, fully at the road and fading out past its edges)
+  function smoothUnderRoad(asks) {
+    const sumWC = new Float32Array(NX * NZ), sumW = new Float32Array(NX * NZ), maxW = new Float32Array(NX * NZ);
+    for (const { x, z, dy, r } of asks) {
+      const i0 = Math.max(0, Math.floor((x - r - x0) / cell)), i1 = Math.min(NX - 1, Math.ceil((x + r - x0) / cell));
+      const j0 = Math.max(0, Math.floor((z - r - z0) / cell)), j1 = Math.min(NZ - 1, Math.ceil((z + r - z0) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(x0 + i * cell - x, z0 + j * cell - z); if (d > r) continue;
+        const u = Math.min(1, Math.max(0, (r - d) / (r * 0.45))), w = u * u * (3 - 2 * u), k = j * NX + i;
+        sumWC[k] += w * dy; sumW[k] += w; if (w > maxW[k]) maxW[k] = w;
+      }
+    }
+    for (let k = 0; k < NX * NZ; k++) if (sumW[k] > 0) h[k] += (sumWC[k] / sumW[k]) * maxW[k];
+  }
+  return { heightAt, geometry, mean, base, cell, nodes: NX * NZ, smoothUnderRoad };
 }
 
 function smooth(t) {
