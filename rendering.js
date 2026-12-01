@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { readControls, wasTapped, setThrottleFeel } from './input.js';
 import { CarPhysics, CATERHAM, TRANSMISSIONS, TYRES, AMBIENT_TEMP } from './physics.js';
 import { EngineSound } from './sound.js';
@@ -64,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 173;
+const BUILD = 174;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -85,19 +88,19 @@ const isMobile = window.matchMedia('(pointer: coarse)').matches;
 // Low is what phones used to get, High what computers used to get, Medium between the two.
 // Changing it reloads the page (most of it is set as the track's built)
 const GFX = (() => { try { return localStorage.getItem('tracktester-gfx') || 'medium'; } catch (e) { return 'medium'; } })();
-const GFX_LOW = GFX === 'low';
+const GFX_LOW = GFX === 'low', GFX_ULTRA = GFX === 'ultra';
 function Q(lo, hi) {
-  if (GFX === 'low') return lo; if (GFX === 'high') return hi;
+  if (GFX === 'low') return lo; if (GFX === 'high' || GFX === 'ultra') return hi;
   if (typeof lo === 'number' && typeof hi === 'number') { const m = (lo + hi) / 2; return Number.isInteger(lo) && Number.isInteger(hi) ? Math.round(m) : m; }
   return hi;
 }
 function setGraphics(level) { try { localStorage.setItem('tracktester-gfx', level); } catch (e) { /* storage blocked */ } location.reload(); }
-const GFX_NAMES = { low: 'Low', medium: 'Medium', high: 'High' };
+const GFX_NAMES = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Super high' };
 
 const QUALITY = {
-  pixelRatio: Math.min(window.devicePixelRatio, Q(1.5, 2)),
-  shadowMapSize: Q(1024, 2048),
-  antialias: GFX === 'high',
+  pixelRatio: Math.min(window.devicePixelRatio, GFX_ULTRA ? 2.5 : Q(1.5, 2)),
+  shadowMapSize: GFX_ULTRA ? 4096 : Q(1024, 2048),
+  antialias: GFX === 'high' || GFX_ULTRA,
   smokeParticles: Q(200, 400),
   smokeRate: Q(18, 30),
 };
@@ -423,7 +426,7 @@ const surfaceClear = (want) => (x, z) => {
 };
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
-    groundY: sepang.groundY, near: Q(8, 10), far: Q(55, 110), density: Q(11, 21), maxTufts: Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
+    groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });
 const stones = SEPANG
@@ -4220,7 +4223,18 @@ const godRays = new GodRays(renderer, scene, camera, { isMobile: GFX_LOW });
 // ---------------------------------------------------------------------
 // KEEP IT FITTING THE SCREEN when the window resizes or the phone rotates
 // ---------------------------------------------------------------------
+// SUPER HIGH: reflections traced as rays through the picture (screen-space ray tracing: each
+// pixel's reflection found by marching a ray through the depth of what's on screen), on the
+// paint, the wet track and the glass; then the colours finished as usual
+const ultraFx = GFX_ULTRA ? (() => {
+  const c = new EffectComposer(renderer);
+  const ssr = new SSRPass({ renderer, scene, camera, width: window.innerWidth, height: window.innerHeight, groundReflector: null, selects: null });
+  ssr.thickness = 0.03; ssr.infiniteThick = false; ssr.maxDistance = 40; ssr.opacity = 0.55; ssr.blur = true; ssr.bouncing = false; ssr.distanceAttenuation = true; ssr.fresnel = true;
+  c.addPass(ssr); c.addPass(new OutputPass());
+  return c;
+})() : null;
 window.addEventListener('resize', () => {
+  ultraFx?.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -4389,12 +4403,12 @@ let carPicker = null;
 }
 // GRAPHICS: Low / Medium / High, in the side panel and the phone menu (reloads to apply)
 {
-  const next = { low: 'medium', medium: 'high', high: 'low' };
+  const next = { low: 'medium', medium: 'high', high: 'ultra', ultra: 'low' };
   const panel = document.querySelector('#sidepanel .sp-panel');
   if (panel) {
     const heading = document.createElement('div'); heading.className = 'sp-heading'; heading.textContent = 'Graphics';
     const box = document.createElement('div'); box.className = 'tyre-box'; box.style.cssText = 'display:flex;gap:6px';
-    for (const lv of ['low', 'medium', 'high']) {
+    for (const lv of ['low', 'medium', 'high', 'ultra']) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = GFX_NAMES[lv];
       b.style.cssText = 'flex:1;padding:8px 0;border-radius:9px;border:1px solid rgba(255,255,255,0.16);font:inherit;font-weight:600;cursor:pointer;' + (lv === GFX ? 'background:#e5b53d;color:#15171a' : 'background:#1d2127;color:#fff');
       b.addEventListener('click', () => { if (lv !== GFX) setGraphics(lv); });
@@ -6242,7 +6256,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  renderer.render(scene, camera);
+  if (ultraFx) ultraFx.render(); else renderer.render(scene, camera);
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
   renderSightInset();
