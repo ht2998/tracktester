@@ -64,7 +64,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 172;
+const BUILD = 173;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5583,7 +5583,7 @@ const CAMERA_NAMES = { chase: 'Chase', close: 'Close chase', bonnet: 'Bonnet', t
 // sound, lights, racing line, gearbox and the rest), and every press counts, not just the last
 function pausedMenus() {
   let changed = false;
-  while (wasTapped('reset')) { if (!heavyMode) { returnToTrack(); pauseDraw = true; } }   // (back on track straight away, still paused)
+  while (wasTapped('reset')) { repairAll(); raceControl?.allHome?.(); placeAtStart(); pits?.reset(); if (heavyMode) heavyPhys.place(physics.x, physics.z, physics.heading); pauseDraw = true; }   // (as when running: fixed and back at the start, still paused)
   while (wasTapped('camera')) { switchCamera(); changed = true; }
   while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
   const lightsHere = HAS_LIGHTS || heavyMode;
