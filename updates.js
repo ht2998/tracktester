@@ -21,11 +21,31 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 192;
+export const BUILD = 193;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 150, date: '2 Dec 2026', title: 'The V10, retuned',
+    items: [
+      ['A cleaner scream', 'The 3.0 V10 (the 19,200 rpm one) no longer sounds raspy: its notes were being squashed flat at the top, like a speaker pushed too hard. Now they stay round, and a smooth volume control keeps it loud without crackling', 'new'],
+      ['The whole chord', 'Tuned against real onboard and idle recordings: the crank note, its octave and the octave above that, the major third on top, and the deep bank note in between, all heard. The low notes are strong low in the revs and fade as the scream takes over near the top', 'new'],
+      ['A real idle', 'At idle it now sounds like the real car: led by the low notes, the high firing note held well back', 'new'],
+      ['Launches', 'Drop the clutch and the revs spike, then sink as the clutch bites, but only so far, before climbing into the whine', 'new'],
+      ['Downshifts and flybys', 'Downshifts are a little louder. From far off you now hear the low drone, as you would: the air soaks up the high notes first', 'new'],
+    ],
+  },
+  {
+    id: 149, date: '2 Dec 2026', title: 'The TTJ-89, and more',
+    items: [
+      ['A new car: the TTJ-89', 'A small mid-engined coupe from 1989, built from a full-detail model of the real car: pop-up headlights that flip up when you turn the lights on, a 2.0 turbo four behind the seats, five gears through a gated lever with a wooden knob, bucket seats and a four-spoke wheel. Find it in the Garage under Honourable mentions, JDM legends', 'new'],
+      ['Steering wheels by era', 'Modern cars get a wheel with a screen, shift lights along the top, buttons and rotaries; late-90s cars a cut-down wheel with its lights; the older cars a small round suede wheel', 'new'],
+      ['Grandstands built like real ones', 'Open steel frames, a seat in every place, railings, boards along the front and a roof over every stand', 'new'],
+      ['Real tarmac and steel', 'The track is photographed tarmac with a bumpy surface, the Armco galvanised steel', 'new'],
+      ['Rebuilt cars', 'The TTF-91 and TTF-76 bodies rebuilt smooth, closed noses, wings mounted properly; the fan car\'s new rear, its fan spinning flat out and blowing debris away; drilled brake discs', 'new'],
+    ],
+  },
   {
     id: 148, date: '27 Nov 2026', title: 'Real-looking trees',
     items: [

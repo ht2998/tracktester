@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -21,8 +21,11 @@ const VOICES = {
   // below from one bank, the major third below, the fifth above; at full
   // revs and at idle, as approved in the previews)
   v10: { fire: 5, red: 19200, idle: 4000, norm: 3.4, rest: 0.075,
-    mix: [[1, 0.413], [0.5, 0.54], [0.8, 0.1085], [1.5, 0.123]],
-    idleMix: [[1, 0.39], [0.5, 0.58], [0.8, 0.17], [1.5, 0.075]] },
+    // (approved 2 Dec 2026, against a real onboard and idle: clean round waves, not squashed; the two
+    // octaves under the major third all heard; the idle led by the 2x and 2.5x crank notes as the real car's)
+    clean: true,
+    mix: [[1, 0.36], [0.5, 0.5], [0.8, 0.2], [0.4, 0.14], [0.2, 0.1], [1.5, 0.09]],
+    idleMix: [[1, 0.13], [0.5, 0.52], [0.8, 0.07], [0.4, 0.55], [0.2, 0.08], [1.5, 0.02]] },
   // (the 3.5 V12, rebuilt from its notes: the firing note, the octave
   // below from one bank, the fifth above (the V12's wail), the octave
   // above (the shriek) and the fifth below (warmth))
@@ -542,6 +545,7 @@ class V10Shaper extends AudioWorkletProcessor {
     const o = (options && options.processorOptions) || {};
     this.FIRE = o.fire || 5;
     this.RED = o.red || 19200;
+    this.CLEAN = !!o.clean;   // (the V10's approved clean voice: no squashing anywhere; the others as they were)
     this.IDLE = o.idle || 4000;
     this.NORM = o.norm || 0.2023;
     this.THREE = o.three ?? 0.12;     // (the touch of 3x the crank in the chord: none on a flat-plane V8, just its octaves)
@@ -609,8 +613,11 @@ class V10Shaper extends AudioWorkletProcessor {
         this.setBP(m.f1, firing * m.r, 9); this.setBP(m.f2, firing * m.r, 9);
         const high = m.r >= 1;      // (the scream and the sizzle; the rumble and the harmony are the low ones)
         const dirW = high ? 1 + 0.25 * behind * (m.r > 1 ? 1.4 : 1) - 0.5 * front * (m.r > 1 ? 1.2 : 1) : 1 - 0.2 * behind + 0.3 * front;
-        const farW = Math.exp(-far * (m.r > 1 ? 2.2 : high ? 1.3 : 0.25));
-        m.wWant = dirW * farW;
+        const farW = !this.CLEAN ? Math.exp(-far * (m.r > 1 ? 2.2 : high ? 1.3 : 0.25))
+          : m.r > 1 ? Math.exp(-far * 3) : high ? Math.exp(-far * 1.8) : m.r > 0.45 ? Math.exp(-far * 0.6) : Math.exp(far * 0.9);   // (far off: the air soaks up the high notes; the low drone carries)
+        // (the crank notes, under the rest: strong low in the revs, fading as the scream takes over at the top)
+        const lowW = this.CLEAN && m.r <= 0.4 ? 0.55 + 2.7 * Math.pow(Math.max(0, 1 - rpm / RED), 1.3) : 1;
+        m.wWant = dirW * farW * lowW;
         m.w = m.w ?? m.wWant;
       }
     }
@@ -647,7 +654,7 @@ class V10Shaper extends AudioWorkletProcessor {
       const x0 = inp ? inp[n] : 0;
       this.ph += tps;
       // warmth, more bass, the opening filter
-      let y = Math.tanh(1.4 * x0 * 1.6) / W;
+      let y = this.CLEAN ? x0 * 1.1 : Math.tanh(1.4 * x0 * 1.6) / W;
       y = this.run(this.ls, y);
       y = this.run(this.lp2, this.run(this.lp1, y));
       // the chord under it (1x, 2x, 4x the crank, a touch of 3x) and the
@@ -657,10 +664,10 @@ class V10Shaper extends AudioWorkletProcessor {
       const P = this.ph * 2 * Math.PI;
       for (let k = 0; k < 5; k++) this.drift[k] += (Math.random() - 0.5) * 0.0035;
       let chord = 0.55 * Math.sin(P + this.drift[0]) + 0.6 * Math.sin(2 * P + this.drift[1]) + 0.45 * Math.sin(4 * P + this.drift[2]) + this.THREE * Math.sin(3 * P + this.drift[3]);
-      chord = Math.tanh(chord * 1.3);
+      chord = this.CLEAN ? chord * 0.62 : Math.tanh(chord * 1.3);   // (clean: true sines, not flattened into square waves)
       y += chord * lvl * 0.9 * (1 - 0.45 * hi);
       const top = Math.sin(this.FIRE * P + this.drift[4]) + 0.3 * Math.sin(2 * this.FIRE * P);   // (the main note: the V10's major third, the V12's fifth)
-      y += Math.tanh(top * 1.5) * lvl * (0.35 + 1.4 * hi);
+      y += (this.CLEAN ? top * 0.72 : Math.tanh(top * 1.5)) * lvl * (0.35 + 1.4 * hi);
       for (const p of this.peaks) y = this.run(p.f, y);
       if (this.mix) {
         // (where you are changes the mix: the high notes beam straight out of
@@ -768,7 +775,17 @@ class V10Shaper extends AudioWorkletProcessor {
       y += this.eLP2;
       // no rumble below 30 Hz, then squashed loud
       this.hpY = 0.996 * (this.hpY + y - this.hpX); this.hpX = y;
-      out[n] = Math.tanh(this.hpY * this.NORM) / Math.tanh(3.2);   // (squashed exactly as loud as the approved preview: measured offline)
+      if (!this.CLEAN) out[n] = Math.tanh(this.hpY * this.NORM) / Math.tanh(3.2);   // (squashed exactly as loud as the approved preview: measured offline)
+      else { // (loud and clean: a smooth hand on the volume, not a squash. It looks 3 ms ahead (the sound held back
+        // that long), turns the whole sound down a little before the loudest moments and lets go slowly, so
+        // the waves keep their round shape and nothing crackles. Off the throttle high up, a bit louder)
+        const v = this.hpY * this.NORM * 0.3 * (1 + 0.45 * (1 - load) * hi), a = Math.abs(v);
+        if (!this.la) { this.la = new Float32Array(144); this.lw = 0; }
+        const late = this.la[this.lw]; this.la[this.lw] = v; this.lw = (this.lw + 1) % 144;
+        this.pk = Math.max(a, (this.pk || 0) * 0.99985);
+        const want = Math.min(1, 0.92 / (this.pk + 1e-6));
+        this.gr = (this.gr ?? 0.3) + (want - (this.gr ?? 0.3)) * (want < (this.gr ?? 0.3) ? 0.05 : 0.0004);
+        out[n] = Math.max(-0.99, Math.min(0.99, late * this.gr)); }
     }
     for (let ch = 1; ch < outputs[0].length; ch++) outputs[0][ch].set(out);
     return true;

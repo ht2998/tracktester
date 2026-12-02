@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 163;
+export const BUILD = 164;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -68,7 +68,7 @@ export const ENGINES = {
   // litres, 90 degrees, idling at 4,000, a 19,200 limit, over 900 bhp,
   // under 90 kg (the short-stroke shape of Cosworth's: 95 x 42.3 mm)
   // (seven gears, like the real cars of 2005: each change up lands a little higher)
-  v10x: { engineInertia: 0.055, name: '3.0 V10 (19,200 rpm)', voice: 'v10', shiftAt: [17800 / 19200, 18000 / 19200, 18150 / 19200, 18300 / 19200, 18500 / 19200, 18650 / 19200], landAt: [14000, 14500, 15000, 15500, 16000, 16400], autoDownRpm: 16500, cylinders: 10, idleRpm: 4000, redline: 19200, launchRpm: 12000, engineBraking: 90, peakTorque: 365, massDelta: -10,
+  v10x: { engineInertia: 0.055, clutchBite: 0.3, launchFloor: 0.77, name: '3.0 V10 (19,200 rpm)', voice: 'v10', shiftAt: [17800 / 19200, 18000 / 19200, 18150 / 19200, 18300 / 19200, 18500 / 19200, 18650 / 19200], landAt: [14000, 14500, 15000, 15500, 16000, 16400], autoDownRpm: 16500, cylinders: 10, idleRpm: 4000, redline: 19200, launchRpm: 12000, engineBraking: 90, peakTorque: 365, massDelta: -10,
     torqueCurve: [[3000, 150], [6000, 220], [9000, 280], [12000, 320], [15000, 352], [17000, 365], [18500, 357], [19200, 345], [19500, 150], [19800, 0]], turbo: null },
   // (the 3.5 V12 of 1994, the most powerful of the decade's V12s: about
   // 830 hp at 15,800 rpm, revving to 16,000)

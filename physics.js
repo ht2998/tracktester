@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 33;
+export const BUILD = 34;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1524,6 +1524,9 @@ export class CarPhysics {
         const flare = s.launchRpm + 600 * throttle;          // the initial jump
         const bite = Math.exp(-this.launchTime / s.clutchBite);   // fades as the clutch grips
         targetRpm = Math.max(s.idleRpm, coupledRpm + (flare - coupledRpm) * bite);
+        // (an engine that keeps its revs up through the bite, as a racing launch does: it sinks only to
+        // this share of the launch revs, then climbs with the speed)
+        if (s.launchFloor) targetRpm = Math.max(targetRpm, s.launchRpm * s.launchFloor);
         clutchSlipping = true;
       }
     }
