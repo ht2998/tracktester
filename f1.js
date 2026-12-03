@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 173;
+export const BUILD = 174;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3885,6 +3885,7 @@ export function buildR90Body(car, addPanel) {
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2;
         if (mat !== MAT.blue) addPanel(m); }   // (every part of it dents in a crash: bumper, grille, lights, glass, trim; not only the paint)
     }
+    car.userData.bodyChanged = true;   // (its contact points measured again, now it's here)
   }).catch(() => { /* (no body: the file didn't load) */ });
   // HIM, on the right (the model mirrored), in its seat at its wheel: seen from outside just his
   // helmet over the seat (the rough stand-in body is gone)

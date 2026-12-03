@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 193;
+const BUILD = 194;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4502,10 +4502,10 @@ function sampleBodyPoints() {
   car.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || skip.has(o) || !o.geometry?.attributes?.position) return;
     for (let p = o; p && p !== car; p = p.parent) if (p === drv) return;
-    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 4000));
+    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 12000));
     for (let i = 0; i < P.count; i += step) {
       v.fromBufferAttribute(P, i).applyMatrix4(m);
-      const key = Math.round(v.x / 0.18) * 1000 + Math.round(v.z / 0.18);
+      const key = Math.round(v.x / 0.1) * 1000 + Math.round(v.z / 0.1);
       if (!lo.has(key) || lo.get(key).y > v.y) lo.set(key, v.clone());
       if (!hi.has(key) || hi.get(key).y < v.y) hi.set(key, v.clone());
     }
@@ -4517,22 +4517,36 @@ function sampleBodyPoints() {
   for (const [k, p] of [...lo]) if (!offWheels(p)) lo.delete(k);
   for (const [k, p] of [...hi]) if (!offWheels(p)) hi.delete(k);
   const low = [...lo.values()].filter((p) => p.y < 0.3), pts = [...low, ...lo.values(), ...hi.values()];
-  bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length) };
+  // THE SEGMENTS: the points grouped by where they are on the car (left / right, six along it,
+  // three up it); each segment checked only while something is near it, dormant otherwise
+  const segs = new Map();
+  pts.forEach((p, k) => { const key = (p.x > 0 ? 100 : 0) + Math.max(0, Math.min(5, Math.floor((p.z + 2.6) / 0.9))) * 10 + Math.max(0, Math.min(2, Math.floor(p.y / 0.45)));
+    let g = segs.get(key); if (!g) segs.set(key, g = { ks: [], lowY: Infinity, at: new THREE.Vector3(), n: 0, awake: false });
+    g.ks.push(k); if (p.y < g.lowY) { g.lowY = p.y; g.at.copy(p); } });
+  bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length), segs: [...segs.values()] };
 }
 const _bodyPt = new THREE.Vector3();
 function scrapeBody(dt, speed) {
+  if (carModel.car.userData.bodyChanged) { carModel.car.userData.bodyChanged = false; bodyPts = null; }   // (a body that arrived after the car was built: measured again)
   if (!bodyPts) sampleBodyPoints();
   const M = carModel.car.matrixWorld; let sparked = false;
   // (upright, only its underside can touch: just those points; over on its side or roof, all of them)
-  const upright = M.elements[5] > 0.6, n = upright ? bodyPts.nLow : bodyPts.pts.length;
-  for (let k = upright ? 0 : bodyPts.nLow; k < (upright ? n : bodyPts.pts.length); k++) { const p = bodyPts.pts[k];
+  const upright = M.elements[5] > 0.6;
+  // (each segment woken only when its lowest point comes within 12 cm of the road: on a straight,
+  // upright, nearly all of them sleep; riding a kerb, only those over it wake)
+  for (const g of bodyPts.segs) {
+    _bodyPt.copy(g.at).applyMatrix4(M);
+    const road = groundAt(_bodyPt.x, _bodyPt.z) + (physics.roadHeight ? physics.roadHeight(_bodyPt.x, _bodyPt.z) : 0);
+    g.awake = _bodyPt.y - road < 0.12;
+    if (!g.awake) { for (const k of g.ks) bodyPts.carry[k] = 0; continue; }
+    for (const k of g.ks) { if (upright && k >= bodyPts.nLow) continue; const p = bodyPts.pts[k];
     _bodyPt.copy(p).applyMatrix4(M);
     const road = groundAt(_bodyPt.x, _bodyPt.z) + (physics.roadHeight ? physics.roadHeight(_bodyPt.x, _bodyPt.z) : 0);
     if (_bodyPt.y - road > 0.004) { bodyPts.carry[k] = 0; continue; }
     const surf = surfaceAt(_bodyPt.x, _bodyPt.z); if (surf === 'grass' || surf === 'gravel') continue;
     bodyPts.carry[k] += (4 + 40 * Math.min(1, (0.004 - (_bodyPt.y - road)) / 0.03)) * Math.min(1, speed / 20) * (1 - 0.6 * rain.wetness) * dt;
     while (bodyPts.carry[k] >= 1) { _bodyPt.y = road + 0.01; debris.spawnRimSpark(_bodyPt, carVelocity, physics.heading, road, true); bodyPts.carry[k] -= 1; sparked = true; }
-  }
+  } }
   if (sparked) debris.sparks.geometry.attributes.aSize.needsUpdate = true;
 }
 function scrapeFloor(dt) {
