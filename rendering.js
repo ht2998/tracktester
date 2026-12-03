@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 200;
+const BUILD = 201;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2437,7 +2437,7 @@ function setDetailCrush(on) {
   crushFrame = on ? makeCrushFrame() : null;
   clearDents();                                                               // (starts fresh, the new way)
 }
-const NOSE_TIP = CAR_KIND === 'e20' ? 2.87 : CAR_KIND === 'f04' ? 2.59 : IS_F91 ? 2.66 : IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : IS_R90 ? 2.08 : IS_R99 ? 1.99 : IS_R91 ? 2.17 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : IS_R90 ? 1.5 : IS_R99 ? 1.4 : IS_R91 ? 1.5 : 1.15;
+const NOSE_TIP = CAR_KIND === 'e20' ? 2.87 : CAR_KIND === 'f04' ? 2.59 : IS_F91 ? 2.66 : IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : IS_R90 ? 2.08 : IS_R99 ? 1.99 : IS_R91 ? 2.17 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : IS_R90 ? 1.1 : IS_R99 ? 1.0 : IS_R91 ? 1.05 : 1.15;   // (the road cars: the whole front gives, back to the windscreen's foot)
 const bodyOriginals = new Map();
 // (each panel's box on the car, so a hit only reshapes the panels it reaches)
 const panelBoxes = new Map();
