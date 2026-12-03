@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 180;
+export const BUILD = 181;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -52,7 +52,7 @@ export const ENGINES = {
     // (high-revving: modest low down, then the second cam profile cuts in at about 6,000 and it pulls hard to the limit)
     torqueCurve: [[1000, 140], [2500, 170], [4000, 180], [5500, 185], [6000, 200], [7000, 212], [7500, 214], [8300, 205], [9000, 185], [9300, 80], [9500, 0]] },
   // (the TTJ-90's: a 3.0 V6, all aluminium, titanium rods, the second cam profile from about 5,800, to 8,000)
-  v6v: { engineInertia: 0.12, name: '3.0 V6 (8,000 rpm)', cylinders: 6, idleRpm: 800, redline: 8000, launchRpm: 4500, engineBraking: 34, peakTorque: 284, massDelta: 0,
+  v6v: { engineInertia: 0.12, clutchBite: 0.375, launchFloor: 0.77, voice: 'v6v', name: '3.0 V6 (8,000 rpm)', cylinders: 6, idleRpm: 1100, redline: 8000, launchRpm: 4500, engineBraking: 34, peakTorque: 284, massDelta: 0,
     torqueCurve: [[1000, 200], [2500, 238], [4000, 262], [5300, 284], [6000, 281], [7000, 270], [7500, 258], [8000, 242], [8300, 90], [8500, 0]] },
   i4t: { engineInertia: 0.14, name: '2.0 turbo inline-4', cylinders: 4, idleRpm: 850, redline: 7200, launchRpm: 3800, engineBraking: 34, peakTorque: 304, massDelta: 0,
     torqueCurve: [[1000, 170], [2000, 230], [3200, 300], [4000, 304], [5000, 296], [6000, 270], [7000, 230], [7200, 215], [7500, 90], [7700, 0]],

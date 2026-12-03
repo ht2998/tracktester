@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 30;
+export const BUILD = 31;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -34,6 +34,13 @@ const VOICES = {
     // strong under it and its octave above (12x) ringing over it; the idle led by 2x, 3x and 4x the crank)
     mix: [[1, 0.36], [0.6667, 0.3], [0.5, 0.2], [2, 0.14], [1.5, 0.12], [0.3333, 0.12], [0.1667, 0.08]],
     idleMix: [[1, 0.3], [0.6667, 0.75], [0.5, 0.3], [0.3333, 0.32], [0.1667, 0.55], [1.5, 0.03], [2, 0.03]] },
+  // (the 3.0 V6 to 8,000 rpm, rebuilt from its notes as heard onboard and in the pits (approved 3 Dec
+  // 2026): the firing note (3x the crank) with the 2.5x and 2x under it, the 1.5x from each bank's own
+  // pipe, the crank's own low notes humming under it all, and a hard edge an octave and a fifth up (9x);
+  // a burble: each cylinder its own a little; at idle the low notes leading, faded out quickly off idle)
+  v6v: { fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, burble: 0.35, idleSpan: 0.08,
+    mix: [[1, 0.36], [0.8333, 0.2], [0.6667, 0.12], [0.5, 0.2], [0.3333, 0.16], [0.1667, 0.2], [1.5, 0.1], [2, 0.07], [2.5, 0.26], [3, 0.32], [3.5, 0.29], [4, 0.22], [5, 0.07]],
+    idleMix: [[0.3333, 0.35], [0.6667, 0.25], [1, 0.32], [0.1667, 0.28], [0.5, 0.2], [0.8333, 0.15], [2, 0.05]] },
   v8f: { fire: 4, red: 19000, idle: 4000, norm: 0.1698, three: 0 },
 };
 
@@ -546,6 +553,8 @@ class V10Shaper extends AudioWorkletProcessor {
     const sr = this.sr = sampleRate;
     const o = (options && options.processorOptions) || {};
     this.FIRE = o.fire || 5;
+    this.BURBLE = o.burble || 0;
+    this.ISPAN = o.idleSpan || 0.26;   // (how far over idle the idle's own balance of notes fades out)
     this.RED = o.red || 19200;
     this.CLEAN = !!o.clean;   // (the V10's and V12's approved clean voices: no squashing anywhere; the others as they were)
     this.IDLE = o.idle || 4000;
@@ -625,7 +634,7 @@ class V10Shaper extends AudioWorkletProcessor {
     }
     this.setBP(this.rb, 100, 0.7); this.setBP(this.rb2, 100, 0.7);
     const hi = Math.min(1, Math.max(0, (rpm - 0.469 * RED) / (0.469 * RED)));
-    const idleness = Math.min(1, Math.max(0, 1 - (rpm - this.IDLE) / (0.26 * RED)));
+    const idleness = Math.min(1, Math.max(0, 1 - (rpm - this.IDLE) / (this.ISPAN * RED)));
     const rv = Math.min(1, rpm / RED);
     const vol = (0.5 + 0.25 * rv + 0.35 * load) * (1 + 1.6 * Math.min(1, Math.max(0, 1 - (rpm - this.IDLE) / (0.3125 * this.RED))));   // (idle as loud as in the approved idle preview)
     const tps = rpm / 60 / sr;
@@ -784,7 +793,12 @@ class V10Shaper extends AudioWorkletProcessor {
         // (no two firings the same: each one a touch louder or softer than the last, eased in over a
         // millisecond so there's no click)
         const fi = Math.floor(this.ph * this.FIRE);
-        if (fi !== this.lastFire) { this.lastFire = fi; this.fireG = 1 + (Math.random() + Math.random() - 1) * 0.13; }
+        if (fi !== this.lastFire) { this.lastFire = fi;
+          // (a burble: each cylinder its own a little, louder or softer every cycle the same way, more
+          // off the throttle and low down)
+          const B = this.BURBLE * (0.55 + 0.45 * (1 - load)) * (1 - 0.4 * hi);
+          if (B && !this.cylG) this.cylG = Array.from({ length: this.FIRE * 2 }, () => (Math.random() * 2 - 1));
+          this.fireG = (1 + (B ? this.cylG[((fi % (this.FIRE * 2)) + this.FIRE * 2) % (this.FIRE * 2)] * B : 0)) * (1 + (Math.random() + Math.random() - 1) * (0.13 + B * 0.5)); }
         this.fireNow = (this.fireNow ?? 1) + ((this.fireG ?? 1) - (this.fireNow ?? 1)) * 0.02;
         const v = (this.hpY * this.NORM * 0.3) * (1 + 0.45 * (1 - load) * hi) * this.fireNow * (1 - 0.5 * idleness), a = Math.abs(v);   // (the idle held back, so the engine pulling is the loud part)
         if (!this.la) { this.la = new Float32Array(144); this.lw = 0; }
