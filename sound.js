@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 33;
+export const BUILD = 34;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -38,7 +38,7 @@ const VOICES = {
   // 2026): the firing note (3x the crank) with the 2.5x and 2x under it, the 1.5x from each bank's own
   // pipe, the crank's own low notes humming under it all, and a hard edge an octave and a fifth up (9x);
   // a burble: each cylinder its own a little; at idle the low notes leading, faded out quickly off idle)
-  v6v: { fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, whine: false, burble: 0.35, idleSpan: 0.08,
+  v6v: { fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, burble: 0.35, idleSpan: 0.08,
     mix: [[1, 0.36], [0.8333, 0.2], [0.6667, 0.12], [0.5, 0.2], [0.3333, 0.16], [0.1667, 0.2], [1.5, 0.1], [2, 0.07], [2.5, 0.26], [3, 0.32], [3.5, 0.29], [4, 0.22], [5, 0.07]],
     idleMix: [[0.3333, 0.35], [0.6667, 0.25], [1, 0.32], [0.1667, 0.28], [0.5, 0.2], [0.8333, 0.15], [2, 0.05]] },
   // (the 2.4 V8 of the V8 era, from a 2011 onboard (approved 3 Dec 2026): the two octaves, twice the crank
@@ -565,7 +565,6 @@ class V10Shaper extends AudioWorkletProcessor {
     const o = (options && options.processorOptions) || {};
     this.FIRE = o.fire || 5;
     this.BURBLE = o.burble || 0;
-    this.WHINE = o.whine ?? true;
     this.RASP = o.rasp || 0;
     this.BRAP = o.brap || 0;
     this.ISPAN = o.idleSpan || 0.26;   // (how far over idle the idle's own balance of notes fades out)
@@ -755,7 +754,7 @@ class V10Shaper extends AudioWorkletProcessor {
         this.whineP += (this.whineHz || 3800) / sr;
         // (a whine with a little of its octave in it, the gears loaded then unloaded)
         const wv = Math.sin(this.whineP * 2 * Math.PI) + 0.35 * Math.sin(this.whineP * 4 * Math.PI);
-        if (this.WHINE) y += wv * this.cutK * 0.22 * vol * (0.7 + 0.3 * Math.sin(this.whineP * 0.37));   // (a race gearbox's whine: not a road car's)
+        // (no whine: removed for every engine, 3 Dec 2026)
         // the blat: rough noise, crackling, shaped round the low notes
         if (Math.random() < 0.012) this.crk = 0.6 + Math.random() * 0.8;
         this.crk = (this.crk || 0) * 0.985;
