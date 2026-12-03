@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 169;
+export const BUILD = 170;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3879,7 +3879,6 @@ export function buildR90Body(car, addPanel) {
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (mat === MAT.lamp) { m.userData.lens = true; lamps[side].add(m); } else pv.add(m);
-        if (mat === MAT.blue) addPanel(m);
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
     }
   }).catch(() => { /* (no body: the file didn't load) */ });

@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 189;
+const BUILD = 190;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2485,7 +2485,7 @@ function mendLamps() {
     if (m.userData.broken) { m.userData.broken = false; m.traverse((o) => { if (o.userData?.lens) o.visible = true; }); }
     if (m.userData.cracked) { m.userData.cracked = false; m.traverse((o) => { if (o.userData?.mat0) { o.material.dispose(); o.material = o.userData.mat0; delete o.userData.mat0; } }); }
     const pv = m.parent?.userData?.up !== undefined ? m.parent : null;
-    if (pv) { pv.userData.stuck = false; pv.userData.bend = 0; pv.rotation.y = pv.rotation.z = 0; }
+    if (pv) { pv.userData.stuck = false; pv.userData.bend = 0; pv.rotation.y = pv.rotation.z = 0; pv.scale.set(1, 1, 1); if (pv.userData.base) pv.position.copy(pv.userData.base); }
   }
   for (const b of [carModel.beam, carModel.beam2]) if (b) b.userData.dead = false;
   setLights(lightsMode);
@@ -2526,6 +2526,8 @@ function reshapeBody(reach) {
     // (where it sits in the car: a pop-up's lamp hangs on its pivot, so that's where the dent's felt)
     const pv = m.parent?.userData?.up !== undefined ? m.parent : null, at = pv ? pv.position : m.userData.base;
     const side = i === 0 ? -1 : 1, n = Math.min(0.4, dentOffset(at.x, at.y, at.z, _off).length());
+    // (a pop-up crushed with the front round it: pushed in where the body is, and squashed)
+    if (pv) { pv.userData.base ??= pv.position.clone(); pv.position.copy(pv.userData.base).add(_off); pv.scale.set(1, Math.max(0.55, 1 - n * 1.2), Math.max(0.5, 1 - n * 1.4)); }
     m.userData.rot0 ??= m.rotation.clone();
     m.rotation.set(m.userData.rot0.x + n * (0.9 + 0.6 * side), m.userData.rot0.y + n * 1.4 * side, m.userData.rot0.z + n * 0.5 * side);
     lampDamage(m, n);
@@ -4851,7 +4853,7 @@ function updateExplosion(dt) {
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
     if (pu) pu.forEach((g, i) => { if (!g.userData.stuck) g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * 0.95;
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
-      const lamp = carModel.car.userData.f1.lamps?.[i], beam = g.userData.side > 0 ? carModel.beam : carModel.beam2;
+      const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
