@@ -8,6 +8,7 @@
 //   X (hold)         = clutch: rev the engine freely, let go to dump it
 //   F (hold)         = horn
 //   G                = headlights: off / auto / dipped / main beam
+//   H                = pop-up lamps up or down (unlit), on cars that have them
 //   Q / E  or  , / . = shift down / up (manual gearbox; Q from 1st = reverse)
 //   R                = reverse on / off (automatic and CVT, when stopped)
 //   T                = change gearbox (manual / automatic / CVT)
@@ -18,7 +19,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const held = new Set();      // keys being held down right now
 const tapped = new Map();    // one-off presses waiting to be used (how many of each)
@@ -37,6 +38,7 @@ const TAP_KEYS = {
   KeyT: 'transmission',
   KeyM: 'mute',
   KeyG: 'lights',
+  KeyH: 'popups',   // (a pop-up car: its lamps raised, or lowered, without lighting them)
   KeyL: 'racingLine',
   KeyI: 'ignition',     // restart a stalled engine
 };

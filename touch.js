@@ -16,7 +16,7 @@ import { setTouch, tap } from './input.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 export function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
@@ -155,6 +155,16 @@ const STYLE = `
   font-size: 12px;
 }
 #touch .t-lights svg { flex: none; }
+/* Pop-ups, beside the lights (a pop-up car only): the lamps up or down, unlit */
+#touch .t-pop {
+  position: absolute;
+  left: calc(166px + env(safe-area-inset-left));
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  width: 70px;
+  height: 38px;
+  font-size: 12px;
+}
+#touch .t-pop.on { border-color: #e5b53d; color: #e5b53d; }
 #touch .t-lights.on { border-color: #2bdc4a; color: #2bdc4a; }
 #touch .t-lights.main { border-color: #3a8bff; color: #3a8bff; }
 
@@ -263,13 +273,15 @@ export class TouchControls {
       + '<path d="M12 4h8M12 8h8M12 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
       + '<span class="t-lights-mode">OFF</span>';
     this.lightsMode = this.lightsBtn.querySelector('.t-lights-mode');
+    this.popBtn = this.tapButton('Pop-ups', 't-pop small', 'popups', 'Pop-up lamps up or down');
+    this.popBtn.style.display = 'none';
 
     // --- Portrait warning ---
     const rotate = document.createElement('div');
     rotate.className = 't-rotate';
     rotate.textContent = 'Turn your phone sideways to drive';
 
-    this.root.append(this.steerBox, horn, this.lightsBtn, right, menu, this.sheet, rotate);
+    this.root.append(this.steerBox, horn, this.lightsBtn, this.popBtn, right, menu, this.sheet, rotate);
     document.body.appendChild(this.root);
 
     // If the page loses focus, let go of everything
@@ -293,9 +305,11 @@ export class TouchControls {
   }
 
   // what the car has: no horn or headlights (a single-seater), no buttons for them
-  setFeatures({ lights = true, horn = true }) {
-    if (this.features && this.features.lights === lights && this.features.horn === horn) return;
-    this.features = { lights, horn };
+  setFeatures({ lights = true, horn = true, pops = false, popsUp = false }) {
+    this.popBtn.classList.toggle('on', !!popsUp);
+    if (this.features && this.features.lights === lights && this.features.horn === horn && this.features.pops === pops) return;
+    this.features = { lights, horn, pops };
+    this.popBtn.style.display = pops ? '' : 'none';
     this.lightsBtn.style.display = lights ? '' : 'none';
     this.lightsItem.style.display = lights ? '' : 'none';
     this.hornBtn.style.display = horn ? '' : 'none';

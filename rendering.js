@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 204;
+const BUILD = 205;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1654,6 +1654,7 @@ const tyreLooks = new TyreLooks(carModel.car, carModel.tyres, { radius: WHEEL_RA
 // HEADLIGHTS: G cycles off -> auto -> dipped -> main beam. Dipped lights
 // the road close ahead; main beam reaches much further. Auto (the default)
 // switches the dipped lights on by itself at dusk, at night and in rain.
+let popsRaised = false;   // (a pop-up car's lamps raised unlit (H, or the Pop-ups button))
 let lightsMode = 0;          // what the lights are doing now: 0 off, 1 dipped, 2 main beam
 let lightsSetting = 1;       // the switch: 0 off, 1 auto, 2 dipped, 3 main beam
 let autoLightsOn = false;
@@ -3538,7 +3539,7 @@ info.innerHTML =
   'Space: handbrake · X: clutch · Q / E or , / . : shift<br>' +
   'Reverse: Q from 1st (manual), R (auto, CVT)<br>' +
   'T: gearbox · arrow on the right: gearbox and assists · J: skip ahead in a race<br>' +
-  (HAS_LIGHTS ? 'F: horn · G: lights · ' : '') + 'M: mute · C: camera (drag to look around in the on-car views) · Backspace: reset<br>' +
+  (HAS_LIGHTS ? 'F: horn · G: lights · ' + (IS_R90 || IS_R91 ? 'H: pop-ups · ' : '') : '') + 'M: mute · C: camera (drag to look around in the on-car views) · Backspace: reset<br>' +
   '<span id="soundhint" style="color:#ffd76a">Press any key or tap for sound</span>';
 const soundHint = document.getElementById('soundhint');
 // The lap timing sits under the controls guide, and the race order under the lap timing
@@ -4909,7 +4910,7 @@ function updateExplosion(dt) {
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
-    if (pu) pu.forEach((g, i) => { if (!g.userData.stuck) g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
+    if (pu) pu.forEach((g, i) => { if (!g.userData.stuck) g.userData.up += ((lightsMode > 0 || popsRaised ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
       const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
@@ -5754,6 +5755,7 @@ function pausedMenus() {
   while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
   const lightsHere = HAS_LIGHTS || heavyMode;
   while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; } }
+  while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; } }
   while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
   while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }
   if (lastHudArgs) hud.update({ ...lastHudArgs, transmission: physics.transmission, assists: physics.assists, gearLabel: heavyMode ? heavyPhys.gearLabel : physics.gearLabel, lights: lightsMode, lightsAuto: lightsSetting === 1 });
@@ -6088,7 +6090,8 @@ renderer.setAnimationLoop(() => {
   const lightsHere = HAS_LIGHTS || heavyMode, hornHere = HAS_HORN || heavyMode;
   if (wasTapped('lights') && lightsHere) lightsSetting = (lightsSetting + 1) % 4;
   if (!lightsHere) lightsSetting = 0;
-  touchUI?.setFeatures?.({ lights: lightsHere, horn: hornHere });
+  if (wasTapped('popups') && carModel.car.userData.f1?.popups) popsRaised = !popsRaised;
+  touchUI?.setFeatures?.({ lights: lightsHere, horn: hornHere, pops: !!carModel.car.userData.f1?.popups, popsUp: popsRaised });
   if (wasTapped('racingLine') && racing) {
     racingLineOn = !racingLineOn;
     racing.setVisible(racingLineOn);
