@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 175;
+export const BUILD = 176;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3885,7 +3885,7 @@ export function buildR90Body(car, addPanel) {
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   // THE BODY, loaded (in the browser) from the packed model
-  if (typeof fetch !== 'undefined') fetch('r90.bin').then((r) => r.arrayBuffer()).then((buf) => {
+  if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r90.bin').then((r) => r.arrayBuffer()).then((buf) => {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl;
     const lo = hdr.lo, hi = hdr.hi;
     for (const p of hdr.parts) {
@@ -3962,7 +3962,7 @@ export function buildR99Body(car, addPanel) {
   const steerAxis = new THREE.Vector3(-0.084, -0.5129, 0.8543).normalize();
   const shifter = new THREE.Group(); car.add(shifter);
   const hbrake = new THREE.Group(); hbrake.position.set(0.085, 0.5, -0.31); car.add(hbrake);
-  if (typeof fetch !== 'undefined') fetch('r99.bin').then((r) => r.arrayBuffer()).then((buf) => {
+  if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r99.bin').then((r) => r.arrayBuffer()).then((buf) => {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
     for (const p of hdr.parts) {
       const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);

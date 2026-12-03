@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 63;
+export const BUILD = 64;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -373,6 +373,8 @@ export class Garage {
     const wasClear = keepView && this.root?.querySelector('.g-clear input')?.checked;
     if (this.model) this.carSpot.remove(this.model);
     const src = this.getModel();
+    // (a body still on its way: shown again once it's here)
+    if (src.userData.bodyLoading && !src.userData.bodyShown) src.userData.bodyLoading.then(() => { src.userData.bodyShown = true; if (this.model) this.placeCar({ keepView: true }); });
     const m = src.clone(true);
     m.position.set(0, 0, 0);
     m.rotation.set(0, 0, 0);
