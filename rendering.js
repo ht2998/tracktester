@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 187;
+const BUILD = 188;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2443,7 +2443,21 @@ function panelBox(m, orig) {
 // HEADLIGHTS BROKEN: hit hard enough there, a lamp's glass shatters (it goes dark, its beam
 // out, bits of glass scattered); harder still, the whole lamp's torn off and thrown
 function lampSide(m) { return Math.sign(m.userData.side ?? m.userData.base?.x ?? m.position.x) || 1; }
+// A LAMP'S OWN DAMAGE, before it breaks outright: a light knock cracks its glass (it flickers and
+// dims, a crack across it); on a pop-up, the hit can also bend its lid askew, and snap the arm that
+// raises it, so it stays wherever it was then, up or down, and no longer answers the switch
+function lampKnock(m, n) {
+  const pv = m.parent?.userData?.up !== undefined ? m.parent : null;
+  if (n > 0.025 && !m.userData.cracked) {
+    m.userData.cracked = true;
+    m.traverse((o) => { if (o.userData?.lens && o.material) { o.userData.mat0 ??= o.material; o.material = o.material.clone(); o.material.color.multiplyScalar(0.8); o.material.roughness = 0.5; } });
+    engineSound.playClunk?.();
+  }
+  if (pv && n > 0.04 && !pv.userData.stuck && Math.random() < 0.6) pv.userData.stuck = true;
+  if (pv && n > 0.05) { pv.userData.bend = Math.min(0.5, n * 1.6); pv.rotation.z = (pv.userData.side ?? 1) * pv.userData.bend * 0.5; pv.rotation.y = -pv.userData.bend * 0.3; }
+}
 function lampDamage(m, n) {
+  lampKnock(m, n);
   if (n > 0.07 && !m.userData.broken) {
     m.userData.broken = true;
     m.traverse((o) => { if (o.userData?.lens) o.visible = false; });
@@ -2468,6 +2482,9 @@ function mendLamps() {
     if (m.userData.base) m.position.copy(m.userData.base);
     if (m.userData.rot0) m.rotation.copy(m.userData.rot0);
     if (m.userData.broken) { m.userData.broken = false; m.traverse((o) => { if (o.userData?.lens) o.visible = true; }); }
+    if (m.userData.cracked) { m.userData.cracked = false; m.traverse((o) => { if (o.userData?.mat0) { o.material.dispose(); o.material = o.userData.mat0; delete o.userData.mat0; } }); }
+    const pv = m.parent?.userData?.up !== undefined ? m.parent : null;
+    if (pv) { pv.userData.stuck = false; pv.userData.bend = 0; pv.rotation.y = pv.rotation.z = 0; }
   }
   for (const b of [carModel.beam, carModel.beam2]) if (b) b.userData.dead = false;
   setLights(lightsMode);
@@ -2504,7 +2521,10 @@ function reshapeBody(reach) {
   // the headlamps also get knocked askew, each its own way
   c.lamps.forEach((m, i) => {
     if (m.userData.gone) return;
-    const side = i === 0 ? -1 : 1, n = Math.min(0.4, dentOffset(m.userData.base.x, m.userData.base.y, m.userData.base.z, _off).length());
+    m.userData.base ??= m.position.clone();
+    // (where it sits in the car: a pop-up's lamp hangs on its pivot, so that's where the dent's felt)
+    const pv = m.parent?.userData?.up !== undefined ? m.parent : null, at = pv ? pv.position : m.userData.base;
+    const side = i === 0 ? -1 : 1, n = Math.min(0.4, dentOffset(at.x, at.y, at.z, _off).length());
     m.userData.rot0 ??= m.rotation.clone();
     m.rotation.set(m.userData.rot0.x + n * (0.9 + 0.6 * side), m.userData.rot0.y + n * 1.4 * side, m.userData.rot0.z + n * 0.5 * side);
     lampDamage(m, n);
@@ -4827,7 +4847,12 @@ function updateExplosion(dt) {
   updateDoor(dt);
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
-  { const pu = carModel.car.userData.f1?.popups; if (pu) for (const g of pu) { g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * 0.95; } }   // (the pop-up lights, up while they're on)
+  { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
+    if (pu) pu.forEach((g, i) => { if (!g.userData.stuck) g.userData.up += ((lightsMode > 0 ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * 0.95;
+      // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
+      const lamp = carModel.car.userData.f1.lamps?.[i], beam = g.userData.side > 0 ? carModel.beam : carModel.beam2;
+      if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
+      if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
 }
 // THE DRIVER GETS OUT, as a real one would. Three ways:
