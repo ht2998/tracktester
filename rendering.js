@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 198;
+const BUILD = 199;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3230,7 +3230,38 @@ function flingAway(obj, dx, dz, speed) {
   scene.attach(obj);
   const d = Math.hypot(dx, dz) || 1;
   const v = new THREE.Vector3(dx / d * speed + (Math.random() - 0.5) * 2, 2 + speed * 0.35 + Math.random() * 2, dz / d * speed + (Math.random() - 0.5) * 2);
-  flyingParts.push({ obj, v, w: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8), rest: false, flat: true });
+  // (a rigid body: its own box's corners hit the ground, each bounce turning it as a real board would)
+  const lb = new THREE.Box3(), inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), tmp = new THREE.Box3();
+  obj.traverse((o) => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); lb.union(tmp); } });
+  const corners = []; for (const x of [lb.min.x, lb.max.x]) for (const y of [lb.min.y, lb.max.y]) for (const z of [lb.min.z, lb.max.z]) corners.push(new THREE.Vector3(x, y, z));
+  const size = lb.getSize(new THREE.Vector3()), ctr = lb.getCenter(new THREE.Vector3());
+  flyingParts.push({ obj, v, w: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 10), rest: false, rigid: { corners, ctr, I: (size.lengthSq() || 0.5) / 12 } });
+}
+// A RIGID BODY ON THE GROUND (a brake board knocked flying): each corner of its box that's gone
+// below the ground pushes back at that corner, so a corner strike flips it, an edge rocks it, a face
+// lands it flat; friction drags it to a stop, and it rests however it fell
+const _rc = new THREE.Vector3(), _rr = new THREE.Vector3(), _rv = new THREE.Vector3(), _rn = new THREE.Vector3(0, 1, 0), _rt = new THREE.Vector3();
+function rigidGround(p, dt) {
+  const o = p.obj, R = p.rigid; o.updateMatrixWorld(true);
+  const com = _rc.copy(R.ctr).applyMatrix4(o.matrixWorld);
+  let deepest = 0, hits = 0;
+  for (const c of R.corners) {
+    const wpt = _rr.copy(c).applyMatrix4(o.matrixWorld), g = groundAt(wpt.x, wpt.z), pen = g - wpt.y;
+    if (pen <= 0) continue;
+    hits++; deepest = Math.max(deepest, pen);
+    const r = wpt.sub(com);                                   // (from its middle to the corner)
+    const vp = _rv.copy(p.w).cross(r).add(p.v);               // (how fast that corner's moving)
+    const vn = vp.y;
+    if (vn < 0) {
+      const rxn = _rt.copy(r).cross(_rn), j = -(1 + 0.3) * vn / (1 + rxn.lengthSq() / R.I);
+      p.v.y += j; p.w.addScaledVector(rxn, j / R.I);
+      // (friction at the corner: its sliding along the ground slowed)
+      const tx = vp.x, tz = vp.z, tl = Math.hypot(tx, tz);
+      if (tl > 1e-4) { const f = Math.min(tl, 0.5 * j) / tl; p.v.x -= tx * f; p.v.z -= tz * f; _rt.set(-tx * f, 0, -tz * f); p.w.addScaledVector(r.clone().cross(_rt), 1 / R.I); }
+    }
+  }
+  if (hits) { o.position.y += deepest; p.w.multiplyScalar(Math.max(0, 1 - dt * 1.5)); p.v.x *= Math.max(0, 1 - dt * 0.8); p.v.z *= Math.max(0, 1 - dt * 0.8);
+    if (p.v.length() < 0.25 && p.w.length() < 0.35) p.rest = true; }
 }
 // everyone out there (marshals, crews, medics, camera crews), this frame
 const peopleHere = [];
@@ -4692,6 +4723,7 @@ function updateFlyingParts(dt) {
     _wv.copy(p.w).multiplyScalar(dt);
     _q.setFromAxisAngle(_wv.clone().normalize(), _wv.length() || 0);
     if (_wv.lengthSq() > 0) p.obj.quaternion.premultiply(_q);
+    if (p.rigid) { rigidGround(p, dt); continue; }
     if (p.flat) {
       // (a board or a sign: it lands on its face, resting on the ground, not sunk in it)
       _fb.setFromObject(p.obj);
