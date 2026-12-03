@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 181;
+export const BUILD = 182;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -46,7 +46,7 @@ export const ENGINES = {
   // ports, about 700 hp at 9,000 rpm; four rotors fire like an eight, and
   // a rotary barely holds the car back off the throttle. Its own sound
   // isn't made yet)
-  rotary4: { engineInertia: 0.1, name: '2.6 four-rotor (sound unfinished)', rotary: true, cylinders: 8, idleRpm: 2000, redline: 9500, launchRpm: 6500, engineBraking: 32, peakTorque: 610, massDelta: 0,
+  rotary4: { engineInertia: 0.1, voice: 'r4', name: '2.6 four-rotor', rotary: true, cylinders: 8, idleRpm: 2000, redline: 9500, launchRpm: 6500, engineBraking: 32, peakTorque: 610, massDelta: 0,
     torqueCurve: [[1500, 230], [3000, 330], [4500, 430], [6000, 520], [7500, 590], [8500, 610], [9000, 590], [9500, 555], [9800, 200], [10000, 0]], turbo: null },
   i4v: { engineInertia: 0.11, name: '2.0 inline-4 (9,000 rpm)', cylinders: 4, idleRpm: 900, redline: 9000, launchRpm: 5500, engineBraking: 30, peakTorque: 214, massDelta: 0,
     // (high-revving: modest low down, then the second cam profile cuts in at about 6,000 and it pulls hard to the limit)
@@ -86,7 +86,7 @@ export const ENGINES = {
   v10f: { engineInertia: 0.055, name: '3.0 V10, 2004', voice: 'v10', shiftAt: [17600 / 19000, 17800 / 19000, 17950 / 19000, 18100 / 19000, 18300 / 19000, 18450 / 19000], landAt: [13800, 14300, 14800, 15300, 15800, 16200], autoDownRpm: 16300, cylinders: 10, idleRpm: 4000, redline: 19000, launchRpm: 12000, engineBraking: 90, peakTorque: 370, massDelta: 0,
     torqueCurve: [[3000, 150], [6000, 225], [9000, 285], [12000, 325], [15000, 358], [16800, 370], [18300, 360], [19000, 348], [19300, 150], [19600, 0]], turbo: null },
   // (the TTF-12's: a 2.4 V8, about 750 hp, held to 18,000 rpm)
-  v8e: { engineInertia: 0.05, name: '2.4 V8, 2012 (sound unfinished)', shiftAt: [17200 / 18000, 17300 / 18000, 17400 / 18000, 17500 / 18000, 17600 / 18000, 17700 / 18000], landAt: [12500, 13000, 13500, 14000, 14500, 15000], autoDownRpm: 15000, cylinders: 8, idleRpm: 4000, redline: 18000, launchRpm: 11000, engineBraking: 85, peakTorque: 290, massDelta: 0,
+  v8e: { engineInertia: 0.05, voice: 'v8e', name: '2.4 V8, 2012', shiftAt: [17200 / 18000, 17300 / 18000, 17400 / 18000, 17500 / 18000, 17600 / 18000, 17700 / 18000], landAt: [12500, 13000, 13500, 14000, 14500, 15000], autoDownRpm: 15000, cylinders: 8, idleRpm: 4000, redline: 18000, launchRpm: 11000, engineBraking: 85, peakTorque: 290, massDelta: 0,
     torqueCurve: [[3000, 120], [6000, 180], [9000, 230], [12000, 265], [14500, 288], [16000, 290], [17200, 282], [18000, 270], [18200, 120], [18400, 0]], turbo: null },
   // (the TTF-91's: a 3.5 V8, about 650 hp at 13,000 rpm; six gears through a lever)
   v8hb: { engineInertia: 0.07, name: '3.5 V8, 1991 (sound unfinished)', cylinders: 8, idleRpm: 3800, redline: 13200, launchRpm: 9500, engineBraking: 75, peakTorque: 380, massDelta: 0,

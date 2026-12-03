@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 31;
+export const BUILD = 32;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -41,6 +41,17 @@ const VOICES = {
   v6v: { fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, burble: 0.35, idleSpan: 0.08,
     mix: [[1, 0.36], [0.8333, 0.2], [0.6667, 0.12], [0.5, 0.2], [0.3333, 0.16], [0.1667, 0.2], [1.5, 0.1], [2, 0.07], [2.5, 0.26], [3, 0.32], [3.5, 0.29], [4, 0.22], [5, 0.07]],
     idleMix: [[0.3333, 0.35], [0.6667, 0.25], [1, 0.32], [0.1667, 0.28], [0.5, 0.2], [0.8333, 0.15], [2, 0.05]] },
+  // (the 2.4 V8 of the V8 era, from a 2011 onboard (approved 3 Dec 2026): the two octaves, twice the crank
+  // and the firing note over it, nearly level, the quarter-steps between them for texture, and rasp)
+  v8e: { fire: 4, red: 18000, idle: 4000, norm: 3.4, rest: 0.075, clean: true, burble: 0.12, rasp: 2.6,
+    mix: [[0.5, 0.5], [1, 0.36], [0.375, 0.1], [0.625, 0.1], [0.75, 0.12], [1.125, 0.25], [1.375, 0.22], [1.5, 0.13], [2, 0.04], [0.25, 0.06]],
+    idleMix: [[0.5, 0.5], [0.25, 0.4], [0.125, 0.3], [1, 0.1], [0.75, 0.05]] },
+  // (the four-rotor (approved 3 Dec 2026), from onboard, pit and flyby recordings of the real engine: the
+  // firing note and the octave over it nearly level, as heard from the trackside; rasp; at idle the
+  // brap, brap: about five a second)
+  r4: { fire: 4, red: 9500, idle: 2000, norm: 3.4, rest: 0.075, clean: true, burble: 0.1, idleSpan: 0.1, rasp: 2, brap: 1,
+    mix: [[2, 1.05], [1, 0.95], [0.5, 0.14], [1.5, 0.12], [2.5, 0.16], [3, 0.18], [4, 0.22], [5, 0.14], [6, 0.1]],
+    idleMix: [[1, 0.5], [2, 0.35], [0.75, 0.25], [1.25, 0.25], [1.5, 0.15], [0.5, 0.1]] },
   v8f: { fire: 4, red: 19000, idle: 4000, norm: 0.1698, three: 0 },
 };
 
@@ -554,6 +565,8 @@ class V10Shaper extends AudioWorkletProcessor {
     const o = (options && options.processorOptions) || {};
     this.FIRE = o.fire || 5;
     this.BURBLE = o.burble || 0;
+    this.RASP = o.rasp || 0;
+    this.BRAP = o.brap || 0;
     this.ISPAN = o.idleSpan || 0.26;   // (how far over idle the idle's own balance of notes fades out)
     this.RED = o.red || 19200;
     this.CLEAN = !!o.clean;   // (the V10's and V12's approved clean voices: no squashing anywhere; the others as they were)
@@ -799,6 +812,11 @@ class V10Shaper extends AudioWorkletProcessor {
           const B = this.BURBLE * (0.55 + 0.45 * (1 - load)) * (1 - 0.4 * hi);
           if (B && !this.cylG) this.cylG = Array.from({ length: this.FIRE * 2 }, () => (Math.random() * 2 - 1));
           this.fireG = (1 + (B ? this.cylG[((fi % (this.FIRE * 2)) + this.FIRE * 2) % (this.FIRE * 2)] * B : 0)) * (1 + (Math.random() + Math.random() - 1) * (0.13 + B * 0.5)); }
+        if (this.BRAP && fi !== this.brapFi) { this.brapFi = fi;
+          // (a rotary's idle: brap, brap: a run of firings, then a few that barely go off, over and over, ragged)
+          if (!(this.brapLeft > 0)) { this.brapOn = !this.brapOn; this.brapLeft = this.brapOn ? 14 + Math.floor(Math.random() * 9) : 6 + Math.floor(Math.random() * 5); }   // (about five braps a second at idle, as the real engine)
+          this.brapLeft--;
+          const q = this.BRAP * idleness; this.fireG *= this.brapOn ? 1 + 0.3 * q : 1 - 0.45 * q; }
         this.fireNow = (this.fireNow ?? 1) + ((this.fireG ?? 1) - (this.fireNow ?? 1)) * 0.02;
         const v = (this.hpY * this.NORM * 0.3) * (1 + 0.45 * (1 - load) * hi) * this.fireNow * (1 - 0.5 * idleness), a = Math.abs(v);   // (the idle held back, so the engine pulling is the loud part)
         if (!this.la) { this.la = new Float32Array(144); this.lw = 0; }
@@ -806,7 +824,8 @@ class V10Shaper extends AudioWorkletProcessor {
         this.pk = Math.max(a, (this.pk || 0) * 0.99985);
         const want = Math.min(1, 0.92 / (this.pk + 1e-6));
         this.gr = (this.gr ?? 0.3) + (want - (this.gr ?? 0.3)) * (want < (this.gr ?? 0.3) ? 0.05 : 0.0004);
-        out[n] = Math.max(-0.99, Math.min(0.99, late * this.gr)); }
+        // (rasp: a V8's and a rotary's edge, the loud parts of each wave rounded off a little harder)
+        out[n] = this.RASP ? Math.tanh(late * this.gr * this.RASP) / Math.tanh(this.RASP) * 0.92 : Math.max(-0.99, Math.min(0.99, late * this.gr)); }
     }
     for (let ch = 1; ch < outputs[0].length; ch++) outputs[0][ch].set(out);
     return true;

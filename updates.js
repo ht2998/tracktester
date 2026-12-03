@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 196;
+export const BUILD = 197;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -32,6 +32,7 @@ export const UPDATES = [
       ['A new car: the TTJ-90', 'The 1990 all-aluminium mid-engined coupe: a 3.0 V6 to 8,000 rpm behind you, five gears, pop-up lights that swing up when you turn the lights on, and a cabin of its own: the low flat dash, the hooded dials, the wide console with the lever and the handbrake', 'new'],
       ['A new car: the TTJ-00', 'The 1999 roadster, top down: a 2.0 four screaming to 9,000 rpm, six gears, the driver in its own seat at its own wheel, changing gear and pulling the handbrake by hand', 'new'],
       ['The V6\'s own voice', 'The TTJ-90\'s V6 tuned against real onboard and pit recordings: the firing note with the notes under it, a hard edge an octave and a fifth above, a low hum from the crank, a lumpy burble at a quick idle, and a slower spike off the line', 'new'],
+      ['The V8 and the four-rotor', 'The TTF-12\'s 2.4 V8 and the TTP-91\'s four-rotor get their own voices, tuned against real recordings: the V8\'s two octaves with its rasp; the rotary\'s wail, its two notes an octave apart, and its brap-brap idle', 'new'],
       ['Real sparks', 'Sparks are now fast white-hot streaks that skip off the road and burn out in a moment, not glowing balls lying on the ground', 'new'],
       ['Boards that tumble', 'Hit a brake board and it flies off spinning, lands on a corner or an edge and rolls or slides to a stop the way a real one would', 'new'],
     ],
