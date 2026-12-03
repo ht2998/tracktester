@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 191;
+const BUILD = 192;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2434,7 +2434,7 @@ function panelBox(m, orig) {
   const sx = m.scale.x || 1, sy = m.scale.y || 1, sz = m.scale.z || 1;
   b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (let i = 0; i < orig.length; i += 3) {
-    const x = m.position.x + orig[i] * sx, y = m.position.y + orig[i + 1] * sy, z = m.position.z + orig[i + 2] * sz;
+    const co = m.userData.carOffset, x = m.position.x + (co ? co.x : 0) + orig[i] * sx, y = m.position.y + (co ? co.y : 0) + orig[i + 1] * sy, z = m.position.z + (co ? co.z : 0) + orig[i + 2] * sz;
     if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z;
     if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z;
   }
@@ -2500,9 +2500,11 @@ function reshapeBody(reach) {
     if (!orig) { orig = Float32Array.from(pos.array); bodyOriginals.set(m, orig); }
     if (reach) { const b = panelBox(m, orig); if (b[3] < reach[0] || b[0] > reach[3] || b[4] < reach[1] || b[1] > reach[4] || b[5] < reach[2] || b[2] > reach[5]) continue; }
     const a = pos.array, sx = m.scale.x || 1, sy = m.scale.y || 1, sz = m.scale.z || 1;
+    // (a part hung on something inside the car, a pop-up's lid or lamp: where it sits in the car's own frame)
+    const co = m.userData.carOffset, ox = m.position.x + (co ? co.x : 0), oy = m.position.y + (co ? co.y : 0), oz = m.position.z + (co ? co.z : 0);
     for (let i = 0; i < pos.count; i++) {
       const lx = orig[i * 3], ly = orig[i * 3 + 1], lz = orig[i * 3 + 2];
-      dentOffset(m.position.x + lx * sx, m.position.y + ly * sy, m.position.z + lz * sz, _off);
+      dentOffset(ox + lx * sx, oy + ly * sy, oz + lz * sz, _off);
       a[i * 3] = lx + _off.x / sx; a[i * 3 + 1] = ly + _off.y / sy; a[i * 3 + 2] = lz + _off.z / sz;
     }
     pos.needsUpdate = true;

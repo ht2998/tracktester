@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 172;
+export const BUILD = 173;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3881,6 +3881,7 @@ export function buildR90Body(car, addPanel) {
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (mat === MAT.lamp) { m.userData.lens = true; lamps[side].add(m); } else pv.add(m);
+        m.userData.carOffset = pv.position.clone(); addPanel(m);   // (crushed with the front round it: lid, housing and lamp alike)
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2;
         if (mat !== MAT.blue) addPanel(m); }   // (every part of it dents in a crash: bumper, grille, lights, glass, trim; not only the paint)
     }
