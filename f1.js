@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 182;
+export const BUILD = 183;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4045,11 +4045,11 @@ export function buildR91Body(car, addPanel) {
     mirror: new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
-  // THE POP-UPS: a pivot each at the back top edge of its lid; tipped up a little over a third of a
-  // right angle, the lamp's face then looks straight down the road
+  // THE POP-UPS: a pivot each at the back top edge of its lid; tipped up as far as they go (about 26
+  // degrees) with the bottom of each unit still down in its hole: no gap under it
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.63; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.45; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r91.bin').then((r) => r.arrayBuffer()).then((buf) => {
