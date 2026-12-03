@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 30;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -29,9 +29,11 @@ const VOICES = {
   // (the 3.5 V12, rebuilt from its notes: the firing note, the octave
   // below from one bank, the fifth above (the V12's wail), the octave
   // above (the shriek) and the fifth below (warmth))
-  v12: { fire: 6, red: 16000, idle: 4000, norm: 3.4, rest: 0.075,
-    mix: [[1, 0.39], [0.5, 0.29], [1.5, 0.295], [2, 0.085], [0.6667, 0.07]],
-    idleMix: [[1, 0.33], [0.5, 0.5], [1.5, 0.135], [2, 0.03], [0.6667, 0.205]] },
+  v12: { fire: 6, red: 16000, idle: 4000, norm: 3.4, rest: 0.075, clean: true,
+    // (tuned against real mid-90s V12 recordings: at speed the fifth below the firing note (4x the crank)
+    // strong under it and its octave above (12x) ringing over it; the idle led by 2x, 3x and 4x the crank)
+    mix: [[1, 0.36], [0.6667, 0.3], [0.5, 0.2], [2, 0.14], [1.5, 0.12], [0.3333, 0.12], [0.1667, 0.08]],
+    idleMix: [[1, 0.3], [0.6667, 0.75], [0.5, 0.3], [0.3333, 0.32], [0.1667, 0.55], [1.5, 0.03], [2, 0.03]] },
   v8f: { fire: 4, red: 19000, idle: 4000, norm: 0.1698, three: 0 },
 };
 
@@ -545,7 +547,7 @@ class V10Shaper extends AudioWorkletProcessor {
     const o = (options && options.processorOptions) || {};
     this.FIRE = o.fire || 5;
     this.RED = o.red || 19200;
-    this.CLEAN = !!o.clean;   // (the V10's approved clean voice: no squashing anywhere; the others as they were)
+    this.CLEAN = !!o.clean;   // (the V10's and V12's approved clean voices: no squashing anywhere; the others as they were)
     this.IDLE = o.idle || 4000;
     this.NORM = o.norm || 0.2023;
     this.THREE = o.three ?? 0.12;     // (the touch of 3x the crank in the chord: none on a flat-plane V8, just its octaves)
@@ -614,9 +616,9 @@ class V10Shaper extends AudioWorkletProcessor {
         const high = m.r >= 1;      // (the scream and the sizzle; the rumble and the harmony are the low ones)
         const dirW = high ? 1 + 0.25 * behind * (m.r > 1 ? 1.4 : 1) - 0.5 * front * (m.r > 1 ? 1.2 : 1) : 1 - 0.2 * behind + 0.3 * front;
         const farW = !this.CLEAN ? Math.exp(-far * (m.r > 1 ? 2.2 : high ? 1.3 : 0.25))
-          : m.r > 1 ? Math.exp(-far * 3) : high ? Math.exp(-far * 1.8) : m.r > 0.45 ? Math.exp(-far * 0.6) : Math.exp(far * 0.9);   // (far off: the air soaks up the high notes; the low drone carries)
+          : m.r > 1 ? Math.exp(-far * 9) : high ? Math.exp(-far * 6) : m.r > 0.45 ? Math.exp(-far * 3) : Math.exp(far * 1.2);   // (far off only the low notes; the higher ones come in as it nears, and go first as it leaves)   // (far off: the air soaks up the high notes; the low drone carries)
         // (the crank notes, under the rest: strong low in the revs, fading as the scream takes over at the top)
-        const lowW = this.CLEAN && m.r <= 0.4 ? 0.55 + 2.7 * Math.pow(Math.max(0, 1 - rpm / RED), 1.3) : 1;
+        const lowW = this.CLEAN && m.r <= 0.4 ? 0.8 + 3.4 * Math.pow(Math.max(0, 1 - rpm / RED), 1.3) : 1;
         m.wWant = dirW * farW * lowW;
         m.w = m.w ?? m.wWant;
       }
@@ -682,7 +684,7 @@ class V10Shaper extends AudioWorkletProcessor {
           m.w += (m.wWant - m.w) * 0.0005;               // (smoothly, as you move round)
           const b = this.run(m.f2, this.run(m.f1, y));
           m.lvl += (b * b - m.lvl) * 0.0008;
-          m.d += (Math.random() - 0.5) * 0.004;
+          m.d += (Math.random() - 0.5) * (this.CLEAN ? 0.012 : 0.004);   // (clean: a little more wander, no two cycles alike)
           const tone = Math.sin(m.r * this.FIRE * P + m.d);
           const part = 0.55 * b / (Math.sqrt(m.lvl) + 1e-6) * Math.SQRT1_2 + 0.45 * tone;
           // (in a blip: hollow, the sharp top notes held back)
@@ -779,7 +781,12 @@ class V10Shaper extends AudioWorkletProcessor {
       else { // (loud and clean: a smooth hand on the volume, not a squash. It looks 3 ms ahead (the sound held back
         // that long), turns the whole sound down a little before the loudest moments and lets go slowly, so
         // the waves keep their round shape and nothing crackles. Off the throttle high up, a bit louder)
-        const v = this.hpY * this.NORM * 0.3 * (1 + 0.45 * (1 - load) * hi), a = Math.abs(v);
+        // (no two firings the same: each one a touch louder or softer than the last, eased in over a
+        // millisecond so there's no click)
+        const fi = Math.floor(this.ph * this.FIRE);
+        if (fi !== this.lastFire) { this.lastFire = fi; this.fireG = 1 + (Math.random() + Math.random() - 1) * 0.13; }
+        this.fireNow = (this.fireNow ?? 1) + ((this.fireG ?? 1) - (this.fireNow ?? 1)) * 0.02;
+        const v = (this.hpY * this.NORM * 0.3) * (1 + 0.45 * (1 - load) * hi) * this.fireNow * (1 - 0.5 * idleness), a = Math.abs(v);   // (the idle held back, so the engine pulling is the loud part)
         if (!this.la) { this.la = new Float32Array(144); this.lw = 0; }
         const late = this.la[this.lw]; this.la[this.lw] = v; this.lw = (this.lw + 1) % 144;
         this.pk = Math.max(a, (this.pk || 0) * 0.99985);

@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 193;
+export const BUILD = 194;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 151, date: '3 Dec 2026', title: 'The V12, retuned',
+    items: [
+      ['The V12 cleaned up', 'The 3.5 V12 gets the same treatment as the V10: no more rasp, its notes kept round, tuned against real mid-90s V12 recordings onboard, in the pits and from the trackside', 'new'],
+      ['Its own chord', 'At speed the firing note with the fifth below it underneath and its octave ringing on top; at idle the low crank notes leading, as the real car', 'new'],
+      ['Alive, not perfect', 'In both the V10 and the V12 no two firings are quite the same: each a touch louder or softer than the last, the notes wandering a little', 'new'],
+      ['More body', 'The low crank notes are stronger at every rev, the idle a little quieter so the engine pulling is the loud part, and in a flyby you hear the low notes first, the high ones coming in as it nears and going first as it leaves', 'new'],
+    ],
+  },
   {
     id: 150, date: '2 Dec 2026', title: 'The V10, retuned',
     items: [
