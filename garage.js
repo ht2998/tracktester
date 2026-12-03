@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 62;
+export const BUILD = 63;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -149,6 +149,7 @@ export const SECTIONS = [
       C('TTJ-93', 1993, 'Twin-turbo straight-six coupé'),
       C('TTJ-97', 1997, 'High-revving hatch, the red badge'),
       C('TTJ-99', 1999, 'Twin-turbo straight-six, 4WD'),
+      C('TTJ-00', 1999, 'High-revving roadster: 9,000 rpm, top down', 'r99'),
       C('TTJ-01', 2001, 'Rear-drive turbo four coupé'),
       C('TTJ-10', 2010, 'V10 supercar, the sound'),
     ] },
@@ -185,6 +186,7 @@ export const CAR_INFO = {
   p70: { name: 'TTP-70', year: 1970, cat: 'Prototype', drive: 'Rear-wheel drive' },
   p91: { name: 'TTP-91', year: 1991, cat: 'Prototype', drive: 'Rear-wheel drive' },
   r90: { name: 'TTJ-89', year: 1989, cat: 'Road', drive: 'Rear-wheel drive (mid-engined)' },
+  r99: { name: 'TTJ-00', year: 1999, cat: 'Road', drive: 'Rear-wheel drive (front-mid engine)' },
   caterham: { name: 'Caterham Seven', year: 2015, cat: 'Road', drive: 'Rear-wheel drive' },
 };
 
