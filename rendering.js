@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 192;
+const BUILD = 193;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2528,8 +2528,6 @@ function reshapeBody(reach) {
     // (where it sits in the car: a pop-up's lamp hangs on its pivot, so that's where the dent's felt)
     const pv = m.parent?.userData?.up !== undefined ? m.parent : null, at = pv ? pv.position : m.userData.base;
     const side = i === 0 ? -1 : 1, n = Math.min(0.4, dentOffset(at.x, at.y, at.z, _off).length());
-    // (a pop-up crushed with the front round it: pushed in where the body is, and squashed)
-    if (pv) { pv.userData.base ??= pv.position.clone(); pv.position.copy(pv.userData.base).add(_off); pv.scale.set(1, Math.max(0.55, 1 - n * 1.2), Math.max(0.5, 1 - n * 1.4)); }
     m.userData.rot0 ??= m.rotation.clone();
     m.rotation.set(m.userData.rot0.x + n * (0.9 + 0.6 * side), m.userData.rot0.y + n * 1.4 * side, m.userData.rot0.z + n * 0.5 * side);
     lampDamage(m, n);
