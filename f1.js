@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 176;
+export const BUILD = 178;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -503,9 +503,9 @@ export const R99_CAR = {
   body: 'r99',
   stockEngine: 'i4v',
   baseMass: 1330,
-  cgToFront: 1.2, cgToRear: 1.2,     // (50:50: the engine behind the front axle)
-  trackHalf: 0.76,
-  wheelRadius: 0.3,
+  cgToFront: 1.196, cgToRear: 1.196,  // (50:50: the engine behind the front axle; 2.39 m between the axles, as its model's tyres)
+  trackHalf: 0.746,
+  wheelRadius: 0.291,
   frontGrip: 1.02, rearGrip: 1.05,
   cgHeight: 0.43,
   drag: 0.36,
@@ -546,7 +546,7 @@ export const WHEEL_LAYOUT = {
   p70: [[0.78, 1.25, 0.3], [-0.78, 1.25, 0.3], [0.79, -1.05, 0.4], [-0.79, -1.05, 0.4]],
   p91: [[0.79, 1.3, 0.3], [-0.79, 1.3, 0.3], [0.77, -1.36, 0.36], [-0.77, -1.36, 0.36]],
   r90: [[0.735, 1.235, 0.205], [-0.735, 1.235, 0.205], [0.735, -1.235, 0.225], [-0.735, -1.235, 0.225]],
-  r99: [[0.76, 1.2, 0.225], [-0.76, 1.2, 0.225], [0.76, -1.2, 0.255], [-0.76, -1.2, 0.255]],
+  r99: [[0.733, 1.196, 0.205], [-0.733, 1.196, 0.205], [0.76, -1.196, 0.225], [-0.76, -1.196, 0.225]],   // (measured off its model's own tyres)
 };
 
 // ---------------------------------------------------------------------
@@ -3924,7 +3924,7 @@ export function buildR90Body(car, addPanel) {
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.3, 0.24, -2.1), MAT.exhaust);
   const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot,
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, helmetAt: [DX, 0.92, -0.22],
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
 // =====================================================================
@@ -3990,7 +3990,7 @@ export function buildR99Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
-    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake };
+    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45] };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body }[kind] || buildF1Body);
 
