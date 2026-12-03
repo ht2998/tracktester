@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 65;
+export const BUILD = 66;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -207,6 +207,7 @@ body.in-garage > *:not(#garage):not(#tune):not(#game):not(canvas):not(style):not
 #garage .g-sub { font-size: 13px; color: #aab2bd; margin-top: 6px; letter-spacing: 0.06em; }
 #garage .g-rule { width: 54px; height: 2px; background: #e5b53d; margin-top: 12px; }
 #garage .g-clear { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+#garage .g-pop.on { border-color: #e5b53d; color: #e5b53d; }
 #garage .g-clear input { width: 16px; height: 16px; accent-color: #e5b53d; margin: 0; }
 #garage .g-stats { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); width: 250px; pointer-events: auto;
   padding: 16px 18px; border-radius: 14px; background: rgba(14, 17, 22, 0.62); border: 1px solid rgba(255,255,255,0.08);
@@ -394,6 +395,12 @@ export class Garage {
     const box = this.root?.querySelector('.g-clear');
     if (box) { box.style.display = has ? '' : 'none'; box.querySelector('input').checked = !!wasClear; }
     if (wasClear) this.setClear(true);
+    // (its pop-up lights: the hinged units, and the lamps' glass that glows when they're up)
+    this.pops = []; this.popLens = [];
+    m.traverse((o) => { if (o.userData && typeof o.userData.up === 'number' && o.isGroup) this.pops.push(o); if (o.userData?.lens && o.material?.emissive) this.popLens.push(o.material); });
+    const pb = this.root?.querySelector('.g-pop');
+    if (pb) pb.style.display = this.pops.length ? '' : 'none';
+    for (const g of this.pops) { g.userData.up = this.popWant; g.rotation.x = -this.popWant * (g.userData.ang ?? 0.95); }
     if (keepView) return;                    // (the camera stays where it was)
     // the car's length decides how far back the camera stands
     const b = new THREE.Box3().setFromObject(m);
@@ -494,7 +501,7 @@ export class Garage {
       <div class="g-title"><div class="g-eyebrow">GARAGE</div><div class="g-name"></div><div class="g-sub"></div><div class="g-rule"></div></div>
       <div class="g-stats"></div>
       <div class="g-hint">DRAG TO LOOK AROUND</div>
-      <div class="g-bar"><label class="g-btn g-clear"><input type="checkbox"> Clear</label><span class="g-mid"><button class="g-btn g-tune" type="button">${TUNE_ICON}Tuning</button><button class="g-btn g-change" type="button">${KEY_ICON}Change car</button></span><button class="g-btn go g-drive" type="button">Drive &#9656;</button></div>
+      <div class="g-bar"><label class="g-btn g-clear"><input type="checkbox"> Clear</label><button class="g-btn g-pop" type="button" title="Lights up or down (G)">Lights</button><span class="g-mid"><button class="g-btn g-tune" type="button">${TUNE_ICON}Tuning</button><button class="g-btn g-change" type="button">${KEY_ICON}Change car</button></span><button class="g-btn go g-drive" type="button">Drive &#9656;</button></div>
       <div class="g-pick"><div class="g-pick-head"><h2>${KEY_ICON}Change car</h2><div class="g-tabs"></div><button class="g-close" type="button" aria-label="Close">&times;</button></div><div class="g-cats"></div></div>`;
     document.body.appendChild(root);
     root.querySelector('.g-change').addEventListener('click', () => this.openPicker());
@@ -503,6 +510,11 @@ export class Garage {
     const clear = root.querySelector('.g-clear input');
     clear.addEventListener('change', () => { this.setClear(clear.checked); clear.blur(); });
     root.querySelector('.g-drive').addEventListener('click', () => this.onDrive?.());
+    // THE POP-UP LIGHTS (a car that has them): up or down with the button, or G
+    this.popWant = 0;
+    const pop = root.querySelector('.g-pop');
+    pop.addEventListener('click', () => { this.togglePops(); pop.blur(); });
+    addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat && this.pops?.length && root.offsetParent !== null) this.togglePops(); });
     root.querySelector('.g-close').addEventListener('click', () => this.closePicker());
   }
 
@@ -637,6 +649,11 @@ export class Garage {
     this.controls.enabled = false;
   }
 
+  togglePops() {
+    this.popWant = this.popWant ? 0 : 1;
+    this.root.querySelector('.g-pop')?.classList.toggle('on', !!this.popWant);
+  }
+
   // firing up on being picked: "vroooom... vrooooooooom", then idle
   rev() {
     const t = this.time;
@@ -671,6 +688,12 @@ export class Garage {
       rpm: this.rpm, engineLoad: on ? 1 : 0.04, throttleAmount: on ? 1 : 0, boost: this.boost, onLimiter: false,
       shiftTimer: 0, engineDead: false, misfiring: false, knock: 0, fuel: 50, vx: 0, heading: 0,
     }, FAR);
+    // the pop-ups swinging up or down, the lamps lit as they come up
+    if (this.pops?.length) for (const g of this.pops) {
+      g.userData.up += (this.popWant - g.userData.up) * Math.min(1, dt * 3);
+      g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
+      for (const mt of this.popLens) mt.emissiveIntensity = 0.2 + 1.6 * g.userData.up;
+    }
     // the car rocks a touch on its springs as it revs (the engine's twist)
     if (this.model) this.model.rotation.z = on ? Math.sin(this.time * 40) * 0.0015 + 0.004 : this.model.rotation.z * 0.9;
     // fit the camera to the screen
