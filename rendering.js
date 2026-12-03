@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 202;
+const BUILD = 203;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4916,6 +4916,9 @@ function updateExplosion(dt) {
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
+  { const gz = carModel.car.userData.f1?.gauges;   // (the road car's own dials and warning lights)
+    if (gz) gz.update(dt, physics.stalled ? 0 : physics.rpm, physics.speedKmh, physics.fuelLevel ?? 1, physics.coolantTemp ?? 0.45,
+      { stalled: !!physics.stalled, oilLow: (physics.oilLevel ?? 1) < 0.3, hot: (physics.coolantTemp ?? 0) > 0.85, handbrake: !!input.handbrake }); }
   { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
 }
 // THE DRIVER GETS OUT, as a real one would. Three ways:

@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 183;
+export const BUILD = 184;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4090,15 +4090,71 @@ export function buildR91Body(car, addPanel) {
   // side by side, small gauges either side
   cab(new THREE.BoxGeometry(0.46, 0.035, 0.2).translate(DX, 0.81, 0.6), C.dash);
   for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.08, 0.18).translate(DX + sx * 0.215, 0.77, 0.6), C.dash);
-  const facePlane = cab(new THREE.BoxGeometry(0.42, 0.09, 0.01).rotateX(-0.25).translate(DX, 0.75, 0.66), C.face);
-  for (const [x, r] of [[-0.075, 0.042], [0.075, 0.042], [-0.17, 0.022], [0.17, 0.022]]) {
-    cab(new THREE.CylinderGeometry(r, r, 0.006, 20).rotateX(Math.PI / 2 - 0.25).translate(DX + x, 0.752, 0.654), C.dial);
-    cab(new THREE.TorusGeometry(r, 0.004, 4, 20).rotateX(-0.25).translate(DX + x, 0.752, 0.652), C.bezel); }
+  cab(new THREE.BoxGeometry(0.42, 0.09, 0.01).rotateX(-0.25).translate(DX, 0.75, 0.66), C.face);
+  // THE INSTRUMENTS, working: each dial its printed face (scale, numbers, red zone) and a needle turned by
+  // the revs, the speed, the fuel and the heat; the warning lights in a row under them, lit while the
+  // engine's off or in trouble. The face tilted back to him, as the panel
+  const dialFace = (draw) => {
+    if (typeof document === 'undefined') return C.dial;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, 256, 256); g.translate(128, 128); draw(g);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 });
+  };
+  const A0 = -Math.PI * 0.75, A1 = Math.PI * 0.75;   // (each scale's sweep: 7 o'clock round to 5 o'clock)
+  const scale = (g, n, label, red) => {   // (n big marks, labelled; a red arc from 'red' (0-1) on)
+    g.lineCap = 'butt';
+    if (red != null) { g.strokeStyle = '#d4231b'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 104, A0 + (A1 - A0) * red - Math.PI / 2, A1 - Math.PI / 2); g.stroke(); }
+    for (let k = 0; k <= n * 2; k++) { const a = A0 + (A1 - A0) * k / (n * 2) - Math.PI / 2, big = k % 2 === 0;
+      g.strokeStyle = '#f2f2ea'; g.lineWidth = big ? 5 : 2.5; g.beginPath(); g.moveTo(Math.cos(a) * (big ? 86 : 94), Math.sin(a) * (big ? 86 : 94)); g.lineTo(Math.cos(a) * 110, Math.sin(a) * 110); g.stroke();
+      if (big && label) { g.fillStyle = '#f2f2ea'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label(k / 2), Math.cos(a) * 64, Math.sin(a) * 64); } }
+  };
+  const caption = (g, t, y = 40) => { g.fillStyle = '#c9c9c0'; g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText(t, 0, y); };
+  const FACES = [
+    dialFace((g) => { scale(g, 8, (k) => String(k), 7.5 / 8); caption(g, 'x1000 r/min'); }),           // (the rev counter: red from 7,500)
+    dialFace((g) => { scale(g, 14, (k) => (k % 2 ? '' : String(k * 20))); caption(g, 'km/h'); }),       // (the speedo: to 280)
+    dialFace((g) => { scale(g, 2, (k) => ['E', '½', 'F'][k], null); caption(g, 'FUEL', 50); }),
+    dialFace((g) => { scale(g, 2, (k) => ['C', '', 'H'][k], 0.85); caption(g, 'TEMP', 50); }),
+  ];
+  const needles = [];
+  const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
+  [[-0.075, 0.042], [0.075, 0.042], [-0.17, 0.022], [0.17, 0.022]].forEach(([x, r], k) => {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 32), FACES[k]); face.rotation.x = -0.25; face.position.set(DX + x, 0.752, 0.6545); face.rotation.y = Math.PI; car.add(face);
+    cab(new THREE.TorusGeometry(r, 0.004, 4, 20).rotateX(-0.25).translate(DX + x, 0.752, 0.652), C.bezel);
+    // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
+    const piv = new THREE.Group(); piv.position.set(DX + x, 0.752, 0.6525); piv.rotation.set(-0.25, Math.PI, 0); car.add(piv);
+    const spin = new THREE.Group(); piv.add(spin);
+    const nd = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.0015).translate(0, r * 0.4, 0), needleMat); spin.add(nd);
+    spin.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 12).rotateX(Math.PI / 2), C.bezel));
+    needles.push(spin);
+  });
+  // (the warning lights: battery, oil, temperature, handbrake; dim unless lit)
+  const warn = ['#ff2a1a', '#ff2a1a', '#ff2a1a', '#ff2a1a'].map((c, k) => {
+    const m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: c, emissiveIntensity: 0, roughness: 0.4 });
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(-0.25).translate(DX - 0.045 + k * 0.03, 0.712, 0.664), m); car.add(w); return m; });
+  const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
+  const needleEase = [0, 0, 0, 0];
+  const gauges = { update(dt, rpm, kmh, fuel, temp, { stalled = false, oilLow = false, hot = false, handbrake = false } = {}) {
+    const want = [rpm / 8000, kmh / 280, fuel, temp];
+    want.forEach((w, k) => { needleEase[k] += (w - needleEase[k]) * Math.min(1, dt * (k < 2 ? 14 : 2)); needles[k].rotation.z = -toA(needleEase[k]); });
+    const lit = [stalled, stalled || oilLow, hot, handbrake];
+    lit.forEach((on, k) => { warn[k].emissiveIntensity = on ? 1.6 : 0; });
+  } };
   // the console: wide, from the dash back between the seats; the radio and the climate in its face
   cab(new THREE.BoxGeometry(0.26, 0.3, 1.05).translate(0, 0.28, 0.2), C.dash);
   cab(new THREE.BoxGeometry(0.26, 0.28, 0.1).rotateX(0.5).translate(0, 0.5, 0.62), C.dash);
   cab(new THREE.BoxGeometry(0.18, 0.05, 0.01).rotateX(0.5).translate(0, 0.52, 0.575), C.face);
-  cab(new THREE.BoxGeometry(0.22, 0.03, 0.5).translate(0, 0.445, -0.25), C.hide);                  // (the armrest lid between the seats)
+  cab(new THREE.BoxGeometry(0.22, 0.03, 0.5).translate(0, 0.445, -0.25), C.hide);
+  // (the radio: a slot and two knobs; the climate under it: three knobs; in the console's sloping face)
+  cab(new THREE.BoxGeometry(0.15, 0.008, 0.004).rotateX(0.5).translate(0, 0.548, 0.592), C.bezel);
+  for (const x of [-0.06, 0.06]) cab(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12).rotateX(Math.PI / 2 + 0.5).translate(x, 0.53, 0.6), C.bezel);
+  for (const x of [-0.055, 0, 0.055]) cab(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 14).rotateX(Math.PI / 2 + 0.5).translate(x, 0.47, 0.64), C.hide);
+  // (the air vents: a pair at each end of the dash and one each side of the binnacle, slatted)
+  for (const x of [-0.66, -0.12, 0.12, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.66, 0.565), C.face);
+    for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.645 + k * 0.01, 0.56), C.bezel); }
+  // (the switches: a row on the binnacle's sides, the lights on the left, the wipers on the right; the hazard button on top)
+  for (const sx of [1, -1]) for (let k = 0; k < 3; k++) cab(new THREE.BoxGeometry(0.012, 0.016, 0.01).translate(DX + sx * 0.25, 0.73 + k * 0.022, 0.6), C.hide);
+  cab(new THREE.BoxGeometry(0.025, 0.012, 0.025).translate(0, 0.765, 0.7), new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.5 }));                  // (the armrest lid between the seats)
   // the doors' cards: a pull and an armrest each
   for (const s of [1, -1]) {
     cab(new THREE.BoxGeometry(0.04, 0.5, 1.2).translate(s * 0.76, 0.42, 0.2), C.dash);
@@ -4123,7 +4179,7 @@ export function buildR91Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
-    handbrake: hbrake, helmetAt: HA, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);
 
