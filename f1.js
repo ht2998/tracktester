@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 184;
+export const BUILD = 185;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4531,7 +4531,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     // leather rim about 37 cm across, four broad spokes, the big padded boss in the middle
     const leather = new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.75 });
     add(new THREE.TorusGeometry(0.185, 0.017, 10, 44).translate(0, 0, -0.03), leather, wheel);
-    for (const [a, w] of [[0.2, 0.05], [Math.PI - 0.2, 0.05], [-Math.PI / 2 - 0.45, 0.045], [-Math.PI / 2 + 0.45, 0.045]]) {
+    for (const [a, w] of [[0, 0.05], [Math.PI, 0.05], [-Math.PI / 2 - 0.45, 0.045], [-Math.PI / 2 + 0.45, 0.045]]) {
       const sp = add(new THREE.BoxGeometry(0.12, w, 0.018), leather, wheel); sp.position.set(Math.cos(a) * 0.12, Math.sin(a) * 0.12, -0.022); sp.rotation.z = a; }
     add(new THREE.BoxGeometry(0.15, 0.11, 0.05).translate(0, 0.005, -0.03), leather, wheel);                 // (the boss)
     add(new THREE.CapsuleGeometry(0.045, 0.06, 4, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.4).translate(0, 0.005, -0.055), leather, wheel);   // (its padded face)
