@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 205;
+const BUILD = 206;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -965,6 +965,7 @@ function buildCar() {
     car.add(beam, beam.target, beam2, beam2.target);
     tailLens = body.rainMat;                                                 // the rain light does the braking and lights glow
     car.userData.f1 = body;
+    if (body.helmet?.length) fitHelmet(body.helmet);
   } else {
     // --- Main body tub: a solid lower half, then an open-topped cockpit with
     // a footwell running forward under the scuttle (the seats, pedals and
@@ -6445,3 +6446,33 @@ renderer.setAnimationLoop(() => {
   godRays.render(sky.rays);
   renderSightInset();
 });
+
+// THE DRIVER'S HELMET: a full racing helmet (helmet.bin, from a Sketchfab Standard model: its scoop over
+// the visor and its printed logo taken out), white, put where each car's round stand-in helmet was, the
+// same size, facing forward; the stand-in's shell, visor and stripe meshes take its shell, visor and dark
+// parts, so everything that moves or hides the helmet (his head turning, the cockpit view, getting out)
+// works the same
+let helmetGeo = null;
+const helmetLoad = typeof fetch !== 'undefined' ? fetch('helmet.bin').then((r) => r.arrayBuffer()).then((buf) => {
+  const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
+  helmetGeo = {};
+  for (const p of hdr.parts) {
+    const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+    for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
+    helmetGeo[p.k] = g;
+  }
+  return helmetGeo;
+}).catch(() => null) : Promise.resolve(null);
+function fitHelmet(H) {
+  helmetLoad.then((G) => {
+    if (!G || !H[0]?.geometry) return;
+    H[0].geometry.computeBoundingBox(); const b = H[0].geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), k = (b.max.x - b.min.x) / 0.27;
+    const put = (m, g) => { if (!m || !g) return; m.geometry = g.clone().scale(k, k, k).translate(c.x, c.y, c.z); m.visible = m.visible; };
+    put(H[0], G.shell); if (H[0].material?.color) H[0].material.color.set(0xf4f4f0);
+    put(H[1], G.visor); if (H[1]) H[1].material = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0.85 });
+    if (H[2]) { put(H[2], G.dark); H[2].material = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2 }); }
+    headG.pivot = null;   // (his neck found again on the new helmet)
+  });
+}
