@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 165;
+export const BUILD = 166;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3853,6 +3853,9 @@ export function buildR90Body(car, addPanel) {
     return m;
   };
   // THE POP-UPS: a pivot each at the back edge of its lid; the lid, housing and lamp hung on it
+  // (its own steering wheel, turned about its column by the steering: see rendering)
+  const steer = new THREE.Group(); steer.position.set(-0.357, 0.753, 0.301); car.add(steer);
+  const steerAxis = new THREE.Vector3(0, -0.26, 0.966).normalize();
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; car.add(pivot); popups.push(pivot);
@@ -3869,6 +3872,7 @@ export function buildR90Body(car, addPanel) {
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
       const [kind, pop] = p.k.split('|');
       const mat = pop && kind === 'glass' ? MAT.lamp : byKind[kind] || MAT.carbon;
+      if (pop === 'wheel') { g.translate(-steer.position.x, -steer.position.y, -steer.position.z); const m = new THREE.Mesh(g, mat); m.castShadow = true; steer.add(m); continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
@@ -3877,8 +3881,8 @@ export function buildR90Body(car, addPanel) {
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
     }
   }).catch(() => { /* (no body: the file didn't load) */ });
-  // HIM, on the left, at the model's wheel
-  const DX = 0.375;
+  // HIM, on the right (the model mirrored), in its seat at its wheel
+  const DX = -0.357;
   const driver = new THREE.Group(); car.add(driver);
   const dAdd = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; driver.add(m); return m; };
   dAdd(new THREE.CapsuleGeometry(0.15, 0.14, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.75, 0.8).translate(DX, 0.62, -0.2), MAT.suit);
@@ -3896,7 +3900,7 @@ export function buildR90Body(car, addPanel) {
   // THE ENGINE (for the Garage's Clear): the turbo four across the car behind the seats
   const engine = vEngineBay({ cyl: 4, vDeg: 0, z0: -0.75, z1: -1.15, cy: 0.45, cam: 0x8a8d92 }); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups,
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis },
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body }[kind] || buildF1Body);
@@ -4161,7 +4165,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4264,6 +4268,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     for (const sx of [1, -1]) paddleMeshes.push(add(new THREE.BoxGeometry(0.05, 0.04, 0.005).translate(sx * 0.07, 0.03, 0.02), M.steel, wheel));
     paddleMeshes.forEach((m) => { m.visible = paddles; });
   }
+  if (hideWheel) wheel.traverse((o) => { if (o.isMesh) o.visible = false; });   // (the model's own wheel is used: ours stays only for his hands to hold)
   // the screen, on the wheel itself (facing him)
   const screen = wheelStyle === 'screen' ? add(new THREE.PlaneGeometry(0.1, 0.0375).scale(0.9, 1.4, 1), new THREE.MeshBasicMaterial({ map: tex }), wheel)
     : add(new THREE.PlaneGeometry(0.1, 0.0375), new THREE.MeshBasicMaterial({ map: tex }));
@@ -4390,6 +4395,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   return {
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
+    wheelAngle: () => wheelAngle,                  // (how far it's turned: a car using its model's own wheel turns that by it)
     driverParts: [chest, back, neck, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
