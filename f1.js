@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 170;
+export const BUILD = 171;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3856,7 +3856,8 @@ export function buildR90Body(car, addPanel) {
   // (its own steering wheel, turned about its column by the steering: see rendering)
   const steer = new THREE.Group(); steer.position.set(-0.3723, 0.78, 0.2851)   /* (the middle of its rim, fitted to the rim itself) */; car.add(steer);
   const steerAxis = new THREE.Vector3(0, -0.2948, 0.9556).normalize();   // (square to the rim)
-  const shifter = new THREE.Group(); car.add(shifter);   // (its gear knob, in the middle: moved with his hand's lever, see rendering)
+  const shifter = new THREE.Group(); car.add(shifter);
+  const boot = { mesh: null, orig: null, pivot: new THREE.Vector3(-0.014, 0.505, 0.235), top: 0.59 };   // (the lever's cloth boot: its foot fixed, its top bent with the lever)   // (its gear knob, in the middle: moved with his hand's lever, see rendering)
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; car.add(pivot); popups.push(pivot);
@@ -3873,6 +3874,7 @@ export function buildR90Body(car, addPanel) {
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
       const [kind, pop] = p.k.split('|');
       const mat = pop && kind === 'glass' ? MAT.lamp : byKind[kind] || MAT.carbon;
+      if (pop === 'boot') { const m = new THREE.Mesh(g, mat); m.castShadow = true; car.add(m); boot.mesh = m; boot.orig = Float32Array.from(g.attributes.position.array); continue; }
       if (pop === 'shift') { const m = new THREE.Mesh(g, mat); m.castShadow = true; shifter.add(m); continue; }
       if (pop === 'wheel') { g.translate(-steer.position.x, -steer.position.y, -steer.position.z); const m = new THREE.Mesh(g, mat); m.castShadow = true; steer.add(m); continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
@@ -3898,7 +3900,7 @@ export function buildR90Body(car, addPanel) {
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.3, 0.24, -2.1), MAT.exhaust);
   const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter,
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot,
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body }[kind] || buildF1Body);
@@ -4275,7 +4277,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // the gear lever on the right (sequential: pull back to change up, push to change down)
   const lever = new THREE.Group();
   lever.position.set(-0.2, 0.42, 0.3);
-  if (leverAt) lever.position.copy(leverAt);   // (a road car's lever: in the middle of the car, on the tunnel)
+  if (leverAt) { lever.position.copy(leverAt); lever.scale.y = 0.6; }   // (a road car's lever: in the middle of the car, on the tunnel, its knob as low as the model's)
   const LH = lever.position.x > 0 ? 1 : 0;       // (the hand that goes to it: the one on its side)
   group.add(lever);
   // (the five-speed cars: an open metal gate, its H cut right through, a chrome rod and a turned

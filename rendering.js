@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 190;
+const BUILD = 191;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1230,7 +1230,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.14, 0.4) : null, gated: IS_F72 || IS_F76 || IS_R90, wheelStyle: IS_R90 ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_R90, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : null, gated: IS_F72 || IS_F76 || IS_R90, wheelStyle: IS_R90 ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_R90, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_R90 && f1Cockpit) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }   // (the model's own gear knob, moved by his hand through the gears)
@@ -4855,7 +4855,9 @@ function updateExplosion(dt) {
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
       const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
-      if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
+      // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
+      if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
+      if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   { const fan = carModel.car.userData.f1?.fan; if (fan) { fan.rotation.z += (heavyMode ? 0 : physics.rpm) * 0.042 * dt; fanBlow(dt); } }
 }
 // THE DRIVER GETS OUT, as a real one would. Three ways:
@@ -6195,6 +6197,11 @@ renderer.setAnimationLoop(() => {
     }
     F.exhaustMat.emissiveIntensity = Math.max(0, physics.rpm / physics.spec.redline - 0.55) * 3 * (0.5 + (physics.boost || 0));
     updateDas(dt, input);
+    { const bt = carModel.car.userData.f1?.boot;   // (the lever's boot bent with it: each point turned with the lever as far as it is up the boot)
+      if (bt?.mesh && f1Cockpit.lever) { const q = f1Cockpit.lever.quaternion, key = q.x * 1e4 + q.z * 1e2;
+        if (key !== bt.key) { bt.key = key; const P = bt.mesh.geometry.attributes.position, o = bt.orig, pv = bt.pivot, h = bt.top - pv.y, v = new THREE.Vector3(), w = new THREE.Vector3();
+          for (let i = 0; i < P.count; i++) { v.set(o[i * 3] - pv.x, o[i * 3 + 1] - pv.y, o[i * 3 + 2] - pv.z); const k = Math.max(0, Math.min(1, v.y / h)); w.copy(v).applyQuaternion(q); v.lerp(w, k); P.setXYZ(i, v.x + pv.x, v.y + pv.y, v.z + pv.z); }
+          P.needsUpdate = true; bt.mesh.geometry.computeVertexNormals(); } } }
     { const sw = carModel.car.userData.f1?.steerWheel;   // (a road car's own wheel: about a turn and a half each way at full lock, eased so it turns smoothly)
       if (sw) { sw.a = (sw.a || 0) + ((physics.steer / physics.spec.maxSteer) * Math.PI * 1.2 - (sw.a || 0)) * Math.min(1, dt * 10); sw.g.quaternion.setFromAxisAngle(sw.axis, -sw.a); } }
     f1Cockpit.update(dt, {
