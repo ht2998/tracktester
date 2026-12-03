@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 164;
+export const BUILD = 165;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3820,7 +3820,8 @@ export function buildP91Body(car, addPanel) {
 // POP-UP HEADLIGHTS are cut out of it whole (lid, housing, lamp) and hinged
 // at their back edges: they swing up with the lights on. A 2.0 turbo four
 // behind the seats, five gears through a gated lever with a wooden knob; the
-// driver on the right, a four-spoke wheel with a padded middle
+// driver on the left (the model's left-hand-drive dashboard), the game's own four-spoke wheel turning
+// where the model's was
 // =====================================================================
 export function buildR90Body(car, addPanel) {
   const RED = 0xb5121b;
@@ -3876,8 +3877,8 @@ export function buildR90Body(car, addPanel) {
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
     }
   }).catch(() => { /* (no body: the file didn't load) */ });
-  // HIM, on the right
-  const DX = -0.37;
+  // HIM, on the left, at the model's wheel
+  const DX = 0.375;
   const driver = new THREE.Group(); car.add(driver);
   const dAdd = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; driver.add(m); return m; };
   dAdd(new THREE.CapsuleGeometry(0.15, 0.14, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.75, 0.8).translate(DX, 0.62, -0.2), MAT.suit);
@@ -4175,9 +4176,11 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   };
   const add = (geo, mat, parent = group) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; parent.add(m); return m; };
   // the tub's inside: padded sides either side of him, the dash in front
-  add(box(0.04, 0.16, 0.7, 0.23, 0.44, 0.22), M.pad);
-  add(box(0.04, 0.16, 0.7, -0.23, 0.44, 0.22), M.pad);
-  add(box(0.42, 0.13, 0.05, 0, 0.47, 0.6, -0.5), M.carbon);
+  if (wheelStyle !== 'oem') {   // (the single-seater's padded sides and dash; a road car has its own cabin round him)
+    add(box(0.04, 0.16, 0.7, 0.23, 0.44, 0.22), M.pad);
+    add(box(0.04, 0.16, 0.7, -0.23, 0.44, 0.22), M.pad);
+    add(box(0.42, 0.13, 0.05, 0, 0.47, 0.6, -0.5), M.carbon);
+  }
   // the screen: gear, revs, speed, and a row of shift lights over it
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 96;
