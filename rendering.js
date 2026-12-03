@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 197;
+const BUILD = 198;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -826,11 +826,17 @@ function smoothNormals(g) {
     }
     groups = g.userData.weld = [...byKey.values()].filter((l) => l.length > 1);
   }
+  // (each point shaded with only those of its fellows facing its own way: a sheet's inside and
+  // outside sit on the same points, facing opposite ways, and averaged together they cancel to
+  // nothing: the panel went black after a crash)
   for (const list of groups) {
-    let x = 0, y = 0, z = 0;
-    for (const i of list) { x += N[i * 3]; y += N[i * 3 + 1]; z += N[i * 3 + 2]; }
-    const l = Math.hypot(x, y, z) || 1;
-    for (const i of list) { N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; }
+    const n = list.length, own = list.map((i) => [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]]);
+    for (let a = 0; a < n; a++) {
+      let x = 0, y = 0, z = 0; const [ax, ay, az] = own[a];
+      for (let b = 0; b < n; b++) { const [bx, by, bz] = own[b]; if (ax * bx + ay * by + az * bz > 0.2) { x += bx; y += by; z += bz; } }
+      const l = Math.hypot(x, y, z); const i = list[a];
+      if (l > 1e-6) { N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; }
+    }
   }
   nor.needsUpdate = true;
 }
@@ -1232,7 +1238,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_ROAD, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : null, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_ROAD, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : null, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
@@ -4508,10 +4514,10 @@ function sampleBodyPoints() {
   car.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || skip.has(o) || !o.geometry?.attributes?.position) return;
     for (let p = o; p && p !== car; p = p.parent) if (p === drv) return;
-    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 6000));
+    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 4000));
     for (let i = 0; i < P.count; i += step) {
       v.fromBufferAttribute(P, i).applyMatrix4(m);
-      const key = Math.round(v.x / 0.13) * 1000 + Math.round(v.z / 0.13);
+      const key = Math.round(v.x / 0.18) * 1000 + Math.round(v.z / 0.18);
       if (!lo.has(key) || lo.get(key).y > v.y) lo.set(key, v.clone());
       if (!hi.has(key) || hi.get(key).y < v.y) hi.set(key, v.clone());
     }
@@ -4523,13 +4529,7 @@ function sampleBodyPoints() {
   for (const [k, p] of [...lo]) if (!offWheels(p)) lo.delete(k);
   for (const [k, p] of [...hi]) if (!offWheels(p)) hi.delete(k);
   const low = [...lo.values()].filter((p) => p.y < 0.3), pts = [...low, ...lo.values(), ...hi.values()];
-  // THE SEGMENTS: the points grouped by where they are on the car (left / right, six along it,
-  // three up it); each segment checked only while something is near it, dormant otherwise
-  const segs = new Map();
-  pts.forEach((p, k) => { const key = (p.x > 0 ? 100 : 0) + Math.max(0, Math.min(2, Math.floor((p.z + 2.6) / 1.8))) * 10 + (p.y > 0.6 ? 1 : 0);   // (12 contact segments: side, three along, low / high)
-    let g = segs.get(key); if (!g) segs.set(key, g = { ks: [], lowY: Infinity, at: new THREE.Vector3(), n: 0, awake: false });
-    g.ks.push(k); if (p.y < g.lowY) { g.lowY = p.y; g.at.copy(p); } });
-  bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length), segs: [...segs.values()] };
+  bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length) };
 }
 const _bodyPt = new THREE.Vector3();
 function scrapeBody(dt, speed) {
@@ -4537,22 +4537,15 @@ function scrapeBody(dt, speed) {
   if (!bodyPts) sampleBodyPoints();
   const M = carModel.car.matrixWorld; let sparked = false;
   // (upright, only its underside can touch: just those points; over on its side or roof, all of them)
-  const upright = M.elements[5] > 0.6;
-  // (each segment woken only when its lowest point comes within 12 cm of the road: on a straight,
-  // upright, nearly all of them sleep; riding a kerb, only those over it wake)
-  for (const g of bodyPts.segs) {
-    _bodyPt.copy(g.at).applyMatrix4(M);
-    const road = groundAt(_bodyPt.x, _bodyPt.z) + (physics.roadHeight ? physics.roadHeight(_bodyPt.x, _bodyPt.z) : 0);
-    g.awake = _bodyPt.y - road < 0.12;
-    if (!g.awake) { for (const k of g.ks) bodyPts.carry[k] = 0; continue; }
-    for (const k of g.ks) { if (upright && k >= bodyPts.nLow) continue; const p = bodyPts.pts[k];
+  const upright = M.elements[5] > 0.6, n = upright ? bodyPts.nLow : bodyPts.pts.length;
+  for (let k = upright ? 0 : bodyPts.nLow; k < (upright ? n : bodyPts.pts.length); k++) { const p = bodyPts.pts[k];
     _bodyPt.copy(p).applyMatrix4(M);
     const road = groundAt(_bodyPt.x, _bodyPt.z) + (physics.roadHeight ? physics.roadHeight(_bodyPt.x, _bodyPt.z) : 0);
     if (_bodyPt.y - road > 0.004) { bodyPts.carry[k] = 0; continue; }
     const surf = surfaceAt(_bodyPt.x, _bodyPt.z); if (surf === 'grass' || surf === 'gravel') continue;
     bodyPts.carry[k] += (4 + 40 * Math.min(1, (0.004 - (_bodyPt.y - road)) / 0.03)) * Math.min(1, speed / 20) * (1 - 0.6 * rain.wetness) * dt;
     while (bodyPts.carry[k] >= 1) { _bodyPt.y = road + 0.01; debris.spawnRimSpark(_bodyPt, carVelocity, physics.heading, road, true); bodyPts.carry[k] -= 1; sparked = true; }
-  } }
+  }
   if (sparked) debris.sparks.geometry.attributes.aSize.needsUpdate = true;
 }
 function scrapeFloor(dt) {
@@ -6231,7 +6224,7 @@ renderer.setAnimationLoop(() => {
       bump: Math.abs(physics.ground.rate || 0) * 0.02 + Math.abs(bodyLean.heave) * 2,
       gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead,
       throttle: input.throttle || 0, brake: input.brake || 0, clutch: input.clutch ? 1 : 0,
-      wear: physics.tyres.map((t) => t.wear || 0),
+      wear: physics.tyres.map((t) => t.wear || 0), handbrake: !!input.handbrake,
     });
     scrapeFloor(dt);
     // crushed wings sag and twist before they snap

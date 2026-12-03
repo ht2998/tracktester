@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 178;
+export const BUILD = 179;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4255,7 +4255,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4486,6 +4486,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   let t = 0, shift = 1, shiftDir = 0, fight = 0, panelClock = 0, wheelAngle = 0, bumpS = 0;
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
+  let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
   if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }   // (the lever itself stays, unseen, to carry the model's knob)
   return {
@@ -4497,7 +4498,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
-    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null }) {
+    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false }) {
       column.position.z = 0.45 - 0.04 * das;
       { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
         leds.forEach((m, k) => { m.material.emissiveIntensity = flash ? 2.5 : k < lit ? 2.2 : 0; }); }          // (dual-axis steering: the wheel pulled back toward him on the straights)
@@ -4577,6 +4578,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           knob.getWorldPosition(knobPt); group.worldToLocal(knobPt);
           gripPt.lerp(knobPt, Math.min(1, out));
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
+        // (the handbrake pulled: the hand on its side goes down to its lever and pulls, back after)
+        if (handbrakeAt && i === LH) { hbReach += ((handbrake ? 1 : 0) - hbReach) * Math.min(1, dt * 9); if (hbReach > 0.01) gripPt.lerp(_hbAt.copy(handbrakeAt).add(_hbUp.set(0, 0.06 * hbReach, -0.04 * hbReach)), hbReach); }
         if (limp) gripPt.set(i === 0 ? -0.1 : 0.1, 0.36, 0.12);          // (hands fallen off the wheel, into his lap)
         reach(i, gripPt, POLE[i]);
       }
