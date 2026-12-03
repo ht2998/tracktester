@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 201;
+const BUILD = 202;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2415,6 +2415,18 @@ function dentOffset(x, y, z, out) {
     out.y += Math.sin(z * 16 + 1.3) * 0.014 * crumple - 0.03 * c * k;               // (folds a hand's width apart)
     out.x += x * 0.35 * crumple * Math.min(1, c) + Math.sin(z * 16 + 0.4) * 0.006 * crumple * Math.sign(x);
   }
+  // TOO BIG A HIT FOR THE FRONT (the road cars): once the front's folded up all it can, the rest goes on
+  // into the next part: the scuttle and the screen's pillars pushed back, the roof buckling up over him,
+  // fading out a metre behind the screen's foot; everything ahead of that carried back with it
+  if (IS_ROAD && noseCrush > 0) {
+    const ex = Math.min(0.35, noseCrush - (NOSE_TIP - NOSE_BASE) * 0.85);
+    if (ex > 0 && z > NOSE_BASE - 1) {
+      const k2 = Math.min(1, (z - (NOSE_BASE - 1)) / 1);
+      out.z -= ex * k2 * k2 * (3 - 2 * k2);
+      if (z < NOSE_BASE + 0.2 && y > 0.55) out.y += Math.sin(Math.PI * k2) * ex * 0.35 * Math.min(1, (y - 0.55) / 0.3);
+      out.x += x * 0.12 * ex * Math.sin(Math.PI * k2);
+    }
+  }
   return out;
 }
 let noseCrush = 0;                                     // (m the F1 nose has been pushed back)
@@ -2564,7 +2576,7 @@ function flushDents() {
   if (!dentBatch) return;
   const reach = dentBatch === 'all' ? undefined : dentBatch.slice();
   // (an F1 nose pushed back: the whole nose moves)
-  if (reach && noseCrush > 0) reach[5] = Math.max(reach[5], 4), reach[2] = Math.min(reach[2], NOSE_BASE - 0.1), reach[0] = Math.min(reach[0], -1.2), reach[3] = Math.max(reach[3], 1.2), reach[1] = -1, reach[4] = Math.max(reach[4], 2);
+  if (reach && noseCrush > 0) reach[5] = Math.max(reach[5], 4), reach[2] = Math.min(reach[2], NOSE_BASE - (IS_ROAD ? 1.1 : 0.1)), reach[0] = Math.min(reach[0], -1.2), reach[3] = Math.max(reach[3], 1.2), reach[1] = -1, reach[4] = Math.max(reach[4], 2);
   dentBatch = null;
   reshapeBody(reach);
   tearChunks();
