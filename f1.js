@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 166;
+export const BUILD = 167;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3854,8 +3854,8 @@ export function buildR90Body(car, addPanel) {
   };
   // THE POP-UPS: a pivot each at the back edge of its lid; the lid, housing and lamp hung on it
   // (its own steering wheel, turned about its column by the steering: see rendering)
-  const steer = new THREE.Group(); steer.position.set(-0.357, 0.753, 0.301); car.add(steer);
-  const steerAxis = new THREE.Vector3(0, -0.26, 0.966).normalize();
+  const steer = new THREE.Group(); steer.position.set(-0.3723, 0.78, 0.2851)   /* (the middle of its rim, fitted to the rim itself) */; car.add(steer);
+  const steerAxis = new THREE.Vector3(0, -0.2948, 0.9556).normalize();   // (square to the rim)
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; car.add(pivot); popups.push(pivot);
@@ -3881,13 +3881,11 @@ export function buildR90Body(car, addPanel) {
       } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
     }
   }).catch(() => { /* (no body: the file didn't load) */ });
-  // HIM, on the right (the model mirrored), in its seat at its wheel
-  const DX = -0.357;
+  // HIM, on the right (the model mirrored), in its seat at its wheel: seen from outside just his
+  // helmet over the seat (the rough stand-in body is gone)
+  const DX = -0.3723;
   const driver = new THREE.Group(); car.add(driver);
   const dAdd = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; driver.add(m); return m; };
-  dAdd(new THREE.CapsuleGeometry(0.15, 0.14, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.75, 0.8).translate(DX, 0.62, -0.2), MAT.suit);
-  for (const sx of [1, -1]) { dAdd(rod([DX + sx * 0.17, 0.66, -0.17], [DX + sx * 0.15, 0.58, 0.1], 0.04), MAT.suit); dAdd(rod([DX + sx * 0.15, 0.58, 0.1], [DX + sx * 0.14, 0.66, 0.36], 0.035), MAT.suit); }
-  for (const sx of [1, -1]) { dAdd(rod([DX + sx * 0.09, 0.36, 0.0], [DX + sx * 0.09, 0.4, 0.4], 0.055), MAT.suit); dAdd(rod([DX + sx * 0.09, 0.4, 0.4], [DX + sx * 0.08, 0.3, 0.75], 0.045), MAT.suit); }
   const helmet = add(new THREE.SphereGeometry(0.135, 20, 16).scale(1, 1.05, 1.1).translate(DX, 0.92, -0.22), MAT.helmet);
   const visor = add(new THREE.SphereGeometry(0.137, 20, 10, -0.9 + Math.PI / 2, 1.8, 1.1, 0.5).scale(1, 1.05, 1.1).translate(DX, 0.92, -0.22), MAT.visor);
   const hstripe = add(new THREE.TorusGeometry(0.135, 0.012, 6, 24, Math.PI).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.05, 1.1).translate(DX, 0.92, -0.22), MAT.yellow);
@@ -4392,6 +4390,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   let t = 0, shift = 1, shiftDir = 0, fight = 0, panelClock = 0, wheelAngle = 0, bumpS = 0;
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
+  // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
+  if (hideWheel) for (const o of [lever, gate, screen]) o.visible = false;
   return {
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
