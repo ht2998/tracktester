@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 167;
+export const BUILD = 168;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3895,8 +3895,7 @@ export function buildR90Body(car, addPanel) {
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
   for (const g of Object.values(wings)) car.add(g);
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.3, 0.24, -2.1), MAT.exhaust);
-  // THE ENGINE (for the Garage's Clear): the turbo four across the car behind the seats
-  const engine = vEngineBay({ cyl: 4, vDeg: 0, z0: -0.75, z1: -1.15, cy: 0.45, cam: 0x8a8d92 }); car.add(engine);
+  const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis },
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
@@ -4298,7 +4297,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // the TT-88 has three (clutch, brake, throttle: his right foot goes
   // across from the throttle to the brake); the TT-05 two (the left foot
   // brakes, the right one on the throttle; the clutch is on the wheel)
-  const pedalZ = paddles ? 1.18 : 1.08, pedalY = paddles ? 0.27 : 0.19;
+  const pedalZ = wheelStyle === 'oem' ? 0.86 : paddles ? 1.18 : 1.08, pedalY = wheelStyle === 'oem' ? 0.1 : paddles ? 0.27 : 0.19;
   const pedalAt = paddles ? { brake: 0.07, throttle: -0.07 } : { clutch: 0.1, brake: 0.0, throttle: -0.09 };
   const pedals = {};
   // (no pedals and no pedal floor shown: they're down in the footwell, out of sight, with his feet)
@@ -4316,7 +4315,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // his legs, from his hips in the seat down the footwell to his feet on
   // the pedals: a thigh and a shin each, the knee bent up a little between
   // (worked out every frame, as his feet move on the pedals)
-  const THIGH = 0.5, SHIN = 0.53, hipY = 0.2, hipZ = 0.08;
+  // (a road car: sat up in a seat, not lying in a tub; shorter reach to pedals nearer him, knees under the dash)
+  const ROAD = wheelStyle === 'oem';
+  const THIGH = ROAD ? 0.45 : 0.5, SHIN = ROAD ? 0.46 : 0.53, hipY = ROAD ? 0.1 : 0.2, hipZ = ROAD ? -0.02 : 0.08;
   const limb = new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0);
   const legs = [0, 1].map((i) => ({
     hip: new THREE.Vector3(i === 0 ? -0.09 : 0.09, hipY, hipZ),
