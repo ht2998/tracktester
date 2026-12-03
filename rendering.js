@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 194;
+const BUILD = 195;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4502,10 +4502,10 @@ function sampleBodyPoints() {
   car.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || skip.has(o) || !o.geometry?.attributes?.position) return;
     for (let p = o; p && p !== car; p = p.parent) if (p === drv) return;
-    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 12000));
+    m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 6000));
     for (let i = 0; i < P.count; i += step) {
       v.fromBufferAttribute(P, i).applyMatrix4(m);
-      const key = Math.round(v.x / 0.1) * 1000 + Math.round(v.z / 0.1);
+      const key = Math.round(v.x / 0.13) * 1000 + Math.round(v.z / 0.13);
       if (!lo.has(key) || lo.get(key).y > v.y) lo.set(key, v.clone());
       if (!hi.has(key) || hi.get(key).y < v.y) hi.set(key, v.clone());
     }
@@ -4520,7 +4520,7 @@ function sampleBodyPoints() {
   // THE SEGMENTS: the points grouped by where they are on the car (left / right, six along it,
   // three up it); each segment checked only while something is near it, dormant otherwise
   const segs = new Map();
-  pts.forEach((p, k) => { const key = (p.x > 0 ? 100 : 0) + Math.max(0, Math.min(5, Math.floor((p.z + 2.6) / 0.9))) * 10 + Math.max(0, Math.min(2, Math.floor(p.y / 0.45)));
+  pts.forEach((p, k) => { const key = (p.x > 0 ? 100 : 0) + Math.max(0, Math.min(2, Math.floor((p.z + 2.6) / 1.8))) * 10 + (p.y > 0.6 ? 1 : 0);   // (12 contact segments: side, three along, low / high)
     let g = segs.get(key); if (!g) segs.set(key, g = { ks: [], lowY: Infinity, at: new THREE.Vector3(), n: 0, awake: false });
     g.ks.push(k); if (p.y < g.lowY) { g.lowY = p.y; g.at.copy(p); } });
   bodyPts = { pts, nLow: low.length, carry: new Float32Array(pts.length), segs: [...segs.values()] };
