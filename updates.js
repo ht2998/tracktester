@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 194;
+export const BUILD = 195;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 152, date: '3 Dec 2026', title: 'The TTJ-90 and TTJ-00',
+    items: [
+      ['A new car: the TTJ-90', 'The 1990 all-aluminium mid-engined coupe: a 3.0 V6 to 8,000 rpm behind you, five gears, pop-up lights that swing up when you turn the lights on, and a cabin of its own: the low flat dash, the hooded dials, the wide console with the lever and the handbrake', 'new'],
+      ['A new car: the TTJ-00', 'The 1999 roadster, top down: a 2.0 four screaming to 9,000 rpm, six gears, the driver in its own seat at its own wheel, changing gear and pulling the handbrake by hand', 'new'],
+      ['Real sparks', 'Sparks are now fast white-hot streaks that skip off the road and burn out in a moment, not glowing balls lying on the ground', 'new'],
+      ['Boards that tumble', 'Hit a brake board and it flies off spinning, lands on a corner or an edge and rolls or slides to a stop the way a real one would', 'new'],
+    ],
+  },
   {
     id: 151, date: '3 Dec 2026', title: 'The V12, retuned',
     items: [

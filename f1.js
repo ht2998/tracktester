@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 179;
+export const BUILD = 180;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -51,6 +51,9 @@ export const ENGINES = {
   i4v: { engineInertia: 0.11, name: '2.0 inline-4 (9,000 rpm)', cylinders: 4, idleRpm: 900, redline: 9000, launchRpm: 5500, engineBraking: 30, peakTorque: 214, massDelta: 0,
     // (high-revving: modest low down, then the second cam profile cuts in at about 6,000 and it pulls hard to the limit)
     torqueCurve: [[1000, 140], [2500, 170], [4000, 180], [5500, 185], [6000, 200], [7000, 212], [7500, 214], [8300, 205], [9000, 185], [9300, 80], [9500, 0]] },
+  // (the TTJ-90's: a 3.0 V6, all aluminium, titanium rods, the second cam profile from about 5,800, to 8,000)
+  v6v: { engineInertia: 0.12, name: '3.0 V6 (8,000 rpm)', cylinders: 6, idleRpm: 800, redline: 8000, launchRpm: 4500, engineBraking: 34, peakTorque: 284, massDelta: 0,
+    torqueCurve: [[1000, 200], [2500, 238], [4000, 262], [5300, 284], [6000, 281], [7000, 270], [7500, 258], [8000, 242], [8300, 90], [8500, 0]] },
   i4t: { engineInertia: 0.14, name: '2.0 turbo inline-4', cylinders: 4, idleRpm: 850, redline: 7200, launchRpm: 3800, engineBraking: 34, peakTorque: 304, massDelta: 0,
     torqueCurve: [[1000, 170], [2000, 230], [3200, 300], [4000, 304], [5000, 296], [6000, 270], [7000, 230], [7200, 215], [7500, 90], [7700, 0]],
     turbo: { onRpm: 2200, fullRpm: 3600, lag: 0.9, base: 0.6 } },
@@ -512,8 +515,27 @@ export const R99_CAR = {
   gears: [3.13, 2.05, 1.48, 1.16, 0.97, 0.81],
   fuelCapacity: 50,
 };
-export const STOCK_ENGINE = { f04: 'v10f', e20: 'v8e', f91: 'v8hb', f78: 'flat12a', f76: 'flat12f', f92: 'v10r', f72: 'v8x', caterham: 'duratec', f1: 'turboV6', f20: 'hybridV6', f05: 'v10x', f94: 'v12', p70: 'flat12', p91: 'rotary4', r90: 'i4t', r99: 'i4v' };
-export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR, f78: F78F_CAR, f76: F76_CAR, f92: F92_CAR, f72: F72_CAR, f20: F20_CAR, f05: F05_CAR, f94: F94_CAR, p70: P70_CAR, p91: P91_CAR, r90: R90_CAR, r99: R99_CAR, f1: F1_CAR }[kind] || CATERHAM_CAR);
+// THE TTJ-90: the 1990 mid-engined V6 coupe (see buildR91Body): all-aluminium, the V6 behind
+// him, five gears, about 1,440 kg with him in it, 42:58, road tyres
+export const R91_CAR = {
+  ...R90_CAR,
+  name: 'TTJ-90',
+  body: 'r91',
+  stockEngine: 'v6v',
+  baseMass: 1440,
+  inertia: 1850,
+  cgToFront: 1.467, cgToRear: 1.063,  // (2.53 m between the axles; 42:58)
+  trackHalf: 0.78,
+  wheelRadius: 0.296,
+  frontGrip: 1.02, rearGrip: 1.08,
+  cgHeight: 0.44,
+  drag: 0.32,
+  brakeForce: 12500,
+  gears: [3.07, 1.73, 1.23, 0.97, 0.77],
+  fuelCapacity: 70,
+};
+export const STOCK_ENGINE = { f04: 'v10f', e20: 'v8e', f91: 'v8hb', f78: 'flat12a', f76: 'flat12f', f92: 'v10r', f72: 'v8x', caterham: 'duratec', f1: 'turboV6', f20: 'hybridV6', f05: 'v10x', f94: 'v12', p70: 'flat12', p91: 'rotary4', r90: 'i4t', r99: 'i4v', r91: 'v6v' };
+export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR, f78: F78F_CAR, f76: F76_CAR, f92: F92_CAR, f72: F72_CAR, f20: F20_CAR, f05: F05_CAR, f94: F94_CAR, p70: P70_CAR, p91: P91_CAR, r90: R90_CAR, r99: R99_CAR, r91: R91_CAR, f1: F1_CAR }[kind] || CATERHAM_CAR);
 // where each single-seater's wheels are: [x, z, width] (left, right; front then back)
 // THE DRIVERS' RACE SUITS: in each team's colours (suit, and the trim on
 // his helmet): white and red for the TTF-88, red and white for the TTF-94,
@@ -547,6 +569,7 @@ export const WHEEL_LAYOUT = {
   p91: [[0.79, 1.3, 0.3], [-0.79, 1.3, 0.3], [0.77, -1.36, 0.36], [-0.77, -1.36, 0.36]],
   r90: [[0.735, 1.235, 0.205], [-0.735, 1.235, 0.205], [0.735, -1.235, 0.225], [-0.735, -1.235, 0.225]],
   r99: [[0.733, 1.196, 0.205], [-0.733, 1.196, 0.205], [0.76, -1.196, 0.225], [-0.76, -1.196, 0.225]],   // (measured off its model's own tyres)
+  r91: [[0.78, 1.265, 0.205], [-0.78, 1.265, 0.205], [0.78, -1.265, 0.225], [-0.78, -1.265, 0.225]],    // (measured off its model's own tyres)
 };
 
 // ---------------------------------------------------------------------
@@ -3992,7 +4015,117 @@ export function buildR99Body(car, addPanel) {
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
     steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45] };
 }
-export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body }[kind] || buildF1Body);
+// =====================================================================
+// THE TTJ-90 (a tribute to the 1990 all-aluminium mid-engined V6 coupe; no real make, badges or
+// names): its shell is a stock CC-BY model of the real car at full detail (r91.bin), scaled to the
+// real car's size, its own wheels, plates and badges left out. The POP-UP LAMPS (lid, housing,
+// reflector, lens) cut out whole and hinged at their back edges. The cabin is the game's own,
+// laid out as the real one: the low flat dash with the hooded binnacle in front of him, the wide
+// console running back between the seats with the gated lever and the handbrake on it, two bucket
+// seats, door cards, the bulkhead behind with the engine on the other side. Right-hand drive
+// =====================================================================
+export function buildR91Body(car, addPanel) {
+  const WHITE = 0xf1f1ec;
+  const MAT = {
+    blue: new THREE.MeshPhysicalMaterial({ color: WHITE, roughness: 0.38, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, side: THREE.DoubleSide }),   // (the paint: championship white)
+    yellow: new THREE.MeshPhysicalMaterial({ color: WHITE, roughness: 0.38, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15 }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x9a9ea4, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x1e262e, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.1, metalness: 0.4, emissive: 0xfff3d0, emissiveIntensity: 0.2, side: THREE.DoubleSide }),
+    helmet: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.2, clearcoat: 1 }),
+    visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
+    exhaust: new THREE.MeshStandardMaterial({ color: 0x5a4a40, roughness: 0.5, metalness: 0.8, emissive: 0xff5a10, emissiveIntensity: 0 }),
+    rain: new THREE.MeshStandardMaterial({ color: 0x9a0d10, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8, side: THREE.DoubleSide }),
+  };
+  const byKind = {
+    paint: MAT.blue, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, tail: MAT.rain, lamp: MAT.lamp,
+    lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    mirror: new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }),
+  };
+  const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
+  // THE POP-UPS: a pivot each at the back top edge of its lid; tipped up a little over a third of a
+  // right angle, the lamp's face then looks straight down the road
+  const lamps = [], popups = [];
+  for (const s of [1, -1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.63; car.add(pivot); popups.push(pivot);
+    const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
+  }
+  if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r91.bin').then((r) => r.arrayBuffer()).then((buf) => {
+    const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
+    for (const p of hdr.parts) {
+      const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+      for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
+      const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
+      if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
+        const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
+        if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
+        m.userData.carOffset = pv.position.clone(); addPanel(m);
+      } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
+    }
+    car.userData.bodyChanged = true;
+  }).catch(() => { /* (no body: the file didn't load) */ });
+  // THE CABIN (the game's own), round him on the right
+  const DX = -0.37;
+  const C = {
+    carpet: new THREE.MeshStandardMaterial({ color: 0x17171a, roughness: 1 }),
+    dash: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.85 }),
+    hide: new THREE.MeshStandardMaterial({ color: 0x232427, roughness: 0.7 }),
+    face: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.5 }),
+    dial: new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.6, emissive: 0xffa040, emissiveIntensity: 0.05 }),
+    bezel: new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.35, metalness: 0.8 }),
+  };
+  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; car.add(m); return m; };
+  cab(new THREE.BoxGeometry(1.46, 0.03, 1.85).translate(0, 0.13, 0.08), C.carpet);                 // (the floor)
+  cab(new THREE.BoxGeometry(1.46, 0.45, 0.03).translate(0, 0.36, 1.02), C.carpet);                 // (the footwells' front wall)
+  cab(new THREE.BoxGeometry(1.5, 0.78, 0.04).translate(0, 0.52, -0.64), C.dash);                   // (the bulkhead: the engine behind it)
+  // the dash: low and flat, its top running forward under the screen, its face sloping back to him
+  { const sh = new THREE.Shape(); [[0.52, 0.5], [0.6, 0.7], [0.78, 0.755], [1.06, 0.765], [1.06, 0.4], [0.7, 0.4]].forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+    cab(new THREE.ExtrudeGeometry(sh, { depth: 1.46, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.73, 0, 0), C.dash); }
+  // the binnacle in front of him: a hood over a black face, the big rev counter and speedo
+  // side by side, small gauges either side
+  cab(new THREE.BoxGeometry(0.46, 0.035, 0.2).translate(DX, 0.81, 0.6), C.dash);
+  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.08, 0.18).translate(DX + sx * 0.215, 0.77, 0.6), C.dash);
+  const facePlane = cab(new THREE.BoxGeometry(0.42, 0.09, 0.01).rotateX(-0.25).translate(DX, 0.75, 0.66), C.face);
+  for (const [x, r] of [[-0.075, 0.042], [0.075, 0.042], [-0.17, 0.022], [0.17, 0.022]]) {
+    cab(new THREE.CylinderGeometry(r, r, 0.006, 20).rotateX(Math.PI / 2 - 0.25).translate(DX + x, 0.752, 0.654), C.dial);
+    cab(new THREE.TorusGeometry(r, 0.004, 4, 20).rotateX(-0.25).translate(DX + x, 0.752, 0.652), C.bezel); }
+  // the console: wide, from the dash back between the seats; the radio and the climate in its face
+  cab(new THREE.BoxGeometry(0.26, 0.3, 1.05).translate(0, 0.28, 0.2), C.dash);
+  cab(new THREE.BoxGeometry(0.26, 0.28, 0.1).rotateX(0.5).translate(0, 0.5, 0.62), C.dash);
+  cab(new THREE.BoxGeometry(0.18, 0.05, 0.01).rotateX(0.5).translate(0, 0.52, 0.575), C.face);
+  cab(new THREE.BoxGeometry(0.22, 0.03, 0.5).translate(0, 0.445, -0.25), C.hide);                  // (the armrest lid between the seats)
+  // the doors' cards: a pull and an armrest each
+  for (const s of [1, -1]) {
+    cab(new THREE.BoxGeometry(0.04, 0.5, 1.2).translate(s * 0.76, 0.42, 0.2), C.dash);
+    cab(new THREE.BoxGeometry(0.06, 0.04, 0.45).translate(s * 0.73, 0.5, 0.15), C.hide);
+  }
+  // two bucket seats, black hide
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, -0.1); car.add(st); }
+  // the handbrake: a short lever on the console beside his left hip, pulled up from its foot
+  const hbrake = new THREE.Group(); hbrake.position.set(-0.02, 0.45, -0.3); car.add(hbrake);
+  { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
+  // HIM: from outside just his helmet
+  const driver = new THREE.Group(); car.add(driver);
+  const HA = [DX, 0.92, -0.2];
+  const helmet = add(new THREE.SphereGeometry(0.135, 20, 16).scale(1, 1.05, 1.1).translate(...HA), MAT.helmet);
+  const visor = add(new THREE.SphereGeometry(0.137, 20, 10, -0.9 + Math.PI / 2, 1.8, 1.1, 0.5).scale(1, 1.05, 1.1).translate(...HA), MAT.visor);
+  const hstripe = add(new THREE.TorusGeometry(0.135, 0.012, 6, 24, Math.PI).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.05, 1.1).translate(...HA), new THREE.MeshStandardMaterial({ color: 0xc81d25 }));
+  const mirrors = {};
+  for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.95, 0.8, 0.43] }; }
+  const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
+  for (const g of Object.values(wings)) car.add(g);
+  const engine = new THREE.Group(); car.add(engine);
+  for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
+    handbrake: hbrake, helmetAt: HA, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+}
+export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);
 
 // a plain F1 rim of the time: a shallow dish with six slim spokes and a
 // big single centre nut (r: its radius, w: its width)
@@ -4017,6 +4150,7 @@ export const RIM_STYLES = {
   p91: { pattern: 'disc', spokes: 6, color: 0xf2f2ee },      // (the 1991 car's wheels under flat aero discs, as it raced)
   r90: { pattern: 'star', spokes: 5, color: 0xbfc3c8 },      // (the road car's five-spoke alloys)
   r99: { pattern: 'star', spokes: 5, color: 0xc4c8cc },      // (the roadster's five-spokes)
+  r91: { pattern: 'star', spokes: 7, color: 0xc9ccd0 },      // (the coupe's seven-spoke cast wheels)
 };
 export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 6 }) {
   const parts = [
