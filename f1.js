@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 190;
+export const BUILD = 191;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4165,9 +4165,11 @@ export function buildR91Body(car, addPanel) {
   const retract = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
   retract.position.set(DX - 0.27, 0.665, 0.69); car.add(retract);
   // (the light switch: on the end of the stalk on the column's right, twisted to turn the lights on)
-  const stalk = new THREE.Group(); stalk.position.set(DX - 0.06, 0.6, 0.42); car.add(stalk);
+  const stalk = new THREE.Group(); stalk.position.set(DX - 0.05, 0.6, 0.37); car.add(stalk);   // (just behind the wheel, close to his fingers)
   { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 10).rotateZ(Math.PI / 2).translate(-0.14, 0, 0), C.hide); stalk.add(tip); stalk.userData.tip = tip; }                  // (the armrest lid between the seats)
+    const tip = new THREE.Group(); tip.position.set(-0.14, 0, 0); stalk.add(tip); stalk.userData.tip = tip;
+    tip.add(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 12).rotateZ(Math.PI / 2), C.hide));
+    tip.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.003).translate(0, 0.0115, 0), new THREE.MeshStandardMaterial({ color: 0xf2f2ea, roughness: 0.6 }))); }   // (the mark on its end, turning as it's twisted)                  // (the armrest lid between the seats)
   // the doors' cards: a pull and an armrest each
   for (const s of [1, -1]) {
     cab(new THREE.BoxGeometry(0.04, 0.5, 1.2).translate(s * 0.76, 0.42, 0.2), C.dash);
@@ -4705,7 +4707,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
   let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
-  let pressT = 1, pressAt = null;   // (a button or switch being worked by his outer hand: 0 to 1 through the reach, the press, the return)
+  let pressT = 1, pressAt = null, hornK = 0;   // (a button or switch being worked by his outer hand: 0 to 1 through the reach, the press, the return)
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
   if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }
   if (wheelStyle === 'oem') screen.visible = false;   // (a road car: its own dials, no racing screen floating under them)   // (the lever itself stays, unseen, to carry the model's knob)
@@ -4720,7 +4722,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
     // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
     press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
-    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false }) {
+    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false }) {
       column.position.z = 0.45 - 0.04 * das;
       { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
         leds.forEach((m, k) => { m.material.emissiveIntensity = flash ? 2.5 : k < lit ? 2.2 : 0; }); }          // (dual-axis steering: the wheel pulled back toward him on the straights)
@@ -4802,6 +4804,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
         // (the handbrake pulled: the hand on its side goes down to its lever and pulls, back after)
         if (handbrakeAt && i === LH) { hbReach += ((handbrake ? 1 : 0) - hbReach) * Math.min(1, dt * 9); if (hbReach > 0.01) gripPt.lerp(_hbAt.copy(handbrakeAt).add(_hbUp.set(0, 0.06 * hbReach, -0.04 * hbReach)), hbReach); }
+        if (i === 1 - LH && wheelStyle === 'oem') { hornK += ((horn ? 1 : 0) - hornK) * Math.min(1, dt * 14);   // (the horn: his palm on the wheel's middle)
+          if (hornK > 0.01) { wheel.localToWorld(knobPt.set(0, 0.01, -0.06 + 0.012 * hornK)); group.worldToLocal(knobPt); gripPt.lerp(knobPt, hornK); } }
         if (pressAt && i === 1 - LH && pressT < 1) { pressT = Math.min(1, pressT + dt / 0.75);
           const k = pressT < 0.35 ? Math.sin(Math.PI / 2 * pressT / 0.35) : pressT < 0.55 ? 1 : Math.cos(Math.PI / 2 * (pressT - 0.55) / 0.45);
           gripPt.lerp(_hbAt.copy(pressAt).add(_hbUp.set(0, 0, pressT > 0.35 && pressT < 0.55 ? 0.012 : 0)), k); }

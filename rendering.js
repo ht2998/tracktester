@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 212;
+const BUILD = 213;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1240,7 +1240,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.2, 0.4, 0.62) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
@@ -6282,7 +6282,7 @@ renderer.setAnimationLoop(() => {
       bump: Math.abs(physics.ground.rate || 0) * 0.02 + Math.abs(bodyLean.heave) * 2,
       gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead,
       throttle: input.throttle || 0, brake: input.brake || 0, clutch: input.clutch ? 1 : 0,
-      wear: physics.tyres.map((t) => t.wear || 0), handbrake: !!input.handbrake,
+      wear: physics.tyres.map((t) => t.wear || 0), handbrake: !!input.handbrake, horn: !!input.horn && HAS_HORN,
     });
     scrapeFloor(dt);
     // crushed wings sag and twist before they snap
@@ -6491,7 +6491,8 @@ function workSwitch(name) {
   const t0 = performance.now();
   const anim = () => { const k = Math.min(1, (performance.now() - t0) / 750), on = k > 0.3 && k < 0.6;
     if (name === 'pop' && b.retract) { b.retract.position.z = 0.575 + (on ? 0.006 : 0); b.retract.material.emissiveIntensity = popsRaised ? 1.2 : 0; }
-    if (name === 'stalk' && b.stalk) b.stalk.rotation.x = (lightsSetting % 4) * 0.35 * (k > 0.3 ? 1 : 0) + (on ? 0.1 : 0);
+    if (name === 'stalk' && b.stalk) { const tip = b.stalk.userData.tip; if (tip) tip.rotation.x = (k > 0.3 ? lightsSetting % 4 : (lightsSetting + 3) % 4) * 0.7;   // (its end twisted round a click at a time, its mark turning with it)
+      b.stalk.rotation.y = (k > 0.3 && lightsSetting === 3 ? -0.18 : 0) + (on ? -0.05 : 0); }   // (main beam: the stalk pushed away)
     if (k < 1) requestAnimationFrame(anim); };
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(anim);
 }
