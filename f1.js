@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 194;
+export const BUILD = 195;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3924,6 +3924,7 @@ export function buildR90Body(car, addPanel) {
       if (pop === 'boot') { const m = new THREE.Mesh(g, mat); m.castShadow = true; car.add(m); boot.mesh = m; boot.orig = Float32Array.from(g.attributes.position.array); continue; }
       if (pop === 'shift') { const m = new THREE.Mesh(g, mat); m.castShadow = true; shifter.add(m); continue; }
       if (pop === 'wheel') { g.translate(-steer.position.x, -steer.position.y, -steer.position.z); const m = new THREE.Mesh(g, mat); m.castShadow = true; steer.add(m); continue; }
+      if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); if (mat !== MAT.blue) addPanel(m); m.userData.crushStyle = pop; continue; }   // (the bonnet and bumper: crushed their own way)
       if (pop === 'wipeA' || pop === 'wipeB') { const w = wipers[pop === 'wipeA' ? 0 : 1]; g.translate(-w.g.position.x, -w.g.position.y, -w.g.position.z); w.g.add(new THREE.Mesh(g, mat)); continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
@@ -4002,6 +4003,7 @@ export function buildR99Body(car, addPanel) {
       if (piece === 'shift') { const m = new THREE.Mesh(g, mat); m.castShadow = true; shifter.add(m); continue; }
       if (piece === 'hbrake') { g.translate(-hbrake.position.x, -hbrake.position.y, -hbrake.position.z); const m = new THREE.Mesh(g, mat); hbrake.add(m); continue; }
       const m = add(g, mat, kind !== 'glass' && kind !== 'lens'); if (kind === 'glass' || kind === 'lens') m.renderOrder = 2;
+      if (piece === 'hood' || piece === 'bumper') m.userData.crushStyle = piece;
     }
     car.userData.bodyChanged = true;
   }).catch(() => { /* (no body: the file didn't load) */ });
@@ -4067,6 +4069,7 @@ export function buildR91Body(car, addPanel) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
+      if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;

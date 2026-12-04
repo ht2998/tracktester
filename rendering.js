@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 220;
+const BUILD = 221;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2529,9 +2529,11 @@ function reshapeBody(reach) {
     const a = pos.array, sx = m.scale.x || 1, sy = m.scale.y || 1, sz = m.scale.z || 1;
     // (a part hung on something inside the car, a pop-up's lid or lamp: where it sits in the car's own frame)
     const co = m.userData.carOffset, ox = m.position.x + (co ? co.x : 0), oy = m.position.y + (co ? co.y : 0), oz = m.position.z + (co ? co.z : 0);
+    const style = m.userData.crushStyle || (co ? 'popup' : null);
     for (let i = 0; i < pos.count; i++) {
       const lx = orig[i * 3], ly = orig[i * 3 + 1], lz = orig[i * 3 + 2];
       dentOffset(ox + lx * sx, oy + ly * sy, oz + lz * sz, _off);
+      if (IS_ROAD && noseCrush > 0) crushStyleOffset(style, ox + lx * sx, oy + ly * sy, oz + lz * sz, _off);
       a[i * 3] = lx + _off.x / sx; a[i * 3 + 1] = ly + _off.y / sy; a[i * 3 + 2] = lz + _off.z / sz;
     }
     pos.needsUpdate = true;
@@ -6779,4 +6781,17 @@ function ownMirrorGlass(f, n) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U.flatMap((u, i) => [(u - u0) / (u1 - u0 || 1), (V[i] - v0) / (v1 - v0 || 1)]), 2));
   g.computeVertexNormals(); return g;
+}
+
+// HOW EACH PART GIVES IN A HEAD-ON HIT (the road cars): the bonnet isn't welded to the body: as the front's
+// pushed in its back edge stays at its hinges while it buckles up into a peak, and its front edge rides up;
+// the body under it folds down; the bumper's pushed in and bowed, its ends peeling outwards and its middle
+// riding up; the pop-up units are shoved up and back out of their holes
+function crushStyleOffset(style, x, y, z, out) {
+  const c = Math.min(noseCrush, 1.2), k = Math.max(0, Math.min(1, (z - NOSE_BASE) / (NOSE_TIP - NOSE_BASE)));
+  if (k <= 0) return;
+  if (style === 'hood') { out.y += c * 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.15)) * Math.min(1, c / 0.3) + c * 0.12 * k; out.z += c * 0.1 * k; }
+  else if (style === 'bumper') { out.y += c * 0.1 * (1 - Math.min(1, Math.abs(x) / 0.6)); out.x += Math.sign(x) * c * 0.18 * Math.max(0, Math.abs(x) - 0.4); out.z -= c * 0.08; }
+  else if (style === 'popup') { out.y += c * 0.22 * k; out.z += c * 0.06; }
+  else if (y > 0.35) out.y -= c * 0.1 * k * Math.min(1, (y - 0.35) / 0.3);   // (the body: folding down under the bonnet)
 }
