@@ -24,7 +24,7 @@ import { groundAt, lieOnGround } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 // How hard it rains at each level (0-1)
 export const RAIN_LEVELS = { drizzle: 0.12, light: 0.3, moderate: 0.52, heavy: 0.78, storm: 1 };
@@ -297,6 +297,12 @@ export class RainSystem {
       x += wind.x * dt; z += wind.z * dt;
       const roofUp = this.roofAt(x, z), ground = groundAt(x, z);
       const floor = ground + roofUp;
+      // (the car: a drop that reaches its top ends there, with a little crown on the paint or glass)
+      const onCar = this.carTop ? this.carTop(x, z) : null;
+      if (onCar != null && y <= onCar && y > onCar - 0.6) {
+        if (splashes > 0) { splashes--; this.spawnFx(this.crowns, x, onCar + 0.006, z, rand(0.018, 0.035), rand(0.1, 0.16)); }
+        x = cx + rand(-BOX, BOX); z = cz + rand(-BOX, BOX); y = cy + rand(4, TOP);
+      } else
       if (y <= floor) {
         // Landed: a crown splash, or a ripple if it fell in a puddle
         // (none on a roof: you wouldn't see them up there)

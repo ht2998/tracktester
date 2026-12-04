@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 192;
+export const BUILD = 193;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4020,7 +4020,7 @@ export function buildR99Body(car, addPanel) {
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
     steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45],
     mirrorFaces: [{ at: [0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [0.25, 0, -0.97] }, { at: [-0.03, 1.02, 0.0], w: 0.19, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
-    wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.02, -0.53], len: 0.45 }) };
+    wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.04, -0.55], len: 0.58 }) };
 }
 // =====================================================================
 // THE TTJ-90 (a tribute to the 1990 all-aluminium mid-engined V6 coupe; no real make, badges or
@@ -4200,7 +4200,7 @@ export function buildR91Body(car, addPanel) {
     // (the mirrors: its two door mirrors' glass, and a rear-view mirror built at the top of the screen, angled to him)
     mirrorFaces: [{ at: [0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [-0.28, 0, -0.96] }, { at: [-0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [0.28, 0, -0.96] },
       { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [0.02, -0.56], len: 0.5 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [0.04, -0.58], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.
@@ -4208,13 +4208,24 @@ export function buildR91Body(car, addPanel) {
 export function makeWipers(car, { base, up, pivots, len }) {
   const U = new THREE.Vector3(0, up[0], up[1]).normalize(), N = new THREE.Vector3(1, 0, 0).cross(U).normalize();
   const arm = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.5, metalness: 0.4 }), rub = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
+  // (a straight bar between two points, in the wiper's own frame: x along it, y up the glass, z off the glass)
+  const bar = (a, b, w, t, mat, parent) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(L, w, t), mat); m.position.copy(A).add(B).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), B.clone().sub(A).normalize()); parent.add(m); return m; };
+  const BLADE = 0.62, TIP = 0.76, SKEW = -0.12;   // (the blade 62% of the reach, hung at its middle off the arm's tip, set a little across it)
   return pivots.map((x) => {
-    const g = new THREE.Group(); g.position.set(x, base[0], base[1]).addScaledVector(U, 0.03).addScaledVector(N, 0.012); car.add(g);
+    const g = new THREE.Group(); g.position.set(x, base[0], base[1]).addScaledVector(U, 0.03).addScaledVector(N, 0.006); car.add(g);
     const lay = new THREE.Group(); lay.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), U, N)); g.add(lay);
-    const m1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 0.01).translate(len / 2, 0, 0.004), arm); lay.add(m1);
-    const m2 = new THREE.Mesh(new THREE.BoxGeometry(len * 0.82, 0.008, 0.014).translate(len * 0.59, -0.006, -0.002), rub); lay.add(m2);
-    lay.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 10).rotateX(Math.PI / 2), arm));
-    return { g, n: N.clone(), dir: new THREE.Vector3(1, 0, 0), len };
+    // THE ARM: up off its spindle in a short cranked elbow, then a long shallow run down towards the glass
+    lay.add(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.024, 12).rotateX(Math.PI / 2).translate(0, 0, 0.006), arm));
+    bar([0, 0, 0.014], [0.06, 0.004, 0.034], 0.022, 0.012, arm, lay);
+    bar([0.06, 0.004, 0.034], [len * TIP, 0.012, 0.02], 0.013, 0.008, arm, lay);
+    // THE BLADE: its frame and rubber lying on the glass, hung from the arm's tip by a little yoke
+    const bl = new THREE.Group(); bl.position.set(len * TIP, 0.012, 0.012); bl.rotation.z = SKEW; lay.add(bl);
+    bar([0, 0, 0.008], [0, 0, 0.018], 0.012, 0.01, arm, bl);
+    bar([-len * BLADE / 2, 0, 0.006], [len * BLADE / 2, 0, 0.006], 0.01, 0.008, arm, bl);
+    bar([-len * BLADE / 2, 0, -0.002], [len * BLADE / 2, 0, -0.002], 0.005, 0.01, rub, bl);
+    return { g, n: N.clone(), dir: new THREE.Vector3(1, 0, 0), len, blade: [TIP - BLADE / 2, TIP + BLADE / 2] };
   });
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);

@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 215;
+const BUILD = 216;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4923,6 +4923,7 @@ function updateExplosion(dt) {
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
+  carRainShape();   // (the rain stops on the car, not through it)
   updateMirrors();   // (the mirrors showing what's behind)
   screenRain(dt);   // (rain on his visor, in a car with no windscreen)
   { const gz = carModel.car.userData.f1?.gauges;   // (the road car's own dials and warning lights)
@@ -6629,7 +6630,7 @@ function windscreenRain(dt) {
   const air = Math.max(0, v - 15);
   for (let k = D.length - 1; k >= 0; k--) {
     const d = D[k], rr = d.r * 1000;
-    const up = air * air * 0.0011 * rr, down = 0.05 * Math.max(0, rr - 2.2), side = (d.x - Wm / 2) / Wm * up * 0.6;
+    const off = (d.x - Wm / 2) / (Wm / 2), up = air * air * 0.0011 * rr, down = 0.05 * Math.max(0, rr - 2.2), side = Math.sign(off) * Math.pow(Math.abs(off), 1.6) * up * 1.5;   // (towards the edges the air spills round the pillars: the drops there veer out to the sides)
     const fy = up - down;
     if (!d.go && (Math.abs(fy) > 0.04 || Math.abs(side) > 0.04)) d.go = true;
     if (d.go) { d.vx += (side - d.vx) * Math.min(1, dt * 5); d.vy += (fy - d.vy) * Math.min(1, dt * 5);
@@ -6642,16 +6643,22 @@ function windscreenRain(dt) {
   if (D.length < 700) for (let k = 0; k < D.length; k++) { const a = D[k]; if (!a.go) continue;
     for (let j = D.length - 1; j >= 0; j--) { const c = D[j]; if (c === a) continue; const dx = a.x - c.x, dy = a.y - c.y, rr = a.r + c.r;
       if (dx * dx + dy * dy < rr * rr) { a.r = Math.min(0.007, Math.sqrt(a.r * a.r + c.r * c.r)); D.splice(j, 1); if (j < k) k--; } } }
-  // the wipers: each blade, from a quarter of its reach to its tip, clears what it crosses
-  if (wiperState?.on) for (const w of b.wipers) {
-    const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang);
-    const p0 = _wpB.copy(pa).multiplyScalar(w.len * 0.25).add(w.g.position), p1 = _wpC.copy(pa).multiplyScalar(w.len).add(w.g.position);
-    const ax = p0.x - L.x0, ay = (p0.y - L.y0) / (L.y1 - L.y0) * Hm, bx = p1.x - L.x0, by = (p1.y - L.y0) / (L.y1 - L.y0) * Hm, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-    for (let k = D.length - 1; k >= 0; k--) { const d = D[k], t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / l2));
-      if (Math.hypot(d.x - (ax + t * (bx - ax)), d.y - (ay + t * (by - ay))) < 0.02 + d.r) D.splice(k, 1); }
-    const sx = 1024 / Wm, sy = 512 / Hm; L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.lineWidth = 0.04 * sx; L.tg.strokeStyle = '#000';
-    L.tg.beginPath(); L.tg.moveTo(ax * sx, 512 - ay * sy); L.tg.lineTo(bx * sx, 512 - by * sy); L.tg.stroke(); L.tg.restore();
-  }
+  // the wipers: each blade sweeps the water ahead of it along its whole length: drops it meets are pushed
+  // on in front of it, gathering, and left in a bead where it turns back; their trails wiped
+  if (wiperState) { const dAng = wiperState.ang - (L.lastAng ?? 0); L.lastAng = wiperState.ang;
+    if (wiperState.on && Math.abs(dAng) > 1e-5) for (const w of b.wipers) {
+      const [b0, b1] = w.blade || [0.25, 1];
+      const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang);
+      const p0 = _wpB.copy(pa).multiplyScalar(w.len * b0).add(w.g.position), p1 = _wpC.copy(pa).multiplyScalar(w.len * b1).add(w.g.position);
+      const ax = p0.x - L.x0, ay = (p0.y - L.y0) / (L.y1 - L.y0) * Hm, bx = p1.x - L.x0, by = (p1.y - L.y0) / (L.y1 - L.y0) * Hm, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const ll = Math.sqrt(l2); let px = -(by - ay) / ll, py = (bx - ax) / ll;   // (square to the blade, on the side it's moving to)
+      const ahead = Math.sign(dAng) * (w.n.x * 0 + 1); px *= ahead; py *= ahead;
+      for (const d of D) { const t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / l2)), qx = ax + t * (bx - ax), qy = ay + t * (by - ay);
+        const along = (d.x - qx) * px + (d.y - qy) * py;
+        if (t > 0 && t < 1 && along > -0.03 && along < 0.012) { d.x = qx + px * 0.014; d.y = qy + py * 0.014; d.go = true; d.vx = d.vy = 0; } }
+      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.lineWidth = 0.035 * sx; L.tg.strokeStyle = '#000';
+      L.tg.beginPath(); L.tg.moveTo(ax * sx, 512 - ay * sy); L.tg.lineTo(bx * sx, 512 - by * sy); L.tg.stroke(); L.tg.restore();
+    } }
   // the trails dry off slowly
   L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 0.35)})`; L.tg.fillRect(0, 0, 1024, 512); L.tg.restore();
   // drawn: the trails, then each drop as a little lens: dark at its rim (the world seen through it, bent),
@@ -6704,4 +6711,25 @@ function updateMirrors() {
   M.face.visible = false;
   const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(prev);
   M.face.visible = true;
+}
+
+// THE RAIN STOPS ON THE CAR: a map of the car's top surface (its highest point over every 8 cm square,
+// from its own body), handed to the rain: a drop falling onto the car ends there, with a little crown
+function carRainShape() {
+  const car = carModel.car; if (rain.carTop && car.userData.rainMapFor === car.userData.f1) return;
+  if (car.userData.bodyLoading && !car.userData.bodyShown2) return;
+  const G = 0.08, X0 = -1.2, Z0 = -2.7, NX = 30, NZ = 68, top = new Float32Array(NX * NZ).fill(-9);
+  car.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), v = new THREE.Vector3(), M = new THREE.Matrix4();
+  const skip = new Set([...(car.userData.f1?.helmet || [])]);
+  car.traverse((o) => { if (!o.isMesh || skip.has(o) || !o.visible || !o.geometry?.attributes?.position) return; M.multiplyMatrices(inv, o.matrixWorld);
+    const P = o.geometry.attributes.position, step = P.count > 60000 ? 3 : 1;
+    for (let k = 0; k < P.count; k += step) { v.fromBufferAttribute(P, k).applyMatrix4(M); const ix = Math.floor((v.x - X0) / G), iz = Math.floor((v.z - Z0) / G);
+      if (ix >= 0 && ix < NX && iz >= 0 && iz < NZ && v.y < 1.6) top[iz * NX + ix] = Math.max(top[iz * NX + ix], v.y); } });
+  car.userData.rainMapFor = car.userData.f1;
+  const w = new THREE.Vector3();
+  rain.carTop = (x, z) => {   // (world x, z: the car's top there, in world height, or null)
+    const cx = car.position.x, cz = car.position.z; if ((x - cx) ** 2 + (z - cz) ** 2 > 9) return null;
+    w.set(x, car.position.y + 0.5, z); car.worldToLocal(w); const ix = Math.floor((w.x - X0) / G), iz = Math.floor((w.z - Z0) / G);
+    if (ix < 0 || ix >= NX || iz < 0 || iz >= NZ) return null; const h = top[iz * NX + ix]; if (h < -1) return null;
+    w.set((ix + 0.5) * G + X0, h, (iz + 0.5) * G + Z0); car.localToWorld(w); return w.y; };
 }
