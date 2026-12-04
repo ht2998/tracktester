@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 193;
+export const BUILD = 194;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3888,7 +3888,7 @@ export function buildR90Body(car, addPanel) {
     amber: new THREE.MeshStandardMaterial({ color: 0xe07a18, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
     cabin: new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.8, side: THREE.DoubleSide }),
     seat: new THREE.MeshStandardMaterial({ color: 0x1c2338, roughness: 0.95, side: THREE.DoubleSide }),
-    mirror: new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }),
+    mirror: Object.assign(new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }), { userData: { mirrorGlass: true } }),
     white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5, side: THREE.DoubleSide }),
   };
   const add = (geo, mat, shadow = true) => {
@@ -4049,7 +4049,7 @@ export function buildR91Body(car, addPanel) {
   const byKind = {
     paint: MAT.blue, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, tail: MAT.rain, lamp: MAT.lamp,
     lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
-    mirror: new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }),
+    mirror: Object.assign(new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }), { userData: { mirrorGlass: true } }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
   // THE POP-UPS: a pivot each at the back top edge of its lid; tipped up as far as they go (about 26

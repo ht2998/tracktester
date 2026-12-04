@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 219;
+const BUILD = 220;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6479,6 +6479,7 @@ function fitHelmet(H) {
     H[0].geometry.computeBoundingBox(); const b = H[0].geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), k = (b.max.x - b.min.x) / 0.27;
     const put = (m, g) => { if (!m || !g) return; m.geometry = g.clone().scale(k, k, k).translate(c.x, c.y, c.z); m.visible = m.visible; };
     put(H[0], G.shell); if (H[0].material?.color) H[0].material.color.set(0xf4f4f0);
+    for (const m of H) if (m) { m.receiveShadow = false; m.castShadow = false; }   // (its fine vents shading themselves made it look fuzzy)
     put(H[1], G.visor); if (H[1]) H[1].material = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0.85 });
     if (H[2]) { put(H[2], G.dark); H[2].material = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2 }); }
     if (typeof headG !== 'undefined') headG.pivot = null;   // (his neck found again on the new helmet)
@@ -6617,7 +6618,7 @@ function windscreenRain(dt) {
     L = b.rainLayer = { mesh, cv, g: cv.getContext('2d'), tr, tg: tr.getContext('2d'), tex, x0, x1, y0, y1, Wm: x1 - x0, Hm: Math.hypot(y1 - y0, z1 - z0), drops: [], spawn: 0 };
   }
   if (L.none) return;
-  const rainNow = rain.intensity || 0, D = L.drops;
+  const rainNow = rain.intensity || 0, D = L.drops; L.clock = (L.clock || 0) + dt;
   if (rainNow < 0.01 && !D.length) { if (L.mesh.visible) { L.mesh.visible = false; } return; }
   L.mesh.visible = true;
   const v = Math.hypot(physics.vx, physics.vy), Wm = L.Wm, Hm = L.Hm;
@@ -6636,7 +6637,7 @@ function windscreenRain(dt) {
     if (d.go) { d.vx += (side - d.vx) * Math.min(1, dt * 5); d.vy += (fy - d.vy) * Math.min(1, dt * 5);
       const ox = d.x, oy = d.y; d.x += d.vx * dt; d.y += d.vy * dt;
       // (its wet trail behind it)
-      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(205,218,232,0.1)'; L.tg.lineWidth = Math.max(0.6, d.r * sx * 0.3); L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }   // (a hair-thin wet line)
+      (d.trail ??= []).push(d.x, d.y, L.clock); if (d.trail.length > 240) d.trail.splice(0, 3); }   // (its path, for its wet line)
     if (d.y > Hm + 0.01 || d.y < -0.01 || d.x < -0.01 || d.x > Wm + 0.01) D.splice(k, 1);
   }
   // merging: a moving drop takes in any it runs into
@@ -6653,9 +6654,18 @@ function windscreenRain(dt) {
       const ax = p0.x - L.x0, ay = (p0.y - L.y0) / (L.y1 - L.y0) * Hm, bx = p1.x - L.x0, by = (p1.y - L.y0) / (L.y1 - L.y0) * Hm, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
       const ll = Math.sqrt(l2); let px = -(by - ay) / ll, py = (bx - ax) / ll;   // (square to the blade, on the side it's moving to)
       const ahead = Math.sign(dAng) * (w.n.x * 0 + 1); px *= ahead; py *= ahead;
-      for (const d of D) { const t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / l2)), qx = ax + t * (bx - ax), qy = ay + t * (by - ay);
-        const along = (d.x - qx) * px + (d.y - qy) * py;
-        if (t > 0 && t < 1 && along > -0.03 && along < 0.012) { d.x = qx + px * 0.014; d.y = qy + py * 0.014; d.go = true; d.vx = d.vy = 0; d.r = Math.max(d.r, 0.0032); } }   // (gathered water: heavy enough to run down once the blade's gone)
+      // (in the glass's own measure: the spindle, and the blade's angle now and a frame ago; every drop in the
+      // band of glass the blade swept through since is carried along on its leading edge, gathering)
+      const sp = w.g.position, ox = sp.x - L.x0, oy = (sp.y - L.y0) / (L.y1 - L.y0) * Hm;
+      const angNow = Math.atan2(by - ay, bx - ax), r0 = Math.hypot(ax - ox, ay - oy), r1 = Math.hypot(bx - ox, by - oy);
+      const pb = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang - dAng).multiplyScalar(w.len * b1).add(sp);
+      const angWas = Math.atan2((pb.y - L.y0) / (L.y1 - L.y0) * Hm - oy, pb.x - L.x0 - ox);
+      let sweep = angNow - angWas; sweep = Math.atan2(Math.sin(sweep), Math.cos(sweep));
+      for (const d of D) { const rr = Math.hypot(d.x - ox, d.y - oy); if (rr < r0 - 0.01 || rr > r1 + 0.01) continue;
+        let da = Math.atan2(d.y - oy, d.x - ox) - angWas; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (sweep > 0 ? da > -0.01 && da < sweep + 0.01 : da < 0.01 && da > sweep - 0.01) {
+          const a2 = angNow + Math.sign(sweep) * 0.012 / Math.max(0.05, rr); d.x = ox + Math.cos(a2) * rr; d.y = oy + Math.sin(a2) * rr;
+          d.go = true; d.vx = d.vy = 0; d.r = Math.max(d.r, 0.0032); d.trail = []; } }
       const sx = 1024 / Wm, sy = 512 / Hm; L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.lineWidth = 0.035 * sx; L.tg.strokeStyle = '#000';
       L.tg.beginPath(); L.tg.moveTo(ax * sx, 512 - ay * sy); L.tg.lineTo(bx * sx, 512 - by * sy); L.tg.stroke(); L.tg.restore();
     } }
@@ -6663,7 +6673,13 @@ function windscreenRain(dt) {
   L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 0.35)})`; L.tg.fillRect(0, 0, 1024, 512); L.tg.restore();
   // drawn: the trails, then each drop as a little lens: dark at its rim (the world seen through it, bent),
   // clear in its middle, a bright glint of the sky on its top
-  const g = L.g, sx = 1024 / Wm, sy = 512 / Hm; g.clearRect(0, 0, 1024, 512); g.drawImage(L.tr, 0, 0);
+  const g = L.g, sx = 1024 / Wm, sy = 512 / Hm; g.clearRect(0, 0, 1024, 512);
+  // (the wet lines: each drop's path as one smooth stroke, hair-thin, the oldest part fading as it dries)
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const d of D) { const T = d.trail; if (!T || T.length < 6) continue;
+    while (T.length > 6 && L.clock - T[2] > 2.5) T.splice(0, 3);
+    g.strokeStyle = 'rgba(205,218,232,0.09)'; g.lineWidth = Math.max(0.6, d.r * sx * 0.3); g.beginPath(); g.moveTo(T[0] * sx, 512 - T[1] * sy);
+    for (let q = 3; q < T.length; q += 3) g.lineTo(T[q] * sx, 512 - T[q + 1] * sy); g.stroke(); }
   for (const d of D) {
     const x = d.x * sx, y = 512 - d.y * sy, rx = Math.max(1.2, d.r * sx), ry = Math.max(1.2, d.r * sy) * (d.go ? 1.3 : 1);
     const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
@@ -6686,8 +6702,18 @@ function updateMirrors() {
       const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
       rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
       const n = new THREE.Vector3(...f.n).normalize(), at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
-      face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face);
+      // (the glass: the car's own mirror glass round this spot, in its own shape, if it has some; else one
+      // built, rounded at its corners; the picture laid across it square to the way it faces)
+      const own = ownMirrorGlass(f, n);
+      let face;
+      if (own) { face = new THREE.Mesh(own, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 })); carModel.car.add(face); }
+      else { const sh = new THREE.Shape(), W2 = f.w / 2, H2 = f.h / 2, R = Math.min(W2, H2) * 0.45;
+        sh.moveTo(-W2 + R, -H2); sh.lineTo(W2 - R, -H2); sh.quadraticCurveTo(W2, -H2, W2, -H2 + R); sh.lineTo(W2, H2 - R); sh.quadraticCurveTo(W2, H2, W2 - R, H2);
+        sh.lineTo(-W2 + R, H2); sh.quadraticCurveTo(-W2, H2, -W2, H2 - R); sh.lineTo(-W2, -H2 + R); sh.quadraticCurveTo(-W2, -H2, -W2 + R, -H2);
+        const geo = new THREE.ShapeGeometry(sh, 8), uv = geo.attributes.uv, P = geo.attributes.position;
+        for (let k = 0; k < P.count; k++) uv.setXY(k, (P.getX(k) + W2) / f.w, (P.getY(k) + H2) / f.h);
+        face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
+        face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face); }
       if (f.rear && !f.own) {   // (the rear-view mirror's housing and its stem to the roof)
         const dk = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6 });
         const box = new THREE.Mesh(new THREE.BoxGeometry(f.w + 0.014, f.h + 0.012, 0.025), dk); box.position.copy(at).addScaledVector(n, -0.014); box.quaternion.copy(face.quaternion); carModel.car.add(box);
@@ -6732,4 +6758,25 @@ function carRainShape() {
     w.set(x, car.position.y + 0.5, z); car.worldToLocal(w); const ix = Math.floor((w.x - X0) / G), iz = Math.floor((w.z - Z0) / G);
     if (ix < 0 || ix >= NX || iz < 0 || iz >= NZ) return null; const h = top[iz * NX + ix]; if (h < -1) return null;
     w.set((ix + 0.5) * G + X0, h, (iz + 0.5) * G + Z0); car.localToWorld(w); return w.y; };
+}
+
+// the car's own mirror glass near a mirror's spot (its glass material), cut out as one piece with the
+// picture mapped across it, square to the way it faces; the original hidden under it
+function ownMirrorGlass(f, n) {
+  const car = carModel.car, at = new THREE.Vector3(...f.at), pos = [], a = new THREE.Vector3(), M = new THREE.Matrix4();
+  car.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
+  car.traverse((o) => { if (!o.isMesh || !o.material?.userData?.mirrorGlass || !o.geometry.index) return;
+    M.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position, I = o.geometry.index.array, tri = [];
+    for (let k = 0; k < I.length; k += 3) { let cx = 0, cy = 0, cz = 0; tri.length = 0;
+      for (let q = 0; q < 3; q++) { a.fromBufferAttribute(P, I[k + q]).applyMatrix4(M); tri.push(a.x, a.y, a.z); cx += a.x; cy += a.y; cz += a.z; }
+      if ((cx / 3 - at.x) ** 2 + (cy / 3 - at.y) ** 2 + (cz / 3 - at.z) ** 2 < 0.15 * 0.15) pos.push(...tri); }
+    o.userData.mirrorCovered = true; });
+  if (pos.length < 9) return null;
+  const right = new THREE.Vector3(0, 1, 0).cross(n).normalize(), up = n.clone().cross(right).normalize();
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; const U = [], V = [];
+  for (let k = 0; k < pos.length; k += 3) { a.set(pos[k], pos[k + 1], pos[k + 2]).sub(at); const u = a.dot(right), v = a.dot(up); U.push(u); V.push(v); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  for (let k = 0; k < pos.length; k += 3) { pos[k] += n.x * 0.002; pos[k + 1] += n.y * 0.002; pos[k + 2] += n.z * 0.002; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U.flatMap((u, i) => [(u - u0) / (u1 - u0 || 1), (V[i] - v0) / (v1 - v0 || 1)]), 2));
+  g.computeVertexNormals(); return g;
 }
