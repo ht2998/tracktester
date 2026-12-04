@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 223;
+const BUILD = 224;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6724,7 +6724,12 @@ function updateMirrors() {
     b.mirrorSet = b.mirrorFaces.map((f) => {
       const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
       rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
-      const n = new THREE.Vector3(...f.n).normalize(), at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
+      let n = new THREE.Vector3(...f.n).normalize();
+      // (the rear-view mirror: aimed as a driver sets one, halfway between his eyes and the middle of the
+      // rear window, so it shows straight back through the car)
+      if (f.rear && b.helmetAt) { const at0 = new THREE.Vector3(...f.at), eye = new THREE.Vector3(...b.helmetAt).add(new THREE.Vector3(0, -0.02, 0.06));
+        const back = new THREE.Vector3(0, Math.max(0.75, at0.y - 0.12), -1.1).sub(at0).normalize(); n = eye.sub(at0).normalize().add(back).normalize(); }
+      const at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
       // (the glass: the car's own mirror glass round this spot, in its own shape, if it has some; else one
       // built, rounded at its corners; the picture laid across it square to the way it faces)
       const own = ownMirrorGlass(f, n);
