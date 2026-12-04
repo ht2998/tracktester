@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 186;
+export const BUILD = 187;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3902,6 +3902,9 @@ export function buildR90Body(car, addPanel) {
   const steerAxis = new THREE.Vector3(0, -0.2948, 0.9556).normalize();   // (square to the rim)
   const shifter = new THREE.Group(); car.add(shifter);
   const boot = { mesh: null, orig: null, pivot: new THREE.Vector3(-0.014, 0.505, 0.235), top: 0.59 };   // (the lever's cloth boot: its foot fixed, its top bent with the lever)   // (its gear knob, in the middle: moved with his hand's lever, see rendering)
+  // (its own wipers, each on its spindle: square to the glass at its foot)
+  const wipers = [[0.036, 0.825, 0.976], [-0.565, 0.824, 0.888]].map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); car.add(g);
+    return { g, n: new THREE.Vector3(0, 0.84, 0.54).normalize(), dir: new THREE.Vector3(1, 0, 0), len: 0.6 }; });
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; car.add(pivot); popups.push(pivot);
@@ -3921,6 +3924,7 @@ export function buildR90Body(car, addPanel) {
       if (pop === 'boot') { const m = new THREE.Mesh(g, mat); m.castShadow = true; car.add(m); boot.mesh = m; boot.orig = Float32Array.from(g.attributes.position.array); continue; }
       if (pop === 'shift') { const m = new THREE.Mesh(g, mat); m.castShadow = true; shifter.add(m); continue; }
       if (pop === 'wheel') { g.translate(-steer.position.x, -steer.position.y, -steer.position.z); const m = new THREE.Mesh(g, mat); m.castShadow = true; steer.add(m); continue; }
+      if (pop === 'wipeA' || pop === 'wipeB') { const w = wipers[pop === 'wipeA' ? 0 : 1]; g.translate(-w.g.position.x, -w.g.position.y, -w.g.position.z); w.g.add(new THREE.Mesh(g, mat)); continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
@@ -3947,7 +3951,7 @@ export function buildR90Body(car, addPanel) {
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.3, 0.24, -2.1), MAT.exhaust);
   const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, helmetAt: [DX, 0.92, -0.22],
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, helmetAt: [DX, 0.92, -0.22], wipers,
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
 // =====================================================================
@@ -4013,7 +4017,7 @@ export function buildR99Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
-    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45] };
+    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45], wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.02, -0.53], len: 0.45 }) };
 }
 // =====================================================================
 // THE TTJ-90 (a tribute to the 1990 all-aluminium mid-engined V6 coupe; no real make, badges or
@@ -4187,7 +4191,22 @@ export function buildR91Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [0.02, -0.56], len: 0.5 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+}
+// WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
+// foot, swept up about its spindle (square to the glass) by rendering's automatic control.
+// base: the glass's foot (y, z), up: its slope up the glass (y, z), pivots: the spindles' x, len: the blade's reach
+export function makeWipers(car, { base, up, pivots, len }) {
+  const U = new THREE.Vector3(0, up[0], up[1]).normalize(), N = new THREE.Vector3(1, 0, 0).cross(U).normalize();
+  const arm = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.5, metalness: 0.4 }), rub = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
+  return pivots.map((x) => {
+    const g = new THREE.Group(); g.position.set(x, base[0], base[1]).addScaledVector(U, 0.03).addScaledVector(N, 0.012); car.add(g);
+    const lay = new THREE.Group(); lay.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), U, N)); g.add(lay);
+    const m1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 0.01).translate(len / 2, 0, 0.004), arm); lay.add(m1);
+    const m2 = new THREE.Mesh(new THREE.BoxGeometry(len * 0.82, 0.008, 0.014).translate(len * 0.59, -0.006, -0.002), rub); lay.add(m2);
+    lay.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 10).rotateX(Math.PI / 2), arm));
+    return { g, n: N.clone(), dir: new THREE.Vector3(1, 0, 0), len };
+  });
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);
 
