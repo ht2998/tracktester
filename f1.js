@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 189;
+export const BUILD = 190;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4707,7 +4707,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
   let pressT = 1, pressAt = null;   // (a button or switch being worked by his outer hand: 0 to 1 through the reach, the press, the return)
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
-  if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }   // (the lever itself stays, unseen, to carry the model's knob)
+  if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }
+  if (wheelStyle === 'oem') screen.visible = false;   // (a road car: its own dials, no racing screen floating under them)   // (the lever itself stays, unseen, to carry the model's knob)
   return {
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
