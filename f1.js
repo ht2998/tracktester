@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 191;
+export const BUILD = 192;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3874,7 +3874,7 @@ export function buildR90Body(car, addPanel) {
     yellow: new THREE.MeshPhysicalMaterial({ color: RED, roughness: 0.38, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15 }),
     carbon: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide }),
     steel: new THREE.MeshStandardMaterial({ color: 0xa6a9ae, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1e262e, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),   // (lightly tinted: clear to see out of)
     lamp: new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.1, metalness: 0.4, emissive: 0xfff3d0, emissiveIntensity: 0.2, side: THREE.DoubleSide }),
     helmet: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.2, clearcoat: 1 }),
     visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
@@ -3952,6 +3952,7 @@ export function buildR90Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, helmetAt: [DX, 0.92, -0.22], wipers,
+    mirrorFaces: [{ at: [0.897, 0.874, 0.415], w: 0.145, h: 0.07, n: [-0.15, 0, -0.99] }, { at: [-0.897, 0.874, 0.415], w: 0.145, h: 0.07, n: [0.15, 0, -0.99] }, { at: [-0.005, 1.08, 0.218], w: 0.19, h: 0.055, n: [-0.39, -0.35, -0.85], rear: true, own: true }],
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
 // =====================================================================
@@ -3967,7 +3968,7 @@ export function buildR99Body(car, addPanel) {
     yellow: new THREE.MeshPhysicalMaterial({ color: 0xc8ccd0, roughness: 0.35, metalness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
     carbon: new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide }),
     steel: new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.25, metalness: 0.9, side: THREE.DoubleSide }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),   // (lightly tinted: clear to see out of)
     lamp: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.1, metalness: 0.4, emissive: 0xfff3d0, emissiveIntensity: 0.2, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
     helmet: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.2, clearcoat: 1 }),
     visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
@@ -4017,7 +4018,9 @@ export function buildR99Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
-    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45], wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.02, -0.53], len: 0.45 }) };
+    steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45],
+    mirrorFaces: [{ at: [0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [0.25, 0, -0.97] }, { at: [-0.03, 1.02, 0.0], w: 0.19, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
+    wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.02, -0.53], len: 0.45 }) };
 }
 // =====================================================================
 // THE TTJ-90 (a tribute to the 1990 all-aluminium mid-engined V6 coupe; no real make, badges or
@@ -4035,7 +4038,7 @@ export function buildR91Body(car, addPanel) {
     yellow: new THREE.MeshPhysicalMaterial({ color: WHITE, roughness: 0.38, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15 }),
     carbon: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide }),
     steel: new THREE.MeshStandardMaterial({ color: 0x9a9ea4, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1e262e, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),   // (lightly tinted: clear to see out of)
     lamp: new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.1, metalness: 0.4, emissive: 0xfff3d0, emissiveIntensity: 0.2, side: THREE.DoubleSide }),
     helmet: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.2, clearcoat: 1 }),
     visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
@@ -4194,6 +4197,9 @@ export function buildR91Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
+    // (the mirrors: its two door mirrors' glass, and a rear-view mirror built at the top of the screen, angled to him)
+    mirrorFaces: [{ at: [0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [-0.28, 0, -0.96] }, { at: [-0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [0.28, 0, -0.96] },
+      { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [0.02, -0.56], len: 0.5 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its

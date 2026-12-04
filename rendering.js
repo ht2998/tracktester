@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 213;
+const BUILD = 214;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4923,6 +4923,7 @@ function updateExplosion(dt) {
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
+  updateMirrors();   // (the mirrors showing what's behind)
   screenRain(dt);   // (rain on his visor, in a car with no windscreen)
   { const gz = carModel.car.userData.f1?.gauges;   // (the road car's own dials and warning lights)
     if (gz) gz.update(dt, physics.stalled ? 0 : physics.rpm, physics.speedKmh, physics.fuelLevel ?? 1, physics.coolantTemp ?? 0.45,
@@ -6664,4 +6665,43 @@ function windscreenRain(dt) {
     g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(x - rx * 0.3, y - ry * 0.35, Math.max(0.6, rx * 0.28), 0, Math.PI * 2); g.fill();
   }
   L.tex.needsUpdate = true;
+}
+
+// THE MIRRORS (the road cars): each a live view, as a real flat mirror shows it: from where the driver's
+// eyes are, the line to the mirror bounced off its glass gives where it looks; the picture flipped left to
+// right. Its own camera at the glass draws what's behind into it, one mirror a frame in turn (cheap), and
+// only while you're in the car (from outside they're too small to read: they keep their last picture).
+// The rear-view mirror looks back through the cabin and the rear window
+function updateMirrors() {
+  const b = carModel.car.userData.f1; if (!b?.mirrorFaces) return;
+  if (!b.mirrorSet) {
+    b.mirrorSet = b.mirrorFaces.map((f) => {
+      const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
+      rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
+      const n = new THREE.Vector3(...f.n).normalize(), at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
+      face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face);
+      if (f.rear) {   // (the rear-view mirror's housing and its stem to the roof)
+        const dk = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(f.w + 0.014, f.h + 0.012, 0.025), dk); box.position.copy(at).addScaledVector(n, -0.014); box.quaternion.copy(face.quaternion); carModel.car.add(box);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.06, 8), dk); stem.position.copy(at).addScaledVector(n, -0.02).add(new THREE.Vector3(0, f.h / 2 + 0.03, 0)); carModel.car.add(stem);
+      }
+      const cam = new THREE.PerspectiveCamera(30, f.w / f.h, 0.05, 400);
+      cam.layers.enableAll();
+      return { f, rt, face, n, at, cam };
+    });
+    b.mirrorTurn = 0;
+  }
+  if (cameraMode !== 'cockpit' || driverOut) return;
+  const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];
+  // where his eyes are, in the car's frame; the line from them to the mirror, bounced off it
+  const eye = carModel.car.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
+  const d = M.at.clone().sub(eye), dist = d.length(); d.normalize();
+  const r = d.clone().addScaledVector(M.n, -2 * d.dot(M.n));
+  const wp = carModel.car.localToWorld(M.at.clone()), wl = carModel.car.localToWorld(M.at.clone().add(r));
+  M.cam.position.copy(wp); M.cam.up.copy(carModel.car.localToWorld(new THREE.Vector3(0, 1, 0)).sub(carModel.car.localToWorld(new THREE.Vector3())).normalize()); M.cam.lookAt(wl);
+  M.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(M.f.h / 2 / Math.max(0.3, dist))) * 1.6; M.cam.updateProjectionMatrix();
+  M.face.visible = false;
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(prev);
+  M.face.visible = true;
 }
