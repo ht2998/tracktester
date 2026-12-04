@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 196;
+export const BUILD = 197;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3903,7 +3903,7 @@ export function buildR90Body(car, addPanel) {
   const shifter = new THREE.Group(); car.add(shifter);
   const boot = { mesh: null, orig: null, pivot: new THREE.Vector3(-0.014, 0.505, 0.235), top: 0.59 };   // (the lever's cloth boot: its foot fixed, its top bent with the lever)   // (its gear knob, in the middle: moved with his hand's lever, see rendering)
   // (its own wipers, each on its spindle: square to the glass at its foot)
-  const wipers = [[0.036, 0.825, 0.976], [-0.565, 0.824, 0.888]].map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); car.add(g);
+  const wipers = [[0.036, 0.825, 0.976], [-0.565, 0.824, 0.888]].map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); car.add(g); g.userData.shiftX = -0.1;   // (both spindles moved 10 cm to the right)
     return { g, n: new THREE.Vector3(0, 0.84, 0.54).normalize(), dir: new THREE.Vector3(1, 0, 0), len: 0.6 }; });
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
@@ -3925,7 +3925,7 @@ export function buildR90Body(car, addPanel) {
       if (pop === 'shift') { const m = new THREE.Mesh(g, mat); m.castShadow = true; shifter.add(m); continue; }
       if (pop === 'wheel') { g.translate(-steer.position.x, -steer.position.y, -steer.position.z); const m = new THREE.Mesh(g, mat); m.castShadow = true; steer.add(m); continue; }
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); if (mat !== MAT.blue) addPanel(m); m.userData.crushStyle = pop; continue; }   // (the bonnet and bumper: crushed their own way)
-      if (pop === 'wipeA' || pop === 'wipeB') { const w = wipers[pop === 'wipeA' ? 0 : 1]; g.translate(-w.g.position.x, -w.g.position.y, -w.g.position.z); w.g.add(new THREE.Mesh(g, mat)); continue; }
+      if (pop === 'wipeA' || pop === 'wipeB') { const w = wipers[pop === 'wipeA' ? 0 : 1]; g.translate(-w.g.position.x, -w.g.position.y, -w.g.position.z); w.g.add(new THREE.Mesh(g, mat)); if (w.g.userData.shiftX) { w.g.position.x += w.g.userData.shiftX; w.g.userData.shiftX = 0; } continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
         g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
@@ -4023,7 +4023,7 @@ export function buildR99Body(car, addPanel) {
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
     steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45],
     mirrorFaces: [{ at: [0.852, 0.856, -0.007], w: 0.15, h: 0.1, n: [-0.25, 0, -0.97] }, { at: [-0.852, 0.856, -0.007], w: 0.15, h: 0.1, n: [0.25, 0, -0.97] }, { at: [-0.03, 1.02, 0.0], w: 0.19, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
-    wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.04, -0.55], len: 0.58 }) };
+    wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [-0.06, -0.65], len: 0.58 }) };
 }
 // =====================================================================
 // THE TTJ-90 (a tribute to the 1990 all-aluminium mid-engined V6 coupe; no real make, badges or
@@ -4130,7 +4130,7 @@ export function buildR91Body(car, addPanel) {
   ];
   const needles = [];
   const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
-  [[-0.083, 0.05], [0.083, 0.05], [-0.185, 0.024], [0.185, 0.024]].forEach(([x, r], k) => {
+  [[-0.056, 0.05], [0.056, 0.05], [-0.134, 0.024], [0.134, 0.024]].forEach(([x, r], k) => {   // (close together, as the real binnacle's)
     const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); car.add(face);
     cab(new THREE.TorusGeometry(r, 0.004, 4, 24).rotateX(TILT).translate(DX + x, DY, DZ - 0.002), C.bezel);
     // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
@@ -4143,7 +4143,7 @@ export function buildR91Body(car, addPanel) {
   // (the warning lights: battery, oil, temperature, handbrake; dim unless lit)
   const warn = ['#ff2a1a', '#ff2a1a', '#ff2a1a', '#ff2a1a'].map((c, k) => {
     const m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: c, emissiveIntensity: 0, roughness: 0.4 });
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.047, DZ - 0.012), m); car.add(w); return m; });
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.062, DZ - 0.015), m); car.add(w); return m; });
   const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
   const needleEase = [0, 0, 0, 0];
   const gauges = { update(dt, rpm, kmh, fuel, temp, { stalled = false, oilLow = false, hot = false, handbrake = false } = {}) {
@@ -4212,7 +4212,7 @@ export function buildR91Body(car, addPanel) {
     // (the mirrors: its two door mirrors' glass, and a rear-view mirror built at the top of the screen, angled to him)
     mirrorFaces: [{ at: [0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [-0.28, 0, -0.96] }, { at: [-0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [0.28, 0, -0.96] },
       { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [0.04, -0.58], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [-0.06, -0.68], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.

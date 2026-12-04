@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 224;
+const BUILD = 225;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3069,7 +3069,8 @@ const CAR_POINTS = [];
 for (let x = -CAR_HALF_W; x <= CAR_HALF_W + 1e-6; x += CAR_HALF_W / 3) CAR_POINTS.push([x, CAR_FRONT], [x, -CAR_REAR]);
 for (let z = -CAR_REAR + 0.3; z < CAR_FRONT - 0.1; z += 0.3) CAR_POINTS.push([CAR_HALF_W, z], [-CAR_HALF_W, z]);
 const lastHit = new Map();
-var fixedDt = 0.016;   // (this frame's step, for things worked out outside the main loop's own)
+var fixedDt = 0.016;
+var helmetDetail = null; const _hdP = new THREE.Vector3();   // (this frame's step, for things worked out outside the main loop's own)
 const rimPhase = [0, 0, 0, 0];
 let sparkCarry2 = 0; const _skP = new THREE.Vector3();
 const chips = new FlyingBits(scene, { max: Q(80, 140), colours: [0xb8b5ae, 0xa9a59c, 0xd0cdc5], size: [0.02, 0.06], flat: false });
@@ -4933,6 +4934,7 @@ function updateExplosion(dt) {
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
+  if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
   carRainShape();   // (the rain stops on the car, not through it)
@@ -6504,6 +6506,8 @@ function fitHelmet(H) {
     for (const m of H) if (m) { m.receiveShadow = false; m.castShadow = false; }   // (its fine vents shading themselves made it look fuzzy)
     put(H[1], G.visor); if (H[1]) H[1].material = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0.85 });
     if (H[2]) { put(H[2], G.dark); H[2].material = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2 }); }
+    if (H[2]) H[2].onBeforeRender = function () { };   // (kept)
+    helmetDetail = H[2] || null;
     if (typeof headG !== 'undefined') headG.pivot = null;   // (his neck found again on the new helmet)
   });
 }
@@ -6775,7 +6779,7 @@ function carRainShape() {
   if (car.userData.bodyLoading && !car.userData.bodyShown2) return;
   const G = 0.08, X0 = -1.2, Z0 = -2.7, NX = 30, NZ = 68, top = new Float32Array(NX * NZ).fill(-9);
   car.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), v = new THREE.Vector3(), M = new THREE.Matrix4();
-  const skip = new Set([...(car.userData.f1?.helmet || [])]);
+  const skip = new Set([...(car.userData.f1?.helmet || []), ...(f1Cockpit?.driverParts || [])]);
   car.traverse((o) => { if (!o.isMesh || skip.has(o) || !o.visible || !o.geometry?.attributes?.position) return; M.multiplyMatrices(inv, o.matrixWorld);
     const P = o.geometry.attributes.position, step = P.count > 60000 ? 3 : 1;
     for (let k = 0; k < P.count; k += step) { v.fromBufferAttribute(P, k).applyMatrix4(M); const ix = Math.floor((v.x - X0) / G), iz = Math.floor((v.z - Z0) / G);
