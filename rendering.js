@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 217;
+const BUILD = 218;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6646,7 +6646,7 @@ function windscreenRain(dt) {
   // the wipers: each blade sweeps the water ahead of it along its whole length: drops it meets are pushed
   // on in front of it, gathering, and left in a bead where it turns back; their trails wiped
   if (wiperState) { const dAng = wiperState.ang - (L.lastAng ?? 0); L.lastAng = wiperState.ang;
-    if (wiperState.on && Math.abs(dAng) > 1e-5) for (const w of b.wipers) {
+    if (wiperState.on && dAng > 1e-5) for (const w of b.wipers) {   // (out across the glass only: the water's carried over to the right-hand side and left there to run down; coming back, the blade rides over what's left)
       const [b0, b1] = w.blade || [0.25, 1];
       const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang);
       const p0 = _wpB.copy(pa).multiplyScalar(w.len * b0).add(w.g.position), p1 = _wpC.copy(pa).multiplyScalar(w.len * b1).add(w.g.position);
@@ -6655,7 +6655,7 @@ function windscreenRain(dt) {
       const ahead = Math.sign(dAng) * (w.n.x * 0 + 1); px *= ahead; py *= ahead;
       for (const d of D) { const t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / l2)), qx = ax + t * (bx - ax), qy = ay + t * (by - ay);
         const along = (d.x - qx) * px + (d.y - qy) * py;
-        if (t > 0 && t < 1 && along > -0.03 && along < 0.012) { d.x = qx + px * 0.014; d.y = qy + py * 0.014; d.go = true; d.vx = d.vy = 0; } }
+        if (t > 0 && t < 1 && along > -0.03 && along < 0.012) { d.x = qx + px * 0.014; d.y = qy + py * 0.014; d.go = true; d.vx = d.vy = 0; d.r = Math.max(d.r, 0.0032); } }   // (gathered water: heavy enough to run down once the blade's gone)
       const sx = 1024 / Wm, sy = 512 / Hm; L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.lineWidth = 0.035 * sx; L.tg.strokeStyle = '#000';
       L.tg.beginPath(); L.tg.moveTo(ax * sx, 512 - ay * sy); L.tg.lineTo(bx * sx, 512 - by * sy); L.tg.stroke(); L.tg.restore();
     } }
