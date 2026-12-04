@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 197;
+export const BUILD = 198;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3886,8 +3886,8 @@ export function buildR90Body(car, addPanel) {
   const byKind = {
     paint: MAT.blue, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, tail: MAT.rain,
     amber: new THREE.MeshStandardMaterial({ color: 0xe07a18, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
-    cabin: new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.8, side: THREE.DoubleSide }),
-    seat: new THREE.MeshStandardMaterial({ color: 0x1c2338, roughness: 0.95, side: THREE.DoubleSide }),
+    cabin: Object.assign(new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.8, side: THREE.DoubleSide }), { userData: { cabin: true } }),
+    seat: Object.assign(new THREE.MeshStandardMaterial({ color: 0x1c2338, roughness: 0.95, side: THREE.DoubleSide }), { userData: { cabin: true } }),
     mirror: Object.assign(new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }), { userData: { mirrorGlass: true } }),
     white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5, side: THREE.DoubleSide }),
   };
@@ -3979,7 +3979,7 @@ export function buildR99Body(car, addPanel) {
   };
   const byKind = {
     paint: MAT.blue, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, lens: MAT.lamp, tail: MAT.rain,
-    cabin: new THREE.MeshStandardMaterial({ color: 0x26272b, roughness: 0.8, side: THREE.DoubleSide }),
+    cabin: Object.assign(new THREE.MeshStandardMaterial({ color: 0x26272b, roughness: 0.8, side: THREE.DoubleSide }), { userData: { cabin: true } }),
     under: new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.9, side: THREE.DoubleSide }),
     amber: new THREE.MeshStandardMaterial({ color: 0xe07a18, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
     mirror: Object.assign(new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }), { userData: { mirrorGlass: true } }),
@@ -4090,7 +4090,7 @@ export function buildR91Body(car, addPanel) {
     dial: new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.6, emissive: 0xffa040, emissiveIntensity: 0.05 }),
     bezel: new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.35, metalness: 0.8 }),
   };
-  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; car.add(m); return m; };
+  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); car.add(m); return m; };   // (layer 2: the cabin, which the rear-view mirror looks past)
   cab(new THREE.BoxGeometry(1.46, 0.03, 1.85).translate(0, 0.13, 0.08), C.carpet);                 // (the floor)
   cab(new THREE.BoxGeometry(1.46, 0.45, 0.03).translate(0, 0.36, 1.02), C.carpet);                 // (the footwells' front wall)
   cab(new THREE.BoxGeometry(1.5, 0.78, 0.04).translate(0, 0.52, -0.64), C.dash);                   // (the bulkhead: the engine behind it)
@@ -4191,7 +4191,7 @@ export function buildR91Body(car, addPanel) {
     cab(new THREE.BoxGeometry(0.06, 0.04, 0.45).translate(s * 0.73, 0.5, 0.15), C.hide);
   }
   // two bucket seats, black hide
-  for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, -0.1); car.add(st); }
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, -0.1); st.traverse((o) => o.layers.set(2)); car.add(st); }
   // the handbrake: a short lever on the console beside his left hip, pulled up from its foot
   const hbrake = new THREE.Group(); hbrake.position.set(-0.02, 0.45, -0.3); car.add(hbrake);
   { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);

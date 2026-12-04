@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 66;
+export const BUILD = 67;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -357,7 +357,7 @@ export class Garage {
     fill.position.set(-4, 1.6, 4);
     scene.add(fill);
     // the camera you walk round with
-    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80); this.camera.layers.enable(2);   // (a road car's cabin and driver are on layer 2)
     this.camera.position.set(4.6, 1.5, 5.2);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 3.4, maxDistance: 10,
@@ -448,7 +448,7 @@ export class Garage {
 
   // a neat three-quarter picture of a car (front corner, a little above)
   shoot(model, own = false) {
-    const R = this.renderer, cam = new THREE.PerspectiveCamera(26, 16 / 10, 0.1, 60);
+    const R = this.renderer, cam = new THREE.PerspectiveCamera(26, 16 / 10, 0.1, 60); cam.layers.enable(2);
     const keep = this.model;
     if (keep) keep.visible = false;
     this.carSpot.add(model);

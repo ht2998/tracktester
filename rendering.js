@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 227;
+const BUILD = 228;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -160,7 +160,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 // ---------------------------------------------------------------------
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
 camera.position.set(0, 2.4, -6.5);
-camera.layers.enable(1);   // layer 1 = the sky (clouds, sun, stars): seen, but doesn't block sun rays
+camera.layers.enable(1);
+camera.layers.enable(2);   // (layer 2: a road car's cabin and the driver: seen, but the rear-view mirror looks past them)   // layer 1 = the sky (clouds, sun, stars): seen, but doesn't block sun rays
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.45, 0);
@@ -1242,6 +1243,7 @@ if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // driver's arms fighting the car, his head thrown about
 const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
+if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
 // (his helmet on his neck: wherever his body sits in the seat, the head goes on top of the neck, not
@@ -6728,12 +6730,16 @@ function updateMirrors() {
   const b = carModel.car.userData.f1; if (!b?.mirrorFaces) return;
   if (carModel.car.userData.bodyLoading && !carModel.car.userData.bodyShown2) return;   // (its body, and its own mirror glass, still on the way)
   if (!b.mirrorSet) {
+    carModel.car.traverse((o) => { const k = o.material?.userData?.cabin; if (o.isMesh && k) o.layers.set(2); });
+    for (const h of b.helmet || []) h.layers.set(2);
     b.mirrorSet = b.mirrorFaces.map((f) => {
       const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
       rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
       let n = new THREE.Vector3(...f.n).normalize();
       // (the rear-view mirror: aimed as a driver sets one, halfway between his eyes and the middle of the
       // rear window, so it shows straight back through the car)
+      if (!f.rear && b.helmetAt) { const at0 = new THREE.Vector3(...f.at), eye = new THREE.Vector3(...b.helmetAt).add(new THREE.Vector3(0, -0.02, 0.06));
+        const back = new THREE.Vector3(Math.sign(at0.x) * 0.12, -0.03, -1).normalize(); n = eye.sub(at0).normalize().add(back).normalize(); }   // (a door mirror: set to show back along its side of the car, a sliver of the car's flank at its inner edge)
       if (f.rear && b.helmetAt) { const at0 = new THREE.Vector3(...f.at), eye = new THREE.Vector3(...b.helmetAt).add(new THREE.Vector3(0, -0.02, 0.06));
         const back = new THREE.Vector3(0, Math.max(0.75, at0.y - 0.12), -1.1).sub(at0).normalize(); n = eye.sub(at0).normalize().add(back).normalize(); }
       const at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
@@ -6755,7 +6761,7 @@ function updateMirrors() {
         const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.06, 8), dk); stem.position.copy(at).addScaledVector(n, -0.02).add(new THREE.Vector3(0, f.h / 2 + 0.03, 0)); carModel.car.add(stem);
       }
       const cam = new THREE.PerspectiveCamera(30, f.w / f.h, 0.05, 400);
-      cam.layers.enableAll();
+      cam.layers.enableAll(); if (f.rear) cam.layers.disable(2);   // (the rear-view mirror sees through the cabin, the seats and him, out of the back)
       return { f, rt, face, n, at, cam };
     });
     b.mirrorTurn = 0;
