@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 216;
+const BUILD = 217;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6636,7 +6636,7 @@ function windscreenRain(dt) {
     if (d.go) { d.vx += (side - d.vx) * Math.min(1, dt * 5); d.vy += (fy - d.vy) * Math.min(1, dt * 5);
       const ox = d.x, oy = d.y; d.x += d.vx * dt; d.y += d.vy * dt;
       // (its wet trail behind it)
-      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(200,215,230,0.22)'; L.tg.lineWidth = Math.max(1, d.r * sx * 0.9); L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }
+      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(205,218,232,0.1)'; L.tg.lineWidth = Math.max(0.6, d.r * sx * 0.3);   // (a hair-thin wet line) L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }
     if (d.y > Hm + 0.01 || d.y < -0.01 || d.x < -0.01 || d.x > Wm + 0.01) D.splice(k, 1);
   }
   // merging: a moving drop takes in any it runs into
@@ -6667,9 +6667,9 @@ function windscreenRain(dt) {
   for (const d of D) {
     const x = d.x * sx, y = 512 - d.y * sy, rx = Math.max(1.2, d.r * sx), ry = Math.max(1.2, d.r * sy) * (d.go ? 1.3 : 1);
     const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
-    gr.addColorStop(0, 'rgba(225,232,240,0.10)'); gr.addColorStop(0.7, 'rgba(120,130,140,0.25)'); gr.addColorStop(1, 'rgba(15,18,22,0.55)');
+    gr.addColorStop(0, 'rgba(235,240,246,0.02)'); gr.addColorStop(0.75, 'rgba(150,160,170,0.08)'); gr.addColorStop(1, 'rgba(20,24,28,0.32)');   // (clear water: almost see-through, a fine dark rim)
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(x - rx * 0.3, y - ry * 0.35, Math.max(0.6, rx * 0.28), 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(x - rx * 0.3, y - ry * 0.35, Math.max(0.5, rx * 0.2), 0, Math.PI * 2); g.fill();
   }
   L.tex.needsUpdate = true;
 }
