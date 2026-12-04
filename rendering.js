@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 221;
+const BUILD = 222;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3069,6 +3069,9 @@ const CAR_POINTS = [];
 for (let x = -CAR_HALF_W; x <= CAR_HALF_W + 1e-6; x += CAR_HALF_W / 3) CAR_POINTS.push([x, CAR_FRONT], [x, -CAR_REAR]);
 for (let z = -CAR_REAR + 0.3; z < CAR_FRONT - 0.1; z += 0.3) CAR_POINTS.push([CAR_HALF_W, z], [-CAR_HALF_W, z]);
 const lastHit = new Map();
+var fixedDt = 0.016;   // (this frame's step, for things worked out outside the main loop's own)
+const rimPhase = [0, 0, 0, 0];
+let sparkCarry2 = 0; const _skP = new THREE.Vector3();
 const chips = new FlyingBits(scene, { max: Q(80, 140), colours: [0xb8b5ae, 0xa9a59c, 0xd0cdc5], size: [0.02, 0.06], flat: false });
 const chipVel = new THREE.Vector3();
 
@@ -3423,6 +3426,13 @@ function collide(now) {
     if (vn >= 0) continue;                                          // already moving away
     // A bollard just gets knocked flat: it doesn't stop the car
     if (k.c.kind === 'bollard') { const res = k.c.hit?.({ x: k.px, z: k.pz }, { x: k.nx, z: k.nz }, -vn); if (res?.fling) flingAway(res.fling, -k.nx, -k.nz, -vn * 0.6); continue; }
+    // METAL ON METAL, OR ON CONCRETE: rubbing or hitting the Armco, a wire fence or a concrete wall throws
+    // sparks from where they touch, more the faster it's scraping and the harder it's pushed in
+    if (!WASHER && (k.c.kind === 'armco' || k.c.kind === 'fence' || k.c.kind === 'concrete' || k.c.kind === 'building')) {
+      const tang = Math.abs(pvx * -k.nz + pvz * k.nx), rub = tang + 2 * -vn;
+      if (rub > 4) { sparkCarry2 += rub * 0.6 * fixedDt; const gy = groundAt(k.px, k.pz);
+        while (sparkCarry2 >= 1) { sparkCarry2 -= 1; _skP.set(k.px, gy + 0.25 + Math.random() * 0.25, k.pz); debris.spawnRimSpark(_skP, carVelocity, physics.heading, gy, false); }
+        debris.sparks.geometry.attributes.aSize.needsUpdate = true; } }
     const props = HIT[k.c.kind] || HIT.building;
     let bounce = props.bounce;
     // Which part of the car hit: the push from the wall in the car's own
@@ -5906,6 +5916,12 @@ const garage = new Garage({
   // TUNING: the settings sheet, beside Change car
   onTune: (name) => tuning.open(withEngine(specForKind(carKind), engineKey), carKind, name),
 });
+if (aiField) aiField.onContact = (x, z, push, slide, vx, vz) => {   // (two cars rubbing: sparks where their bodies meet)
+  const rub = slide + 2 * push; if (rub < 3) return;
+  const n = Math.min(12, Math.round(rub * 0.25 + Math.random())), gy = groundAt(x, z); _skV.set(vx, 0, vz);
+  for (let q = 0; q < n; q++) { _skP.set(x, gy + 0.2 + Math.random() * 0.3, z); debris.spawnRimSpark(_skP, _skV, 0, gy, false); }
+  debris.sparks.geometry.attributes.aSize.needsUpdate = true; };
+const _skV = new THREE.Vector3();
 const tuning = new TuningSheet({
   onChange: () => retune(),
   onTyres: (id) => { physics.setTyres(id); tyreLooks.apply(id); },
@@ -6075,6 +6091,7 @@ renderer.setAnimationLoop(() => {
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
+  fixedDt = dt;
   // paused (a menu open on a phone): nothing moves; the last picture stays
   if (gamePaused) { pausedMenus(); if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
   // in the garage: the track waits, the studio is drawn instead
@@ -6247,7 +6264,10 @@ renderer.setAnimationLoop(() => {
     carModel.car.quaternion.set(P.q[0], P.q[1], P.q[2], P.q[3]);
     slopeView.pitch = -Math.atan(GRD.slopeF); slopeView.roll = Math.atan(GRD.slopeL);
   } else {
-    carModel.car.position.set(physics.x, GRD.y + bodyLean.heave, physics.z);
+    // (an oval, bent rim: that corner lifts twice every turn of the wheel, the whole car bouncing with it)
+    let rimHop = 0; for (let q = 0; q < 4; q++) { const dn = physics.tyres[q]?.rimDent || 0; if (dn > 0.05) { rimPhase[q] += (Math.hypot(physics.vx, physics.vy) / (physics.spec.wheelRadius || 0.3)) * fixedDt;
+      rimHop += dn * 0.022 * (1 - Math.cos(2 * rimPhase[q])) / 2; } }
+    carModel.car.position.set(physics.x, GRD.y + bodyLean.heave + rimHop, physics.z);
     carModel.car.rotation.set(bodyLean.pitch + slopeView.pitch, physics.heading, bodyLean.roll + slopeView.roll, 'YXZ');
     // up on the pit crew's jacks
     if (pits && (pits.lift.f > 0.001 || pits.lift.r > 0.001)) {

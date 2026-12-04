@@ -23,7 +23,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 import * as THREE from 'three';
 import { CarPhysics, CATERHAM } from './physics.js';
@@ -778,6 +778,8 @@ export class AIField {
     const world = (P) => { const fx = Math.sin(P.heading), fz = Math.cos(P.heading), lx = Math.cos(P.heading), lz = -Math.sin(P.heading); return { fx, fz, lx, lz, vx: fx * P.vx + lx * P.vy, vz: fz * P.vx + lz * P.vy }; };
     const WA = world(pa), WB = world(pb);
     const vn = (WA.vx - WB.vx) * nx + (WA.vz - WB.vz) * nz;
+    // (metal on metal: the game throws sparks where they touch, more the harder or faster they rub)
+    { const tv = Math.abs((WA.vx - WB.vx) * -nz + (WA.vz - WB.vz) * nx); this.onContact?.(best.px, best.pz, Math.max(0, -vn), tv, (WA.vx + WB.vx) / 2, (WA.vz + WB.vz) / 2); }
     if (vn >= 0) return;
     const J = -(1 + 0.25) * vn / inv;
     const set = (P, W, sign, mass, body) => {
