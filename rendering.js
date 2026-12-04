@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 218;
+const BUILD = 219;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6636,7 +6636,7 @@ function windscreenRain(dt) {
     if (d.go) { d.vx += (side - d.vx) * Math.min(1, dt * 5); d.vy += (fy - d.vy) * Math.min(1, dt * 5);
       const ox = d.x, oy = d.y; d.x += d.vx * dt; d.y += d.vy * dt;
       // (its wet trail behind it)
-      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(205,218,232,0.1)'; L.tg.lineWidth = Math.max(0.6, d.r * sx * 0.3);   // (a hair-thin wet line) L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }
+      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(205,218,232,0.1)'; L.tg.lineWidth = Math.max(0.6, d.r * sx * 0.3); L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }   // (a hair-thin wet line)
     if (d.y > Hm + 0.01 || d.y < -0.01 || d.x < -0.01 || d.x > Wm + 0.01) D.splice(k, 1);
   }
   // merging: a moving drop takes in any it runs into
