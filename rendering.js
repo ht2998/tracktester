@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 208;
+const BUILD = 209;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4921,6 +4921,7 @@ function updateExplosion(dt) {
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
+  screenRain(dt);   // (rain on the glass in front of him, and the wipers)
   { const gz = carModel.car.userData.f1?.gauges;   // (the road car's own dials and warning lights)
     if (gz) gz.update(dt, physics.stalled ? 0 : physics.rpm, physics.speedKmh, physics.fuelLevel ?? 1, physics.coolantTemp ?? 0.45,
       { stalled: !!physics.stalled, oilLow: (physics.oilLevel ?? 1) < 0.3, hot: (physics.coolantTemp ?? 0) > 0.85, handbrake: !!physics.handbrakeOn }); }
@@ -6491,4 +6492,75 @@ function workSwitch(name) {
     if (name === 'stalk' && b.stalk) b.stalk.rotation.x = (lightsSetting % 4) * 0.35 * (k > 0.3 ? 1 : 0) + (on ? 0.1 : 0);
     if (k < 1) requestAnimationFrame(anim); };
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(anim);
+}
+
+// RAIN ON THE GLASS (seen from the driver's seat): drops land on the windscreen (or, in an open car, his
+// visor) faster the harder it rains and the faster he goes, as the car drives into the falling rain; small
+// ones cling where they land, bigger ones (and any, once the airflow's strong enough) are blown up and out
+// across the glass, streaking, at speed; slow, they run down. Drops that touch merge and grow. The WIPERS
+// (cars with a windscreen) are automatic: off when it's dry, a sweep every few seconds in a drizzle, steady,
+// then fast, as more water lands; each blade clears the glass it passes over
+function glassState() { if (glassState.s !== undefined) return glassState.s; return (glassState.s = (() => {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;display:none';
+  document.body.appendChild(cv);
+  return { cv, g: cv.getContext('2d'), drops: [], spawn: 0, wipe: 0, wipeT: 99, wipeDir: 0, ang: 0, nextWipe: 0 };
+})()); }
+function screenRain(dt) {
+  const glass = glassState(); if (!glass) return;
+  const inCar = cameraMode === 'cockpit' && !driverOut && IS_F1 !== undefined, rainNow = rain.intensity || 0;
+  const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (!inCar || (rainNow < 0.01 && !glass.drops.length)) { if (glass.cv.style.display !== 'none') { glass.cv.style.display = 'none'; glass.drops.length = 0; } return; }
+  if (glass.cv.width !== Math.round(W * dpr) || glass.cv.height !== Math.round(H * dpr)) { glass.cv.width = Math.round(W * dpr); glass.cv.height = Math.round(H * dpr); }
+  glass.cv.style.display = '';
+  const g = glass.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const v = Math.hypot(physics.vx, physics.vy);   // (m/s)
+  const screen = IS_ROAD || IS_P70 || IS_P91;     // (a windscreen, so wipers; else his visor)
+  // landing: the rain falling on it, plus the rain he drives into (a lot more, the faster he goes)
+  glass.spawn += rainNow * (14 + 2.2 * v) * dt * (W * H / 1e6) * 1.6;
+  while (glass.spawn >= 1) { glass.spawn -= 1; if (glass.drops.length > 900) break;
+    glass.drops.push({ x: Math.random() * W, y: Math.random() * H * (screen ? 0.85 : 1), r: 0.8 + Math.random() * Math.random() * 3.2 * (1 + v / 40), vx: 0, vy: 0, st: 0 }); }
+  // the airflow: up and out from the middle, strong past about 60 km/h; gravity: down
+  const air = Math.max(0, v - 14) * Math.max(0, v - 14) * 0.9;
+  const D = glass.drops;
+  for (let k = D.length - 1; k >= 0; k--) {
+    const d = D[k];
+    const mass = d.r * d.r;
+    const push = air * (d.r / 3), fall = 40 * Math.max(0, d.r - 2.2);
+    const grip = 26;   // (water clings till pushed hard enough)
+    const fy = fall - push, fx = (d.x - W / 2) / W * push * 0.8;
+    if (Math.hypot(fx, fy) > grip || d.st) { d.st = 1; d.vx += (fx - d.vx) * Math.min(1, dt * 6); d.vy += (fy - d.vy) * Math.min(1, dt * 6); }
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.y < -20 || d.y > H + 20 || d.x < -20 || d.x > W + 20) { D.splice(k, 1); continue; }
+  }
+  // merging: a moving drop that runs into another takes it in
+  if (D.length < 500) for (let k = 0; k < D.length; k++) { const a = D[k]; if (!a.st) continue;
+    for (let j = D.length - 1; j >= 0; j--) { const b = D[j]; if (b === a) continue; const dx = a.x - b.x, dy = a.y - b.y;
+      if (dx * dx + dy * dy < (a.r + b.r) * (a.r + b.r)) { a.r = Math.min(9, Math.sqrt(a.r * a.r + b.r * b.r)); D.splice(j, 1); if (j < k) k--; } } }
+  // THE WIPERS, automatic: how much water's landing decides how often they sweep
+  if (screen) {
+    const wetRate = rainNow * (1 + v / 25);
+    const pause = wetRate < 0.05 ? Infinity : wetRate < 0.25 ? 4 : wetRate < 0.5 ? 1.6 : 0, period = wetRate > 0.9 ? 0.8 : 1.15;
+    if (glass.wipeT >= period) { glass.nextWipe -= dt; if (glass.nextWipe <= 0 && pause < Infinity) { glass.wipeT = 0; glass.nextWipe = pause; } }
+    if (glass.wipeT < period) {
+      glass.wipeT += dt; const u = Math.min(1, glass.wipeT / period), a = Math.sin(Math.PI * u) * 1.75;   // (out and back: about 100 degrees)
+      const pivots = [[W * 0.22, H * 1.02, H * 0.95], [W * 0.62, H * 1.02, H * 0.9]];
+      g.strokeStyle = '#0c0c0d'; g.lineCap = 'round';
+      for (const [px, py, L] of pivots) {
+        const th = -Math.PI / 2 - 0.85 + a;   // (from lying flat on the right, sweeping up and across)
+        const ex = px + Math.cos(th) * L, ey = py + Math.sin(th) * L;
+        g.lineWidth = 7; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(th) * L * 0.35, py + Math.sin(th) * L * 0.35); g.stroke();
+        g.lineWidth = 4; g.beginPath(); g.moveTo(px + Math.cos(th) * L * 0.3, py + Math.sin(th) * L * 0.3); g.lineTo(ex, ey); g.stroke();
+        // (the blade clears what it passes over)
+        for (let k = D.length - 1; k >= 0; k--) { const d = D[k], dx = d.x - px, dy = d.y - py, dist = Math.hypot(dx, dy);
+          if (dist > L * 0.3 && dist < L) { let da = Math.atan2(dy, dx) - th; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.06) D.splice(k, 1); } }
+      }
+    }
+  }
+  // the drops: each a little lens, bright on top, dark at its rim; a moving one trailing a streak
+  for (const d of D) {
+    if (d.st && (d.vx || d.vy)) { const sp = Math.hypot(d.vx, d.vy); if (sp > 30) { g.strokeStyle = 'rgba(210,220,230,0.18)'; g.lineWidth = d.r * 1.2; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - d.vx * 0.05, d.y - d.vy * 0.05); g.stroke(); } }
+    g.fillStyle = 'rgba(20,26,32,0.28)'; g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(235,242,250,0.55)'; g.beginPath(); g.arc(d.x - d.r * 0.3, d.y - d.r * 0.35, d.r * 0.35, 0, Math.PI * 2); g.fill();
+  }
 }
