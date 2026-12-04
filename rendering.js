@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 214;
+const BUILD = 215;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6681,7 +6681,7 @@ function updateMirrors() {
       const n = new THREE.Vector3(...f.n).normalize(), at = new THREE.Vector3(...f.at).addScaledVector(n, 0.004);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
       face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face);
-      if (f.rear) {   // (the rear-view mirror's housing and its stem to the roof)
+      if (f.rear && !f.own) {   // (the rear-view mirror's housing and its stem to the roof)
         const dk = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6 });
         const box = new THREE.Mesh(new THREE.BoxGeometry(f.w + 0.014, f.h + 0.012, 0.025), dk); box.position.copy(at).addScaledVector(n, -0.014); box.quaternion.copy(face.quaternion); carModel.car.add(box);
         const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.06, 8), dk); stem.position.copy(at).addScaledVector(n, -0.02).add(new THREE.Vector3(0, f.h / 2 + 0.03, 0)); carModel.car.add(stem);
