@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 222;
+const BUILD = 223;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6719,6 +6719,7 @@ function windscreenRain(dt) {
 // The rear-view mirror looks back through the cabin and the rear window
 function updateMirrors() {
   const b = carModel.car.userData.f1; if (!b?.mirrorFaces) return;
+  if (carModel.car.userData.bodyLoading && !carModel.car.userData.bodyShown2) return;   // (its body, and its own mirror glass, still on the way)
   if (!b.mirrorSet) {
     b.mirrorSet = b.mirrorFaces.map((f) => {
       const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
@@ -6746,6 +6747,7 @@ function updateMirrors() {
       return { f, rt, face, n, at, cam };
     });
     b.mirrorTurn = 0;
+    carModel.car.traverse((o) => { if (o.userData?.mirrorCovered) o.visible = false; });   // (the car's own shiny glass under the pictures: hidden, so there's no second surface)
   }
   if (cameraMode !== 'cockpit' || driverOut) return;
   const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];

@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 195;
+export const BUILD = 196;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3982,6 +3982,7 @@ export function buildR99Body(car, addPanel) {
     cabin: new THREE.MeshStandardMaterial({ color: 0x26272b, roughness: 0.8, side: THREE.DoubleSide }),
     under: new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.9, side: THREE.DoubleSide }),
     amber: new THREE.MeshStandardMaterial({ color: 0xe07a18, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    mirror: Object.assign(new THREE.MeshStandardMaterial({ color: 0xc8d0d8, roughness: 0.05, metalness: 1 }), { userData: { mirrorGlass: true } }),
     white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5, side: THREE.DoubleSide }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
@@ -4021,7 +4022,7 @@ export function buildR99Body(car, addPanel) {
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.68, 1.85], lampX: 0.6, engine, lamps: [],
     steerWheel: { g: steer, axis: steerAxis }, shifter, handbrake: hbrake, helmetAt: [DX, 1.0, -0.45],
-    mirrorFaces: [{ at: [0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.93, 0.93, 0.12], w: 0.14, h: 0.08, n: [0.25, 0, -0.97] }, { at: [-0.03, 1.02, 0.0], w: 0.19, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
+    mirrorFaces: [{ at: [0.852, 0.856, -0.007], w: 0.15, h: 0.1, n: [-0.25, 0, -0.97] }, { at: [-0.852, 0.856, -0.007], w: 0.15, h: 0.1, n: [0.25, 0, -0.97] }, { at: [-0.03, 1.02, 0.0], w: 0.19, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
     wipers: makeWipers(car, { base: [0.852, 0.42], up: [0.214, -0.33], pivots: [0.04, -0.55], len: 0.58 }) };
 }
 // =====================================================================
@@ -4157,9 +4158,17 @@ export function buildR91Body(car, addPanel) {
   cab(new THREE.BoxGeometry(0.18, 0.05, 0.01).rotateX(0.5).translate(0, 0.52, 0.575), C.face);
   cab(new THREE.BoxGeometry(0.22, 0.03, 0.5).translate(0, 0.445, -0.25), C.hide);
   // (the radio: a slot and two knobs; the climate under it: three knobs; in the console's sloping face)
-  cab(new THREE.BoxGeometry(0.15, 0.008, 0.004).rotateX(0.5).translate(0, 0.548, 0.592), C.bezel);
-  for (const x of [-0.06, 0.06]) cab(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12).rotateX(Math.PI / 2 + 0.5).translate(x, 0.53, 0.6), C.bezel);
-  for (const x of [-0.055, 0, 0.055]) cab(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 14).rotateX(Math.PI / 2 + 0.5).translate(x, 0.47, 0.64), C.hide);
+  { // (laid on the console's sloping face, square to it: c its middle, u up along it, n out of it towards him)
+    const c = new THREE.Vector3(0, 0.524, 0.576), u = new THREE.Vector3(0, Math.cos(0.5), Math.sin(0.5)), n = new THREE.Vector3(0, Math.sin(0.5), -Math.cos(0.5));
+    const on = (geo, mat, du, dx = 0, out = 0.004) => { const m = cab(geo, mat); m.position.copy(c).addScaledVector(u, du).addScaledVector(n, out).add(new THREE.Vector3(dx, 0, 0)); m.lookAt(m.position.clone().add(n)); return m; };
+    on(new THREE.BoxGeometry(0.2, 0.055, 0.004), C.face, 0.07);                                     // (the radio's face)
+    on(new THREE.BoxGeometry(0.11, 0.022, 0.003), new THREE.MeshStandardMaterial({ color: 0x1a2a1a, emissive: 0x40ff70, emissiveIntensity: 0.25 }), 0.075, -0.02, 0.0065);   // (its little display)
+    on(new THREE.BoxGeometry(0.12, 0.004, 0.003), C.bezel, 0.052, 0, 0.0065);                       // (the tape slot)
+    for (const x of [-0.08, 0.08]) on(new THREE.CylinderGeometry(0.01, 0.01, 0.012, 14).rotateX(Math.PI / 2), C.bezel, 0.07, x, 0.01);   // (its two knobs)
+    on(new THREE.BoxGeometry(0.2, 0.06, 0.004), C.face, -0.01);                                     // (the climate panel)
+    for (const x of [-0.06, 0, 0.06]) on(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 16).rotateX(Math.PI / 2), C.hide, -0.01, x, 0.011);   // (its three knobs)
+    for (const x of [-0.075, -0.045, 0.045, 0.075]) on(new THREE.BoxGeometry(0.018, 0.01, 0.006), C.bezel, -0.055, x, 0.007);   // (buttons under them)
+  }
   // (the air vents: a pair at each end of the dash and one each side of the binnacle, slatted)
   for (const x of [-0.66, -0.06, 0.12, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.63, 0.665), C.face);
     for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.615 + k * 0.01, 0.66), C.bezel); }
