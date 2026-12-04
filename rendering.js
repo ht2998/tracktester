@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 207;
+const BUILD = 208;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1240,7 +1240,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.24, 0.51, 0.77), stalk: new THREE.Vector3(-0.2, 0.4, 0.54) } : null, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
@@ -4911,7 +4911,10 @@ function updateExplosion(dt) {
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
-    if (pu) pu.forEach((g, i) => { if (!g.userData.stuck) g.userData.up += ((lightsMode > 0 || popsRaised ? 1 : 0) - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
+    if (pu) pu.forEach((g, i) => { const want = lightsMode > 0 || popsRaised ? 1 : 0, st = g.userData.stock;
+      if (st && !g.userData.stuck) { if (want !== g.userData.want) { g.userData.want = want; g.userData.wait = st.lag; }   // (the stock motors: a steady swing, one side a few ms behind)
+        if ((g.userData.wait -= dt) <= 0) g.userData.up = Math.max(0, Math.min(1, g.userData.up + Math.sign(want - g.userData.up) * dt / st.time)); }
+      else if (!g.userData.stuck) g.userData.up += (want - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
       const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
@@ -5755,8 +5758,8 @@ function pausedMenus() {
   while (wasTapped('camera')) { switchCamera(); changed = true; }
   while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
   const lightsHere = HAS_LIGHTS || heavyMode;
-  while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; } }
-  while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; } }
+  while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; workSwitch('stalk'); } }
+  while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; workSwitch('pop'); } }
   while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
   while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }
   if (lastHudArgs) hud.update({ ...lastHudArgs, transmission: physics.transmission, assists: physics.assists, gearLabel: heavyMode ? heavyPhys.gearLabel : physics.gearLabel, lights: lightsMode, lightsAuto: lightsSetting === 1 });
@@ -6089,9 +6092,9 @@ renderer.setAnimationLoop(() => {
   if (wasTapped('shiftDown')) physics.shiftDown();
   if (wasTapped('mute')) engineSound.setMuted(!engineSound.muted);
   const lightsHere = HAS_LIGHTS || heavyMode, hornHere = HAS_HORN || heavyMode;
-  if (wasTapped('lights') && lightsHere) lightsSetting = (lightsSetting + 1) % 4;
+  if (wasTapped('lights') && lightsHere) { lightsSetting = (lightsSetting + 1) % 4; workSwitch('stalk'); }
   if (!lightsHere) lightsSetting = 0;
-  if (wasTapped('popups') && carModel.car.userData.f1?.popups) popsRaised = !popsRaised;
+  if (wasTapped('popups') && carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; workSwitch('pop'); }
   touchUI?.setFeatures?.({ lights: lightsHere, horn: hornHere, pops: !!carModel.car.userData.f1?.popups, popsUp: popsRaised });
   if (wasTapped('racingLine') && racing) {
     racingLineOn = !racingLineOn;
@@ -6475,4 +6478,17 @@ function fitHelmet(H) {
     if (H[2]) { put(H[2], G.dark); H[2].material = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2 }); }
     if (typeof headG !== 'undefined') headG.pivot = null;   // (his neck found again on the new helmet)
   });
+}
+
+// HIS HAND TO THE SWITCHES (the TTJ-90): H the retractor button by the column (it sinks in and its light
+// shows while the lids are up unlit), G a twist of the light stalk's end
+function workSwitch(name) {
+  f1Cockpit?.press?.(name);
+  const b = carModel.car.userData.f1; if (!b) return;
+  const t0 = performance.now();
+  const anim = () => { const k = Math.min(1, (performance.now() - t0) / 750), on = k > 0.3 && k < 0.6;
+    if (name === 'pop' && b.retract) { b.retract.position.z = 0.575 + (on ? 0.006 : 0); b.retract.material.emissiveIntensity = popsRaised ? 1.2 : 0; }
+    if (name === 'stalk' && b.stalk) b.stalk.rotation.x = (lightsSetting % 4) * 0.35 * (k > 0.3 ? 1 : 0) + (on ? 0.1 : 0);
+    if (k < 1) requestAnimationFrame(anim); };
+  if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(anim);
 }

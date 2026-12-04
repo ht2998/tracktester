@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 185;
+export const BUILD = 186;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4049,7 +4049,7 @@ export function buildR91Body(car, addPanel) {
   // degrees) with the bottom of each unit still down in its hole: no gap under it
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.45; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.45; pivot.userData.stock = { time: 0.68, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.02 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r91.bin').then((r) => r.arrayBuffer()).then((buf) => {
@@ -4154,7 +4154,15 @@ export function buildR91Body(car, addPanel) {
     for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.645 + k * 0.01, 0.56), C.bezel); }
   // (the switches: a row on the binnacle's sides, the lights on the left, the wipers on the right; the hazard button on top)
   for (const sx of [1, -1]) for (let k = 0; k < 3; k++) cab(new THREE.BoxGeometry(0.012, 0.016, 0.01).translate(DX + sx * 0.25, 0.73 + k * 0.022, 0.6), C.hide);
-  cab(new THREE.BoxGeometry(0.025, 0.012, 0.025).translate(0, 0.765, 0.7), new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.5 }));                  // (the armrest lid between the seats)
+  cab(new THREE.BoxGeometry(0.025, 0.012, 0.025).translate(0, 0.765, 0.7), new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.5 }));
+  // (the pop-ups' retractor button, on the dash to the right of the column (the real car's, mirrored for
+  // right-hand drive): raises the lids without the lamps; it sinks in when pressed)
+  const retract = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
+  retract.position.set(DX - 0.24, 0.71, 0.575); car.add(retract);
+  // (the light switch: on the end of the stalk on the column's right, twisted to turn the lights on)
+  const stalk = new THREE.Group(); stalk.position.set(DX - 0.06, 0.6, 0.34); car.add(stalk);
+  { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 10).rotateZ(Math.PI / 2).translate(-0.14, 0, 0), C.hide); stalk.add(tip); stalk.userData.tip = tip; }                  // (the armrest lid between the seats)
   // the doors' cards: a pull and an armrest each
   for (const s of [1, -1]) {
     cab(new THREE.BoxGeometry(0.04, 0.5, 1.2).translate(s * 0.76, 0.42, 0.2), C.dash);
@@ -4179,7 +4187,7 @@ export function buildR91Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
-    handbrake: hbrake, helmetAt: HA, gauges, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
 export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);
 
@@ -4445,7 +4453,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4677,6 +4685,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
   let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
+  let pressT = 1, pressAt = null;   // (a button or switch being worked by his outer hand: 0 to 1 through the reach, the press, the return)
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
   if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }   // (the lever itself stays, unseen, to carry the model's knob)
   return {
@@ -4688,6 +4697,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
+    // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
+    press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
     update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false }) {
       column.position.z = 0.45 - 0.04 * das;
       { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
@@ -4770,6 +4781,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
         // (the handbrake pulled: the hand on its side goes down to its lever and pulls, back after)
         if (handbrakeAt && i === LH) { hbReach += ((handbrake ? 1 : 0) - hbReach) * Math.min(1, dt * 9); if (hbReach > 0.01) gripPt.lerp(_hbAt.copy(handbrakeAt).add(_hbUp.set(0, 0.06 * hbReach, -0.04 * hbReach)), hbReach); }
+        if (pressAt && i === 1 - LH && pressT < 1) { pressT = Math.min(1, pressT + dt / 0.75);
+          const k = pressT < 0.35 ? Math.sin(Math.PI / 2 * pressT / 0.35) : pressT < 0.55 ? 1 : Math.cos(Math.PI / 2 * (pressT - 0.55) / 0.45);
+          gripPt.lerp(_hbAt.copy(pressAt).add(_hbUp.set(0, 0, pressT > 0.35 && pressT < 0.55 ? 0.012 : 0)), k); }
         if (limp) gripPt.set(i === 0 ? -0.1 : 0.1, 0.36, 0.12);          // (hands fallen off the wheel, into his lap)
         reach(i, gripPt, POLE[i]);
       }
