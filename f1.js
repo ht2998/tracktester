@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 187;
+export const BUILD = 188;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4088,19 +4088,20 @@ export function buildR91Body(car, addPanel) {
   cab(new THREE.BoxGeometry(1.46, 0.45, 0.03).translate(0, 0.36, 1.02), C.carpet);                 // (the footwells' front wall)
   cab(new THREE.BoxGeometry(1.5, 0.78, 0.04).translate(0, 0.52, -0.64), C.dash);                   // (the bulkhead: the engine behind it)
   // the dash: low and flat, its top running forward under the screen, its face sloping back to him
-  { const sh = new THREE.Shape(); [[0.52, 0.5], [0.6, 0.7], [0.78, 0.755], [1.06, 0.765], [1.06, 0.4], [0.7, 0.4]].forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+  { const sh = new THREE.Shape(); [[0.62, 0.5], [0.7, 0.66], [0.86, 0.715], [1.06, 0.75], [1.06, 0.4], [0.78, 0.4]].forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
     cab(new THREE.ExtrudeGeometry(sh, { depth: 1.46, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.73, 0, 0), C.dash); }
   // the binnacle in front of him: a hood over a black face, the big rev counter and speedo
   // side by side, small gauges either side
-  cab(new THREE.BoxGeometry(0.46, 0.035, 0.2).translate(DX, 0.81, 0.6), C.dash);
-  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.08, 0.18).translate(DX + sx * 0.215, 0.77, 0.6), C.dash);
-  cab(new THREE.BoxGeometry(0.42, 0.09, 0.01).rotateX(-0.25).translate(DX, 0.75, 0.66), C.face);
+  cab(new THREE.BoxGeometry(0.5, 0.03, 0.17).translate(DX, 0.775, 0.73), C.dash);
+  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.08, 0.16).translate(DX + sx * 0.235, 0.735, 0.73), C.dash);
+  const TILT = 0.22, DY = 0.71, DZ = 0.79;   // (the dials' panel: leaning back so its face looks up at him)
+  cab(new THREE.BoxGeometry(0.46, 0.11, 0.01).rotateX(TILT).translate(DX, DY, DZ + 0.006), C.face);
   // THE INSTRUMENTS, working: each dial its printed face (scale, numbers, red zone) and a needle turned by
   // the revs, the speed, the fuel and the heat; the warning lights in a row under them, lit while the
   // engine's off or in trouble. The face tilted back to him, as the panel
   const dialFace = (draw) => {
     if (typeof document === 'undefined') return C.dial;
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.scale(2, 2);
     g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, 256, 256); g.translate(128, 128); draw(g);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 });
@@ -4111,7 +4112,7 @@ export function buildR91Body(car, addPanel) {
     if (red != null) { g.strokeStyle = '#d4231b'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 104, A0 + (A1 - A0) * red - Math.PI / 2, A1 - Math.PI / 2); g.stroke(); }
     for (let k = 0; k <= n * 2; k++) { const a = A0 + (A1 - A0) * k / (n * 2) - Math.PI / 2, big = k % 2 === 0;
       g.strokeStyle = '#f2f2ea'; g.lineWidth = big ? 5 : 2.5; g.beginPath(); g.moveTo(Math.cos(a) * (big ? 86 : 94), Math.sin(a) * (big ? 86 : 94)); g.lineTo(Math.cos(a) * 110, Math.sin(a) * 110); g.stroke();
-      if (big && label) { g.fillStyle = '#f2f2ea'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label(k / 2), Math.cos(a) * 64, Math.sin(a) * 64); } }
+      if (big && label) { g.fillStyle = '#f2f2ea'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label(k / 2), Math.cos(a) * 64, Math.sin(a) * 64); } }
   };
   const caption = (g, t, y = 40) => { g.fillStyle = '#c9c9c0'; g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText(t, 0, y); };
   const FACES = [
@@ -4122,11 +4123,11 @@ export function buildR91Body(car, addPanel) {
   ];
   const needles = [];
   const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
-  [[-0.075, 0.042], [0.075, 0.042], [-0.17, 0.022], [0.17, 0.022]].forEach(([x, r], k) => {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 32), FACES[k]); face.rotation.x = -0.25; face.position.set(DX + x, 0.752, 0.6545); face.rotation.y = Math.PI; car.add(face);
-    cab(new THREE.TorusGeometry(r, 0.004, 4, 20).rotateX(-0.25).translate(DX + x, 0.752, 0.652), C.bezel);
+  [[-0.083, 0.05], [0.083, 0.05], [-0.185, 0.024], [0.185, 0.024]].forEach(([x, r], k) => {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); car.add(face);
+    cab(new THREE.TorusGeometry(r, 0.004, 4, 24).rotateX(TILT).translate(DX + x, DY, DZ - 0.002), C.bezel);
     // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
-    const piv = new THREE.Group(); piv.position.set(DX + x, 0.752, 0.6525); piv.rotation.set(-0.25, Math.PI, 0); car.add(piv);
+    const piv = new THREE.Group(); piv.position.set(DX + x, DY, DZ - 0.002); piv.rotation.set(TILT, Math.PI, 0); car.add(piv);
     const spin = new THREE.Group(); piv.add(spin);
     const nd = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.0015).translate(0, r * 0.4, 0), needleMat); spin.add(nd);
     spin.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 12).rotateX(Math.PI / 2), C.bezel));
@@ -4135,7 +4136,7 @@ export function buildR91Body(car, addPanel) {
   // (the warning lights: battery, oil, temperature, handbrake; dim unless lit)
   const warn = ['#ff2a1a', '#ff2a1a', '#ff2a1a', '#ff2a1a'].map((c, k) => {
     const m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: c, emissiveIntensity: 0, roughness: 0.4 });
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(-0.25).translate(DX - 0.045 + k * 0.03, 0.712, 0.664), m); car.add(w); return m; });
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.047, DZ - 0.012), m); car.add(w); return m; });
   const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
   const needleEase = [0, 0, 0, 0];
   const gauges = { update(dt, rpm, kmh, fuel, temp, { stalled = false, oilLow = false, hot = false, handbrake = false } = {}) {
@@ -4154,17 +4155,17 @@ export function buildR91Body(car, addPanel) {
   for (const x of [-0.06, 0.06]) cab(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12).rotateX(Math.PI / 2 + 0.5).translate(x, 0.53, 0.6), C.bezel);
   for (const x of [-0.055, 0, 0.055]) cab(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 14).rotateX(Math.PI / 2 + 0.5).translate(x, 0.47, 0.64), C.hide);
   // (the air vents: a pair at each end of the dash and one each side of the binnacle, slatted)
-  for (const x of [-0.66, -0.12, 0.12, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.66, 0.565), C.face);
-    for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.645 + k * 0.01, 0.56), C.bezel); }
+  for (const x of [-0.66, -0.06, 0.12, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.63, 0.665), C.face);
+    for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.615 + k * 0.01, 0.66), C.bezel); }
   // (the switches: a row on the binnacle's sides, the lights on the left, the wipers on the right; the hazard button on top)
-  for (const sx of [1, -1]) for (let k = 0; k < 3; k++) cab(new THREE.BoxGeometry(0.012, 0.016, 0.01).translate(DX + sx * 0.25, 0.73 + k * 0.022, 0.6), C.hide);
+  for (const sx of [1, -1]) for (let k = 0; k < 3; k++) cab(new THREE.BoxGeometry(0.012, 0.016, 0.01).translate(DX + sx * 0.27, 0.69 + k * 0.022, 0.7), C.hide);
   cab(new THREE.BoxGeometry(0.025, 0.012, 0.025).translate(0, 0.765, 0.7), new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.5 }));
   // (the pop-ups' retractor button, on the dash to the right of the column (the real car's, mirrored for
   // right-hand drive): raises the lids without the lamps; it sinks in when pressed)
   const retract = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
-  retract.position.set(DX - 0.24, 0.71, 0.575); car.add(retract);
+  retract.position.set(DX - 0.27, 0.665, 0.69); car.add(retract);
   // (the light switch: on the end of the stalk on the column's right, twisted to turn the lights on)
-  const stalk = new THREE.Group(); stalk.position.set(DX - 0.06, 0.6, 0.34); car.add(stalk);
+  const stalk = new THREE.Group(); stalk.position.set(DX - 0.06, 0.6, 0.42); car.add(stalk);
   { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 10).rotateZ(Math.PI / 2).translate(-0.14, 0, 0), C.hide); stalk.add(tip); stalk.userData.tip = tip; }                  // (the armrest lid between the seats)
   // the doors' cards: a pull and an armrest each
@@ -4472,7 +4473,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, wheelZ = 0.45 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4502,7 +4503,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // the screen in the middle (gear, speed, revs, shift lights), coloured
   // rotary knobs and buttons round it, and the gear paddles behind
   const column = new THREE.Group();
-  column.position.set(0, 0.47, 0.45);
+  column.position.set(0, 0.47, wheelZ);
   column.rotation.x = wheelTilt;                   // tilted back towards him, below his eye line (the TT-05's stands straight up, facing him)
   group.add(column);
   add(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 10).rotateX(Math.PI / 2).translate(0, 0, 0.1), M.steel, column);

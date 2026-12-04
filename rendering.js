@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 210;
+const BUILD = 211;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1240,7 +1240,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.24, 0.51, 0.77), stalk: new THREE.Vector3(-0.2, 0.4, 0.54) } : null, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.37, 0.23, 0.45) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.35, 0.28, 0.12) : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.2, 0.4, 0.62) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
@@ -4922,7 +4922,8 @@ function updateExplosion(dt) {
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
       if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
   updateWipers(dt);   // (the wipers, automatic)
-  screenRain(dt);   // (rain on the glass in front of him)
+  windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
+  screenRain(dt);   // (rain on his visor, in a car with no windscreen)
   { const gz = carModel.car.userData.f1?.gauges;   // (the road car's own dials and warning lights)
     if (gz) gz.update(dt, physics.stalled ? 0 : physics.rpm, physics.speedKmh, physics.fuelLevel ?? 1, physics.coolantTemp ?? 0.45,
       { stalled: !!physics.stalled, oilLow: (physics.oilLevel ?? 1) < 0.3, hot: (physics.coolantTemp ?? 0) > 0.85, handbrake: !!physics.handbrakeOn }); }
@@ -6509,6 +6510,7 @@ function glassState() { if (glassState.s !== undefined) return glassState.s; ret
 })()); }
 function screenRain(dt) {
   const glass = glassState(); if (!glass) return;
+  if (carModel.car.userData.f1?.wipers) { if (glass.cv.style.display !== 'none') { glass.cv.style.display = 'none'; glass.drops.length = 0; } return; }   // (a windscreen: the drops are on it, in the world)
   const inCar = cameraMode === 'cockpit' && !driverOut && IS_F1 !== undefined, rainNow = rain.intensity || 0;
   const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
   if (!inCar || (rainNow < 0.01 && !glass.drops.length)) { if (glass.cv.style.display !== 'none') { glass.cv.style.display = 'none'; glass.drops.length = 0; } return; }
@@ -6570,4 +6572,95 @@ function updateWipers(dt) {
   if (wiperState.on) { wiperState.t += dt; const u = Math.min(1, wiperState.t / period); wiperState.ang = Math.sin(Math.PI * u) * 1.65;
     if (u >= 1) { wiperState.on = false; wiperState.ang = 0; wiperState.wait = pause; } }
   for (const w of W3) w.g.quaternion.copy(_wpQ.setFromAxisAngle(w.n, wiperState.ang));
+}
+
+// RAIN ON THE WINDSCREEN (the cars with one): the drops are on the glass itself, a layer laid over the
+// windscreen and moving with the car, so they're seen from any view that shows it: from the seat, the
+// bonnet, the chase cameras, the trackside. Measured in real sizes on the glass: drops 1 to 4 mm land
+// faster the harder it rains and the faster he goes (driving into the rain); small ones cling where they
+// land; heavier ones run down the slope; past about 60 km/h the airflow drives them up and out over the
+// glass, each leaving a thin wet trail that fades. Drops that run into others take them in and grow. The
+// wipers' blades sweep them, and their trails, off as they pass
+function windscreenRain(dt) {
+  const b = carModel.car.userData.f1; if (!b?.wipers) return;
+  let L = b.rainLayer;
+  if (!L) {
+    if (typeof document === 'undefined' || !b.mats?.glass || carModel.car.userData.bodyLoading && !carModel.car.userData.bodyShown2) {
+      if (carModel.car.userData.bodyLoading && !carModel.car.userData.bodyWait2) { carModel.car.userData.bodyWait2 = true; carModel.car.userData.bodyLoading.then(() => { carModel.car.userData.bodyShown2 = true; }); }
+      return; }
+    // the windscreen: the glass facing up and forward, high on the car, ahead of the roof's back
+    const pos = [], n = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Vector3();
+    carModel.car.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(carModel.car.matrixWorld).invert();
+    carModel.car.traverse((o) => { if (!o.isMesh || o.material !== b.mats.glass || !o.geometry.index) return;
+      const M = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), P = o.geometry.attributes.position, I = o.geometry.index.array;
+      for (let k = 0; k < I.length; k += 3) {
+        a.fromBufferAttribute(P, I[k]).applyMatrix4(M); c.fromBufferAttribute(P, I[k + 1]).applyMatrix4(M); e.fromBufferAttribute(P, I[k + 2]).applyMatrix4(M);
+        n.subVectors(c, a).cross(e.clone().sub(a)).normalize(); const cy = (a.y + c.y + e.y) / 3, cz = (a.z + c.z + e.z) / 3, cx = (a.x + c.x + e.x) / 3;
+        const up = Math.abs(n.y), fw = Math.abs(n.z);
+        if (up > 0.35 && fw > 0.3 && cy > 0.65 && cz > -0.3 && Math.abs(cx) < 0.75) pos.push(a.x, a.y, a.z, c.x, c.y, c.z, e.x, e.y, e.z); } });
+    if (!pos.length) { b.rainLayer = { none: true }; return; }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let k = 0; k < pos.length; k += 3) { x0 = Math.min(x0, pos[k]); x1 = Math.max(x1, pos[k]); y0 = Math.min(y0, pos[k + 1]); y1 = Math.max(y1, pos[k + 1]); z0 = Math.min(z0, pos[k + 2]); z1 = Math.max(z1, pos[k + 2]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const nr = g.attributes.normal, pp = g.attributes.position, uv = [];
+    for (let k = 0; k < pp.count; k++) {   // (lifted a hair off the glass, outward; mapped across and up the glass)
+      const s2 = nr.getY(k) < 0 ? -1 : 1; pp.setXYZ(k, pp.getX(k) + nr.getX(k) * 0.003 * s2, pp.getY(k) + nr.getY(k) * 0.003 * s2, pp.getZ(k) + nr.getZ(k) * 0.003 * s2);
+      uv.push((pp.getX(k) - x0) / (x1 - x0), (pp.getY(k) - y0) / (y1 - y0)); }
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const tr = document.createElement('canvas'); tr.width = 1024; tr.height = 512;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.04, metalness: 0.1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 3; carModel.car.add(mesh);
+    L = b.rainLayer = { mesh, cv, g: cv.getContext('2d'), tr, tg: tr.getContext('2d'), tex, x0, x1, y0, y1, Wm: x1 - x0, Hm: Math.hypot(y1 - y0, z1 - z0), drops: [], spawn: 0 };
+  }
+  if (L.none) return;
+  const rainNow = rain.intensity || 0, D = L.drops;
+  if (rainNow < 0.01 && !D.length) { if (L.mesh.visible) { L.mesh.visible = false; } return; }
+  L.mesh.visible = true;
+  const v = Math.hypot(physics.vx, physics.vy), Wm = L.Wm, Hm = L.Hm;
+  // landing: drops per square metre per second, more the faster he drives into the rain
+  L.spawn += rainNow * (60 + 14 * v) * Wm * Hm * dt;
+  while (L.spawn >= 1) { L.spawn -= 1; if (D.length > 1100) break;
+    D.push({ x: Math.random() * Wm, y: Math.random() * Hm, r: 0.0008 + Math.random() * Math.random() * 0.0028 * (1 + v / 40), vx: 0, vy: 0, go: false }); }
+  // the forces on each drop, along the glass (m/s): the airflow up it (strong past ~60 km/h, more on a
+  // bigger drop), and out towards the sides; its weight down the slope; it stays put till they beat its cling
+  const air = Math.max(0, v - 15);
+  for (let k = D.length - 1; k >= 0; k--) {
+    const d = D[k], rr = d.r * 1000;
+    const up = air * air * 0.0011 * rr, down = 0.05 * Math.max(0, rr - 2.2), side = (d.x - Wm / 2) / Wm * up * 0.6;
+    const fy = up - down;
+    if (!d.go && (Math.abs(fy) > 0.04 || Math.abs(side) > 0.04)) d.go = true;
+    if (d.go) { d.vx += (side - d.vx) * Math.min(1, dt * 5); d.vy += (fy - d.vy) * Math.min(1, dt * 5);
+      const ox = d.x, oy = d.y; d.x += d.vx * dt; d.y += d.vy * dt;
+      // (its wet trail behind it)
+      const sx = 1024 / Wm, sy = 512 / Hm; L.tg.strokeStyle = 'rgba(200,215,230,0.22)'; L.tg.lineWidth = Math.max(1, d.r * sx * 0.9); L.tg.beginPath(); L.tg.moveTo(ox * sx, 512 - oy * sy); L.tg.lineTo(d.x * sx, 512 - d.y * sy); L.tg.stroke(); }
+    if (d.y > Hm + 0.01 || d.y < -0.01 || d.x < -0.01 || d.x > Wm + 0.01) D.splice(k, 1);
+  }
+  // merging: a moving drop takes in any it runs into
+  if (D.length < 700) for (let k = 0; k < D.length; k++) { const a = D[k]; if (!a.go) continue;
+    for (let j = D.length - 1; j >= 0; j--) { const c = D[j]; if (c === a) continue; const dx = a.x - c.x, dy = a.y - c.y, rr = a.r + c.r;
+      if (dx * dx + dy * dy < rr * rr) { a.r = Math.min(0.007, Math.sqrt(a.r * a.r + c.r * c.r)); D.splice(j, 1); if (j < k) k--; } } }
+  // the wipers: each blade, from a quarter of its reach to its tip, clears what it crosses
+  if (wiperState?.on) for (const w of b.wipers) {
+    const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang);
+    const p0 = _wpB.copy(pa).multiplyScalar(w.len * 0.25).add(w.g.position), p1 = _wpC.copy(pa).multiplyScalar(w.len).add(w.g.position);
+    const ax = p0.x - L.x0, ay = (p0.y - L.y0) / (L.y1 - L.y0) * Hm, bx = p1.x - L.x0, by = (p1.y - L.y0) / (L.y1 - L.y0) * Hm, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    for (let k = D.length - 1; k >= 0; k--) { const d = D[k], t = Math.max(0, Math.min(1, ((d.x - ax) * (bx - ax) + (d.y - ay) * (by - ay)) / l2));
+      if (Math.hypot(d.x - (ax + t * (bx - ax)), d.y - (ay + t * (by - ay))) < 0.02 + d.r) D.splice(k, 1); }
+    const sx = 1024 / Wm, sy = 512 / Hm; L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.lineWidth = 0.04 * sx; L.tg.strokeStyle = '#000';
+    L.tg.beginPath(); L.tg.moveTo(ax * sx, 512 - ay * sy); L.tg.lineTo(bx * sx, 512 - by * sy); L.tg.stroke(); L.tg.restore();
+  }
+  // the trails dry off slowly
+  L.tg.save(); L.tg.globalCompositeOperation = 'destination-out'; L.tg.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 0.35)})`; L.tg.fillRect(0, 0, 1024, 512); L.tg.restore();
+  // drawn: the trails, then each drop as a little lens: dark at its rim (the world seen through it, bent),
+  // clear in its middle, a bright glint of the sky on its top
+  const g = L.g, sx = 1024 / Wm, sy = 512 / Hm; g.clearRect(0, 0, 1024, 512); g.drawImage(L.tr, 0, 0);
+  for (const d of D) {
+    const x = d.x * sx, y = 512 - d.y * sy, rx = Math.max(1.2, d.r * sx), ry = Math.max(1.2, d.r * sy) * (d.go ? 1.3 : 1);
+    const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+    gr.addColorStop(0, 'rgba(225,232,240,0.10)'); gr.addColorStop(0.7, 'rgba(120,130,140,0.25)'); gr.addColorStop(1, 'rgba(15,18,22,0.55)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(x - rx * 0.3, y - ry * 0.35, Math.max(0.6, rx * 0.28), 0, Math.PI * 2); g.fill();
+  }
+  L.tex.needsUpdate = true;
 }
