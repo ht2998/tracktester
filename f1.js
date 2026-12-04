@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 188;
+export const BUILD = 189;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4092,9 +4092,9 @@ export function buildR91Body(car, addPanel) {
     cab(new THREE.ExtrudeGeometry(sh, { depth: 1.46, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.73, 0, 0), C.dash); }
   // the binnacle in front of him: a hood over a black face, the big rev counter and speedo
   // side by side, small gauges either side
-  cab(new THREE.BoxGeometry(0.5, 0.03, 0.17).translate(DX, 0.775, 0.73), C.dash);
-  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.08, 0.16).translate(DX + sx * 0.235, 0.735, 0.73), C.dash);
-  const TILT = 0.22, DY = 0.71, DZ = 0.79;   // (the dials' panel: leaning back so its face looks up at him)
+  cab(new THREE.BoxGeometry(0.5, 0.03, 0.17).translate(DX, 0.79, 0.73), C.dash);
+  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.09, 0.16).translate(DX + sx * 0.235, 0.745, 0.73), C.dash);
+  const TILT = 0.22, DY = 0.725, DZ = 0.79;   // (the dials' panel: leaning back so its face looks up at him)
   cab(new THREE.BoxGeometry(0.46, 0.11, 0.01).rotateX(TILT).translate(DX, DY, DZ + 0.006), C.face);
   // THE INSTRUMENTS, working: each dial its printed face (scale, numbers, red zone) and a needle turned by
   // the revs, the speed, the fuel and the heat; the warning lights in a row under them, lit while the
@@ -4473,7 +4473,7 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, wheelZ = 0.45 } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4503,7 +4503,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // the screen in the middle (gear, speed, revs, shift lights), coloured
   // rotary knobs and buttons round it, and the gear paddles behind
   const column = new THREE.Group();
-  column.position.set(0, 0.47, wheelZ);
+  column.position.set(0, wheelY, wheelZ);
   column.rotation.x = wheelTilt;                   // tilted back towards him, below his eye line (the TT-05's stands straight up, facing him)
   group.add(column);
   add(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 10).rotateX(Math.PI / 2).translate(0, 0, 0.1), M.steel, column);
