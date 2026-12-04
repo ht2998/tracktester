@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+export const BUILD = 35;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -2021,13 +2021,13 @@ export class EngineSound {
     const t = this.ctx.currentTime;
     const roar = Math.max(0, (rain - 0.4) / 0.6);              // moderate rain upwards
     // Patter: on its own in light rain, fading under the roar in heavy rain
-    this.patterGain.gain.setTargetAtTime(rain > 0.01 ? (0.22 + 0.9 * Math.min(rain, 0.5)) * (1 - 0.6 * roar) : 0, t, 0.3);
+    this.patterGain.gain.setTargetAtTime((0.22 + 0.9 * Math.min(rain, 0.5)) * (1 - 0.6 * roar) * Math.min(1, Math.max(0, rain - 0.01) / 0.1), t, 0.3);   // (fading out with the last of the rain: no patter hanging on at its floor while the sky clears)
     this.patterSrc.playbackRate.setTargetAtTime(0.7 + 1.6 * Math.min(rain, 0.5), t, 0.3);   // more drops
     this.roarGain.gain.setTargetAtTime(0.32 * Math.pow(roar, 0.8), t, 0.4);
     this.roarLowGain.gain.setTargetAtTime(0.4 * roar * roar, t, 0.4);
     // Wet road: the tyres swish (more the faster and wetter)
     const moving = Math.min(1, speed / 25);
-    this.swishGain.gain.setTargetAtTime(0.16 * wet * moving, t, 0.15);
+    this.swishGain.gain.setTargetAtTime(0.16 * Math.max(0, wet - 0.08) / 0.92 * moving, t, 0.15);   // (a road that's only damp, nearly dry: no swish)
     // Puddles: a hissing "psssht" of spray (a burst as you hit the water,
     // then a steady hiss while you're in it), with an uneven slosh underneath
     const inWater = puddle * Math.min(1, speed / 6);
