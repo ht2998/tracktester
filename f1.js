@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 218;
+export const BUILD = 219;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4300,11 +4300,11 @@ export function buildR85Body(car, addPanel) {
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
   // THE POP-UPS: each pod's lid a wedge, its back tip in the bonnet's line; hinged about 5 cm ahead of that tip and
-  // a little below it: down, the front tips down about 50 degrees until the lid lies in the bonnet's line; up, as the
+  // a little below it: down, the front tips down about 57 degrees until the lid lies in the bonnet's line; up, as the
   // model has it, the lamp ahead, the back tip dipping just under the bonnet's edge
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.697, 1.78); pivot.userData.up = 0; pivot.userData.ang = 0.88; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.697, 1.78); pivot.userData.up = 0; pivot.userData.ang = 1.0; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
@@ -4325,7 +4325,7 @@ export function buildR85Body(car, addPanel) {
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
-        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(0.88);   // (stored down: the model has them up)
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(1.0);   // (stored down: the model has them up)
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
         m.userData.carOffset = pv.position.clone(); addPanel(m);
