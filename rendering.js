@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 233;
+const BUILD = 234;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2533,6 +2533,16 @@ function reshapeBody(reach) {
     // (a part hung on something inside the car, a pop-up's lid or lamp: where it sits in the car's own frame)
     const co = m.userData.carOffset, ox = m.position.x + (co ? co.x : 0), oy = m.position.y + (co ? co.y : 0), oz = m.position.z + (co ? co.z : 0);
     const style = m.userData.crushStyle || (co ? 'popup' : null);
+    // (a pop-up's lid or lamp is a solid part on its hinge: never reshaped point by point, which flattened it
+    // to a sheet; the whole of it moved as one by the dent at its middle, still turning about its pivot)
+    if (co) {
+      m.userData.mid ??= (() => { let x = 0, y = 0, z = 0; for (let i = 0; i < orig.length; i += 3) { x += orig[i]; y += orig[i + 1]; z += orig[i + 2]; } const k = 3 / orig.length; return [x * k, y * k, z * k]; })();
+      const [cx, cy, cz] = m.userData.mid;
+      dentOffset(ox + cx * sx, oy + cy * sy, oz + cz * sz, _off);
+      if (IS_ROAD && noseCrush > 0) crushStyleOffset(style, ox + cx * sx, oy + cy * sy, oz + cz * sz, _off);
+      for (let i = 0; i < pos.count; i++) { a[i * 3] = orig[i * 3] + _off.x / sx; a[i * 3 + 1] = orig[i * 3 + 1] + _off.y / sy; a[i * 3 + 2] = orig[i * 3 + 2] + _off.z / sz; }
+      pos.needsUpdate = true; m.geometry.computeBoundingSphere?.(); continue;
+    }
     for (let i = 0; i < pos.count; i++) {
       const lx = orig[i * 3], ly = orig[i * 3 + 1], lz = orig[i * 3 + 2];
       dentOffset(ox + lx * sx, oy + ly * sy, oz + lz * sz, _off);
