@@ -27,5 +27,6 @@ cropped, resized and in places recoloured for the game.
 - TTJ-90 body (r91.bin): a 1990 coupe model by Lexyc16 (Sketchfab, CC-BY-4.0), at full detail, scaled to size, mirrored, plates and badges removed, its textures not used, its own wheels left out. Its cabin is the game's own.
 - TTJ-85 body (r85.bin): a 1985 hatchback model by DisneyCars (Sketchfab, CC-BY-4.0), scaled to size, its body texture used with the badge lettering painted out (its other textures, with names and lettering, used only to pick flat colours), plates removed, its own wheels and cabin left out. Its cabin is the game's own.
 - Driver's helmet (helmet.bin): a racing helmet model by ramyouny (Sketchfab, Sketchfab Standard licence), the scoop over its visor and the visor's printed logo removed, thinned, painted white.
+- TTJ-85 driver's head (driverhead.bin): a male head model by Alexander Antipov (Sketchfab, CC-BY-4.0), scaled to size, neck shortened; his hair is the game's own, grown strand by strand.
 - Driver's gloves (glove.bin): a glove model by Deep_art (Sketchfab, CC-BY-4.0), its colours flattened, skinned over a hand skeleton added here.
 - TTJ-90 steering wheel (r91wheel.bin): a three-spoke racing wheel model supplied by the player, simplified, its texture (with its printed name) not used, plain colours. Author and licence to be confirmed.

@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 228;
+export const BUILD = 229;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -565,6 +565,7 @@ export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR
 // his helmet): white and red for the TTF-88, red and white for the TTF-94,
 // light blue and yellow for the TTF-05
 export const DRIVER_SUITS = {
+  r85: { suit: 0x2e3640, trim: 0x2e3640 },   // (the TTJ-85's driver: a plain dark shirt, no race suit)
   f1: { suit: 0xf2f2ee, trim: 0xe0231b },
   f94: { suit: 0xc8141c, trim: 0xf4f4f0 },
   f92: { suit: 0x14246a, trim: 0xf4f4f0 },
@@ -4329,6 +4330,78 @@ export function buildRealHead({ skin = 0xd9a985, hair = 0x1b1511 } = {}) {
   return out;
 }
 
+
+// THE BARE-HEADED DRIVER'S HEAD (driverhead.bin: a CC-BY sculpted head, scaled to a real one, 23 cm chin to crown)
+// and HIS HAIR, his own: strands grown from roots spread over his scalp, combed back off his forehead with a
+// slight part, short at the sides and behind; each one stands off the head and hangs free, only its root on the
+// scalp, and its tip swings with the car's braking and turning
+// HIS HAIR, strand by strand (grown here and in the game the same way): each strand rooted on the scalp, standing
+// off it a little, then combed (back over the top, down and back at the sides and behind) and pulled by gravity;
+// only its root touches the head: the rest is kept off the skull and hangs free, its tip free to swing
+function growHair(roots, { len = 0.042, seg = 6, seed = 7, sway = [0, 0, 0] } = {}) {
+  let sd = seed; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const C = [0, 0.03, -0.005], strands = [];
+  for (let r = 0; r < roots.length; r += 6) {
+    const p = [roots[r], roots[r + 1], roots[r + 2]], n = [roots[r + 3], roots[r + 4], roots[r + 5]];
+    const up = Math.max(0, n[1]), front = Math.max(0, n[2]), L = len * (0.28 + 0.85 * up) * (1 - 0.15 * front) * (0.9 + 0.2 * rnd());
+    // (the comb: swept back off the forehead and over the top, short and down at the sides and behind, a little tousled)
+    let comb = [(rnd() - 0.5) * 0.12 + n[0] * 0.05 + 0.25 * up, -0.35 - 0.6 * (1 - up) + 0.45 * front, -0.9 * (0.3 + up) - 0.9 * front];   // (a slight part: the top combed a little to one side)
+    const cl = Math.hypot(...comb); comb = comb.map((v) => v / cl);
+    let d = [n[0] * 0.3 + comb[0] * 0.7, n[1] * 0.3 + comb[1] * 0.7, n[2] * 0.3 + comb[2] * 0.7];
+    const r0 = Math.hypot(p[0] - C[0], p[1] - C[1], p[2] - C[2]), pts = [p.slice()];
+    for (let k = 1; k <= seg; k++) {
+      const t = k / seg;
+      d = [d[0] + comb[0] * 0.45 + sway[0] * t, d[1] + comb[1] * 0.45 - 0.25 + sway[1] * t, d[2] + comb[2] * 0.45 + sway[2] * t];
+      const dl = Math.hypot(...d); d = d.map((v) => v / dl);
+      const q = [p[0] + d[0] * L / seg, p[1] + d[1] * L / seg, p[2] + d[2] * L / seg];
+      // (never into the head: kept a little further out than its root, more toward the tip)
+      const v = [q[0] - C[0], q[1] - C[1], q[2] - C[2]], dist = Math.hypot(...v), want = r0 + 0.0015 + 0.0009 * k;
+      if (dist < want) for (let a = 0; a < 3; a++) q[a] = C[a] + v[a] / dist * want;
+      pts.push(q); p[0] = q[0]; p[1] = q[1]; p[2] = q[2];
+    }
+    strands.push({ pts, n, w: 0.0045 + 0.002 * rnd(), tone: 0.9 + 0.15 * rnd() });
+  }
+  return strands;
+}
+
+export function loadDriverHead(parent, at, { skin = 0xd9a985, hair = 0x241a13 } = {}) {
+  const state = { sway: [0, 0, 0], vel: [0, 0, 0], update: () => {} };
+  if (typeof fetch === 'undefined') return state;
+  fetch('driverhead.bin').then((r) => r.arrayBuffer()).then((buf) => {
+    const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl;
+    const V = new Float32Array(buf.slice(base, base + H.nv * 12)), F = new Uint32Array(buf.slice(base + H.nv * 12, base + H.nv * 12 + H.nf * 12));
+    const R = new Float32Array(buf.slice(base + H.nv * 12 + H.nf * 12, base + H.nv * 12 + H.nf * 12 + H.nr * 24));
+    const scalp = new Set(H.scalp), fs = [], fh = [];
+    for (let t = 0; t < H.nf; t++) (scalp.has(t) ? fh : fs).push(F[t * 3], F[t * 3 + 1], F[t * 3 + 2]);
+    const pos = new THREE.BufferAttribute(V, 3);
+    const mk = (idx, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.position.set(...at); parent.add(m); return m; };
+    mk(fs, new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 }));
+    mk(fh, new THREE.MeshStandardMaterial({ color: hair, roughness: 0.9 }));   // (the scalp under his hair: only the roots sit on it)
+    // (the strands as thin ribbons, tapering to their tips; rebuilt as they swing)
+    const strands0 = growHair(R), NS = strands0.length, K = strands0[0].pts.length;
+    const hp = new Float32Array(NS * K * 2 * 3), hc = new Float32Array(NS * K * 2 * 3), idx = [];
+    const base3 = new THREE.Color(hair);
+    strands0.forEach((s, i) => { for (let k = 0; k < K; k++) for (let e = 0; e < 2; e++) { const o = ((i * K + k) * 2 + e) * 3; hc[o] = base3.r * s.tone; hc[o + 1] = base3.g * s.tone; hc[o + 2] = base3.b * s.tone; }
+      for (let k = 0; k < K - 1; k++) { const a = (i * K + k) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.BufferAttribute(hc, 3)); hg.setIndex(idx);
+    const hm = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide })); hm.position.set(...at); hm.frustumCulled = false; parent.add(hm);
+    const lay = (S) => { S.forEach((s, i) => { const P = s.pts, n = s.n;
+      for (let k = 0; k < K; k++) { const a = P[Math.min(k, K - 2)], b = P[Math.min(k, K - 2) + 1], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let w = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]]; const wl = Math.hypot(...w) || 1, ww = s.w * (1 - 0.75 * k / K) / 2 / wl; w = w.map((v) => v * ww);
+        const o = (i * K + k) * 6; hp[o] = P[k][0] - w[0]; hp[o + 1] = P[k][1] - w[1]; hp[o + 2] = P[k][2] - w[2]; hp[o + 3] = P[k][0] + w[0]; hp[o + 4] = P[k][1] + w[1]; hp[o + 5] = P[k][2] + w[2]; } });
+      hg.attributes.position.needsUpdate = true; hg.computeVertexNormals(); };
+    lay(strands0);
+    let tick = 0;
+    // (the swing: a spring pushed by the car's accelerations, in the head's frame; tips lag behind a brake or a turn)
+    state.update = (dt, ax, az) => { const k = 70, c = 6, tx = Math.max(-1.2, Math.min(1.2, -az / 12)), tz = Math.max(-1.2, Math.min(1.2, -ax / 12));
+      state.vel[0] += (k * (tx - state.sway[0]) - c * state.vel[0]) * dt; state.vel[2] += (k * (tz - state.sway[2]) - c * state.vel[2]) * dt;
+      state.sway[0] += state.vel[0] * dt; state.sway[2] += state.vel[2] * dt;
+      if ((tick++ & 1) || Math.abs(state.sway[0]) + Math.abs(state.sway[2]) < 0.02 && !state.moved) return;
+      state.moved = Math.abs(state.sway[0]) + Math.abs(state.sway[2]) > 0.02; lay(growHair(R, { sway: [state.sway[0] * 0.5, 0, state.sway[2] * 0.5] })); };
+  }).catch(() => {});
+  return state;
+}
+
 // =====================================================================
 // THE TTJ-85 (a tribute to the 1985 front-engined hatchback, twin-cam 1.6 four, rear drive; no real
 // make, badges, names or lettering): its shell a CC-BY model of the real car (r85.bin), scaled to size,
@@ -4541,9 +4614,11 @@ export function buildR85Body(car, addPanel) {
   // HIM: from outside just his helmet
   const driver = new THREE.Group(); car.add(driver);
   const HA = [DX, 1.037, -0.27];
-  // (no helmet in this one: a road driver, bare-headed, a head to real proportions; set with his eyes where a
-  // helmet's middle was, sitting on his neck)
-  const headParts = buildRealHead().map((m) => { m.geometry.translate(HA[0], HA[1] - 0.01, HA[2] + 0.005); car.add(m); return m; });   // (not bodywork: a crash never reshapes him)
+  // (no helmet in this one: a road driver, bare-headed: his head and his own hair, carried on an unseen holder the
+  // size of his head, so the game turns it about his neck and hides it from his own eyes as it did the helmet)
+  const holder = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.25, 0.21).translate(HA[0], HA[1] - 0.01, HA[2]), new THREE.MeshBasicMaterial({ visible: false })); car.add(holder);
+  const hairState = loadDriverHead(holder, [HA[0], HA[1] - 0.01, HA[2] + 0.005]);
+  const headParts = [holder];
 
   const mirrors = {};
   for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.952, 0.43] }; }
@@ -4551,7 +4626,7 @@ export function buildR85Body(car, addPanel) {
   for (const g of Object.values(wings)) car.add(g);
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: headParts, noHelmet: true, rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
+  return { helmet: headParts, noHelmet: true, hair: hairState, rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
     mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
       { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.38, z1: 0.68, hinge: 'front' }) };

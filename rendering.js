@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 241;
+const BUILD = 242;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6223,7 +6223,7 @@ renderer.setAnimationLoop(() => {
     if (b?.parkMat) b.parkMat.emissiveIntensity = lightsMode ? 0.9 : 0;
     if (b?.rainMat2) b.rainMat2.emissiveIntensity = carModel.tailLens.emissiveIntensity;
     if (b?.revMat) b.revMat.emissiveIntensity = physics.gear === -1 ? 1.6 : 0;
-    if (b?.cup) updateCup(b.cup, dtCup()); }
+    if (b?.cup || b?.hair) { const d = dtCup(); if (b.cup) updateCup(b.cup, d); if (b.hair && d > 0) b.hair.update(d, _cupAx, _cupAy); } }
 
   // Gear change sounds
   while (physics.events.length) {
@@ -6859,11 +6859,11 @@ function crushStyleOffset(style, x, y, z, out) {
 
 // THE CUP OF WATER on the TTJ-85's dash: the water's surface a pendulum pushed by the car's own
 // accelerations (braking, turning, the jolt of a gear); tip it far enough and some slops over the rim
-let _cupT = 0, _cupVx = 0, _cupVy = 0;
+let _cupT = 0, _cupVx = 0, _cupVy = 0, _cupAx = 0, _cupAy = 0;
 const dtCup = () => { const n = performance.now() / 1000, d = _cupT ? Math.min(0.05, n - _cupT) : 0.016; _cupT = n; return d; };
 function updateCup(c, dt) {
   if (dt <= 0) return;
-  const ax = (physics.vx - _cupVx) / dt, ay = (physics.vy - _cupVy) / dt + physics.vx * (physics.yawRate || 0); _cupVx = physics.vx; _cupVy = physics.vy;
+  const ax = (physics.vx - _cupVx) / dt, ay = (physics.vy - _cupVy) / dt + physics.vx * (physics.yawRate || 0); _cupVx = physics.vx; _cupVy = physics.vy; _cupAx = ax; _cupAy = ay;
   // (the slosh: a spring toward where the accelerations push the surface, lightly damped)
   const k = 60, d = 3.2, gx = Math.max(-12, Math.min(12, ax)) / 9.81, gy = Math.max(-12, Math.min(12, ay)) / 9.81;
   c.vx += (-k * (c.tx - gx * 0.9) - d * c.vx) * dt; c.vz += (-k * (c.tz - gy * 0.9) - d * c.vz) * dt;
