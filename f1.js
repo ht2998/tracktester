@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 217;
+export const BUILD = 218;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5079,7 +5079,11 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       skel.forEach((b, k) => { const at = new THREE.Vector3(...b.at); if (b.p >= 0) { at.sub(new THREE.Vector3(...skel[b.p].at)); bones[b.p].add(bones[k]); } bones[k].position.copy(at); });
       const root = new THREE.Group(); root.add(bones[0]);
       if (i === 1) root.scale.x = -1;                                     // (index 1: his left hand, the mirror of the right)
-      root.position.set(0, -0.055, 0);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
+      // (THE PALM, marked: its centre on the glove, 4.6 cm up from the wrist and 0.8 cm toward the little finger, on
+      // its surface 2.7 cm out from the hand's middle; the rim's own centre 2.2 cm beyond that. The glove set so
+      // that point is the hand's origin: put the hand on the rim's centre line and the palm lies on the rim)
+      const PALM = [-0.0077, 0.0458, 0.0269 + 0.022];
+      root.position.set(-PALM[0] * root.scale.x, -PALM[1], -PALM[2]);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
       const meshes = G.geos.map((g) => { const m = new THREE.SkinnedMesh(g.geo, g.mat); m.frustumCulled = false; root.add(m); return m; });
       root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
       for (const m of meshes) m.bind(sk);   // (all the glove's parts on the one skeleton)
@@ -5233,10 +5237,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.34); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
           // (THE GRAB POINTS: round the rim's own centre line, every 10 degrees; his hand takes the nearest. The rim
-          // measured off each wheel: its centre line's radius RIM_R, its plane RIM_Z. The point steered is the
-          // wrist's end of his hand, so it sits 3 cm outside the rim and 2.5 cm back toward him: the palm on the rim)
+          // measured off each wheel: its centre line's radius RIM_R, its plane RIM_Z; his hand's origin is its marked palm)
           const step = Math.PI / 18, a = regrip[i] ? gA[i] : Math.round(gA[i] / step) * step;
-          const RO = RIM_R + 0.03 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(a) * RO, Math.sin(a) * RO, RIM_Z - 0.025 - lift)); }
+          const RO = RIM_R + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(a) * RO, Math.sin(a) * RO, RIM_Z - lift)); }   // (on the rim's centre line itself)
         group.worldToLocal(gripPt);
         if (paddles) {
           // (the hand on the side being pulled closes a little, toward the paddle)
