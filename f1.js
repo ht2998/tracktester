@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 215;
+export const BUILD = 216;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5225,7 +5225,10 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         // about 70 degrees from where it sits), it lets go, comes back over and takes a new hold nearer
         // home, the other hand holding meanwhile: hand over hand, one at a time
         { const home = i === 0 ? Math.PI : 0, w = gA[i] - wheelAngle, dev = Math.atan2(Math.sin(w - home), Math.cos(w - home));
-          if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.55 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
+          // (no changing hold within the wheel's 170 degrees: both hands stay where they hold; the one that's been to the
+          // lever comes back to the side of the rim, nearest where it was, so it's ready to change gear again)
+          if (i === LH && shift < 1) gA[i] = home + wheelAngle;
+          if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > Math.PI * 1.05 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
