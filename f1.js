@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 214;
+export const BUILD = 215;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4837,7 +4837,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   column.add(wheel);
   const paddleMeshes = [];                         // (right: up, left: down)
   const leds = [];                                 // (the shift lights: lit by the revs in update)
-  const GRIPX = wheelModel ? 0.155 : wheelStyle === 'oem' ? 0.18 : 0.125;   // (where his hands hold it: at a quarter to three)
+  const GRIPX = wheelModel ? 0.155 : wheelStyle === 'oem' ? 0.185 : 0.125;
+  const RIM_R = GRIPX, RIM_Z = -0.03;   // (the rim's centre line: the three-spoke's 15.5 cm (35 cm across its outside), the road four-spoke's 18.5, the others' grips)   // (where his hands hold it: at a quarter to three)
   const ledMat = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: 0.3 });
   const ledRow = (n, w, y, z, parent) => { for (let k = 0; k < n; k++) { const c = k < n * 0.4 ? 0x20ff40 : k < n * 0.8 ? 0xff2020 : 0x3060ff; const m = add(new THREE.BoxGeometry(w / n * 0.7, 0.007, 0.006).translate(-w / 2 + (k + 0.5) * w / n, y, z), ledMat(c), parent); leds.push(m); } };
   if (wheelStyle === 'screen') {
@@ -5228,7 +5229,11 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
-          const RO = GRIPX + 0.022 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * RO, Math.sin(gA[i]) * RO, -0.03 - 0.055 - lift)); }   // (the grip point is his wrist's end of the hand: 5.5 cm back from the rim, so his palm is on it)
+          // (THE GRAB POINTS: round the rim's own centre line, every 10 degrees; his hand takes the nearest. The rim
+          // measured off each wheel: its centre line's radius RIM_R, its plane RIM_Z. The point steered is the
+          // wrist's end of his hand, so it sits 3 cm outside the rim and 2.5 cm back toward him: the palm on the rim)
+          const step = Math.PI / 18, a = regrip[i] ? gA[i] : Math.round(gA[i] / step) * step;
+          const RO = RIM_R + 0.03 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(a) * RO, Math.sin(a) * RO, RIM_Z - 0.025 - lift)); }
         group.worldToLocal(gripPt);
         if (paddles) {
           // (the hand on the side being pulled closes a little, toward the paddle)
