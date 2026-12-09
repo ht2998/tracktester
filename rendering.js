@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 238;
+const BUILD = 239;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6315,7 +6315,7 @@ renderer.setAnimationLoop(() => {
     }
     F.exhaustMat.emissiveIntensity = Math.max(0, physics.rpm / physics.spec.redline - 0.55) * 3 * (0.5 + (physics.boost || 0));
     updateDas(dt, input);
-    { const hb = carModel.car.userData.f1?.handbrake; if (hb) hb.rotation.x += ((input.handbrake ? -0.45 : 0) - hb.rotation.x) * Math.min(1, dt * 12); }   // (its handbrake pulled up while held)
+    { const hb = carModel.car.userData.f1?.handbrake, p = f1Cockpit?.handbrakePull?.(); if (hb) { if (p != null) hb.rotation.x = -0.45 * p; else hb.rotation.x += ((input.handbrake ? -0.45 : 0) - hb.rotation.x) * Math.min(1, dt * 12); } }   // (its handbrake pulled up while held)
     { const bt = carModel.car.userData.f1?.boot;   // (the lever's boot bent with it: each point turned with the lever as far as it is up the boot)
       if (bt?.mesh && f1Cockpit.lever) { const q = f1Cockpit.lever.quaternion, key = q.x * 1e4 + q.z * 1e2;
         if (key !== bt.key) { bt.key = key; const P = bt.mesh.geometry.attributes.position, o = bt.orig, pv = bt.pivot, h = bt.top - pv.y, v = new THREE.Vector3(), w = new THREE.Vector3();
