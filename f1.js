@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 204;
+export const BUILD = 205;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3930,7 +3930,7 @@ export function buildR90Body(car, addPanel) {
     return { g, n: new THREE.Vector3(0, 0.84, 0.54).normalize(), dir: new THREE.Vector3(1, 0, 0), len: 0.6 }; });
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.54, 1.63); pivot.userData.up = 0; pivot.userData.ang = 0.62; car.add(pivot); popups.push(pivot);   // (hinged under the unit's back, not at the lid's back edge; swung only until the lamp faces ahead)
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   // THE BODY, loaded (in the browser) from the packed model
@@ -5062,7 +5062,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       skel.forEach((b, k) => { const at = new THREE.Vector3(...b.at); if (b.p >= 0) { at.sub(new THREE.Vector3(...skel[b.p].at)); bones[b.p].add(bones[k]); } bones[k].position.copy(at); });
       const root = new THREE.Group(); root.add(bones[0]);
       if (i === 1) root.scale.x = -1;                                     // (index 1: his left hand, the mirror of the right)
-      root.position.set(0, -0.075, 0);                                     // (the palm, not the wrist, at the grip)
+      root.position.set(0, -0.045, 0);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
       const meshes = G.geos.map((g) => { const m = new THREE.SkinnedMesh(g.geo, g.mat); m.frustumCulled = false; root.add(m); return m; });
       root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
       for (const m of meshes) m.bind(sk);   // (all the glove's parts on the one skeleton)
@@ -5087,7 +5087,10 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const V = { a: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3() };
   const seg = (m, a, b, len) => { V.dir.subVectors(b, a); const l = V.dir.length(); m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V.up, V.dir.divideScalar(l || 1)); m.scale.set(1, l / len, 1); };
   const reach = (i, target, pole) => {
-    const U = 0.29, F = 0.28, sh = SH[i];   // (shoulder to elbow, elbow to the middle of his palm: a man's reach, so his elbows stay bent at the wheel)
+    const U = 0.29, F = 0.28;   // (shoulder to elbow, elbow to the middle of his palm: a man's reach, so his elbows stay bent at the wheel)
+    // (his shoulder isn't fixed: reaching further, it comes forward and round toward the hand, up to 9 cm, as a
+    // real one does; so the whole arm moves, not just the forearm swinging about a locked elbow)
+    const sh = _sh.copy(SH[i]); { const far = target.distanceTo(sh) - (U + F) * 0.8; if (far > 0) sh.addScaledVector(V.a.subVectors(target, sh).normalize(), Math.min(0.09, far * 0.8)); }
     V.d.subVectors(target, sh);
     let len = V.d.length();
     if (len > U + F - 0.005) { V.d.multiplyScalar((U + F - 0.005) / len); len = U + F - 0.005; }
@@ -5097,12 +5100,12 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const elbow = V.e.copy(sh).addScaledVector(V.dir, along).addScaledVector(V.p, lift).clone();
     const hand = sh.clone().add(V.d);
     // (the sleeve stops at his wrist, where the glove's cuff takes over: not on through into the glove)
-    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.085 : 0), F);
+    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.06 : 0), F);
     arms[i].elbow.position.copy(elbow);
     arms[i].hand.position.copy(hand);
     arms[i].hand.quaternion.copy(arms[i].fore.quaternion);
   };
-  const _wr = new THREE.Vector3();
+  const _wr = new THREE.Vector3(), _sh = new THREE.Vector3();
   const POLE = [new THREE.Vector3(-1, -0.6, -0.3), new THREE.Vector3(1, -0.6, -0.3)];
   const head = new THREE.Vector3();
   const pedalPress = { throttle: 0, brake: 0, clutch: 0, across: 0 };
@@ -5207,7 +5210,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.2 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
-          wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * GRIPX, Math.sin(gA[i]) * GRIPX, -0.03 - lift)); }
+          // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
+          const RO = GRIPX + 0.03 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * RO, Math.sin(gA[i]) * RO, -0.045 - lift)); }
         group.worldToLocal(gripPt);
         if (paddles) {
           // (the hand on the side being pulled closes a little, toward the paddle)
