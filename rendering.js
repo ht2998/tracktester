@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 237;
+const BUILD = 238;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6522,7 +6522,7 @@ function fitHelmet(H) {
   helmetLoad().then((G) => {
     if (!G || !H[0]?.geometry) return;
     H[0].geometry.computeBoundingBox(); const b = H[0].geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), k = (b.max.x - b.min.x) / 0.35;   // (sized to him: about 23 cm across, not a bobblehead)
-    const put = (m, g) => { if (!m || !g) return; m.geometry = g.clone().scale(k, k, k).translate(c.x, c.y - 0.022, c.z);   // (smaller now: lowered so it still sits on his neck) m.visible = m.visible; };
+    const put = (m, g) => { if (!m || !g) return; m.geometry = g.clone().scale(k, k, k).translate(c.x, c.y - 0.022, c.z);   /* (smaller now: lowered so it still sits on his neck) */ m.visible = m.visible; };
     put(H[0], G.shell); if (H[0].material?.color) H[0].material.color.set(0xf4f4f0); if (H[0].material) H[0].material.side = THREE.DoubleSide;   // (seen from either side of each sheet: its faces weren't all turned outwards, so the dark insides showed through)
     for (const m of H) if (m) { m.receiveShadow = false; m.castShadow = false; }
     // (and not part of the bodywork a crash reshapes: the dent code kept the old round helmet's points and
