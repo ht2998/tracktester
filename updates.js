@@ -21,11 +21,21 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 198;
+export const BUILD = 199;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 154, date: '9 Dec 2026', title: 'Real hands, and the V6 fire by fire',
+    items: [
+      ['The V6, fire by fire', 'The TTJ-90\'s V6 is no longer a mix of notes: the engine is simulated one firing at a time, each of the six cylinders blowing down through its own header in its firing order, VTEC sharpening every pulse above 5,800, the intake breathing by your ear', 'new'],
+      ['Gloves with working fingers', 'Every driver now wears real gloves over a hand with bones: the glove bends and creases at each knuckle without ever coming apart, and all five fingers move on their own, wrapping round the rim, pointing at a switch, closing round the gear knob and the handbrake', 'new'],
+      ['A three-spoke wheel', 'The TTJ-90 gets a dished 35 cm three-spoke wheel with a leather rim and a red mark at the top', 'new'],
+      ['The lever and its boot', 'The TTJ-90\'s lever now stands at the foot of the centre stack with a ball knob, and the leather boot round it leans, folds and bunches as it moves; the handbrake lies further back toward the passenger', 'new'],
+      ['Broken lamps, broken beams', 'On the pop-up cars, a cracked lamp\'s light on the road now flickers exactly with the lamp, and a broken lamp lights nothing', 'new'],
+    ],
+  },
   {
     id: 153, date: '9 Dec 2026', title: 'Inside the TTJ-90',
     items: [

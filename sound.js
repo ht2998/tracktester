@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 35;
+export const BUILD = 36;
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
 // loudness matched to the approved preview, and how much of 3x the crank
@@ -38,7 +38,7 @@ const VOICES = {
   // 2026): the firing note (3x the crank) with the 2.5x and 2x under it, the 1.5x from each bank's own
   // pipe, the crank's own low notes humming under it all, and a hard edge an octave and a fifth up (9x);
   // a burble: each cylinder its own a little; at idle the low notes leading, faded out quickly off idle)
-  v6v: { fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, burble: 0.35, idleSpan: 0.08,
+  v6v: { sim: 'fire-v6', simNorm: 0.915, fire: 3, red: 8000, idle: 1100, norm: 3.4, rest: 0.075, clean: true, burble: 0.35, idleSpan: 0.08,
     mix: [[1, 0.36], [0.8333, 0.2], [0.6667, 0.12], [0.5, 0.2], [0.3333, 0.16], [0.1667, 0.2], [1.5, 0.1], [2, 0.07], [2.5, 0.26], [3, 0.32], [3.5, 0.29], [4, 0.22], [5, 0.07]],
     idleMix: [[0.3333, 0.35], [0.6667, 0.25], [1, 0.32], [0.1667, 0.28], [0.5, 0.2], [0.8333, 0.15], [2, 0.05]] },
   // (the 2.4 V8 of the V8 era, from a 2011 onboard (approved 3 Dec 2026): the two octaves, twice the crank
@@ -832,6 +832,92 @@ class V10Shaper extends AudioWorkletProcessor {
   }
 }
 registerProcessor('v10-shaper', V10Shaper);
+
+// ---------------------------------------------------------------------
+// THE V6, FIRE BY FIRE (approved 9 Dec 2026): not notes mixed but the engine run one firing at a time.
+// The crank turns at the revs; each cylinder (1-4-2-5-3-6, every 120 degrees) blows down when its exhaust
+// valve opens: a pressure pulse, its strength from the throttle and the revs, harder and sharper on the
+// high cam (VTEC, above 5,800, off below 5,300), a 2.5% difference each firing, each cylinder its own a
+// little; down its own header (each its own length; the front bank's longer, wrapped under the sump) and
+// ringing back and forth in it; the two banks through their own sides of the muffler (their resonances);
+// heard as the change in the flow. The intake's suction pulse at each intake valve, ringing in the plenum
+// (deeper once the second chamber opens at 4,800); a faint tick at each valve. From the driver's seat.
+// ---------------------------------------------------------------------
+class FireV6 extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return ['rpm', 'load', 'aim', 'far', 'cut', 'pop', 'blip', 'crackle'].map((name) => ({ name, defaultValue: name === 'rpm' ? 1100 : 0, minValue: name === 'aim' ? -1 : 0, maxValue: name === 'rpm' ? 22000 : 1, automationRate: 'k-rate' }));
+  }
+  constructor(o) {
+    super(); const opt = (o && o.processorOptions) || {};
+    this.norm = opt.norm || 0.9; const sr = sampleRate; this.sr = sr;
+    this.theta = 0; this.vt = false;
+    const ORDER = [1, 4, 2, 5, 3, 6]; this.fire = {}; ORDER.forEach((c, k) => { this.fire[c] = k * 120; });
+    this.LEN = { 1: 0.52, 2: 0.56, 3: 0.6, 4: 0.66, 5: 0.7, 6: 0.63 };
+    this.GAIN = { 1: 1.0, 2: 1.08, 3: 0.96, 4: 0.8, 5: 0.92, 6: 0.76 };
+    this.TIM = { 1: 0, 2: 2, 3: -1.5, 4: 3.5, 5: 1, 6: 4 };
+    this.front = { 4: 1, 5: 1, 6: 1 };
+    // (each cylinder: its pulse now playing, and its header: a ring of its past pulse, read back at the reflections)
+    this.cyl = {}; for (const c of ORDER) { const d = Math.max(1, Math.round(this.LEN[c] / 560 * sr)); this.cyl[c] = { age: 1e9, A: 0, rise: 1, dec: 1, n: 0, buf: new Float32Array(16 * d + 8), w: 0, d, lp: 0, rr: this.front[c] ? 0.55 : 0.2 }; }
+    this.intk = []; this.ticks = [];
+    // (the filters: biquads, state per filter)
+    const bq = (type, f, q, g = 1) => { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), cw = Math.cos(w); let b0, b1, b2, a0 = 1 + al, a1 = -2 * cw, a2 = 1 - al;
+      if (type === 'bp') { b0 = al; b1 = 0; b2 = -al; } else { b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; }
+      return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0, g, x1: 0, x2: 0, y1: 0, y2: 0 }; };
+    this.bq = bq;
+    this.pkR = [[95, 3, 1.2], [240, 4, 0.9], [520, 5, 0.6], [1150, 6, 0.35]].map(([f, q, g]) => bq('bp', f, q, g));
+    this.pkF = [[82, 3, 1.3], [285, 4, 0.9], [610, 5, 0.6], [1320, 6, 0.35]].map(([f, q, g]) => bq('bp', f, q, g));
+    this.lpE = [bq('lp', 4500, 0.7071)]; this.inA = bq('bp', 313, 0.56); this.inB = bq('bp', 201, 0.56); this.lpC = bq('lp', 6000, 0.7071);
+    this.prevE = 0; this.prevI = 0; this.vv = 0; this.seed = 1234567;
+  }
+  rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
+  gauss() { return (this.rnd() + this.rnd() + this.rnd() - 1.5) * 1.41; }
+  run(f, x) { const y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; }
+  crossed(prev, now, ang) { return Math.floor((now - ang) / 720) > Math.floor((prev - ang) / 720); }
+  process(inputs, outputs, P) {
+    const out = outputs[0][0]; if (!out) return true;
+    const sr = this.sr, rpm = Math.max(300, P.rpm[0]), L = Math.max(0, Math.min(1, P.load[0])), cut = P.cut[0] > 0.5, crackle = P.crackle[0];
+    if (rpm > 5800) this.vt = true; else if (rpm < 5300) this.vt = false;
+    const vt = this.vt, dth = rpm / 60 * 360 / sr, openT = (vt ? 230 : 200) / 360 / (rpm / 60);
+    this.vv += ((rpm > 4800 ? 1 : 0) - this.vv) * 0.01;
+    for (let i = 0; i < out.length; i++) {
+      const t0 = this.theta, t1 = t0 + dth; this.theta = t1 % 1440000;
+      for (const c in this.cyl) {
+        const C = this.cyl[c], f = this.fire[c] + this.TIM[c];
+        if (this.crossed(t0, t1, f + 130)) {   // (its exhaust valve opens: blowdown)
+          const fill = 0.22 + 0.78 * L, burnt = cut ? 0.12 : 1;
+          C.A = fill * (0.35 + 0.65 * Math.pow(Math.min(1, rpm / 8000), 0.7)) * (vt ? 1.22 : 1) * (1 + this.gauss() * 0.025) * this.GAIN[c] * burnt;
+          if (!cut && crackle > 0 && L < 0.1 && this.rnd() < crackle * 0.06) C.A += 1.2 * this.rnd();   // (a pop on the overrun)
+          C.age = 0; C.n = Math.round(Math.min(0.03, openT) * sr); C.rise = vt ? 0.00012 : 0.0002; C.dec = openT * 0.28;
+          this.ticks.push([0, 3500 + this.rnd() * 1700]);
+        }
+        if (this.crossed(t0, t1, f + 345)) { this.intk.push([0, (0.25 + 0.75 * L) * 0.5 * (1 + this.gauss() * 0.03)]); this.ticks.push([0, 3500 + this.rnd() * 1700]); }
+      }
+      // (each cylinder's pulse into its header; the header's reflections read back)
+      let eR = 0, eF = 0;
+      for (const c in this.cyl) {
+        const C = this.cyl[c]; let p = 0;
+        if (C.age < C.n) { const t = C.age / sr; p = C.A * (1 - Math.exp(-t / C.rise)) * Math.exp(-t / C.dec); } C.age++;
+        const B = C.buf, N = B.length; B[C.w] = p; let h = 0, g = 1;
+        for (let k = 0; k < 5; k++) { const lag = C.d + 2 * k * C.d; h += g * B[(C.w - lag + N * 4) % N]; g *= -0.55; }
+        C.w = (C.w + 1) % N; C.lp = (1 - C.rr) * h + C.rr * C.lp;
+        if (this.front[c]) eF += C.lp; else eR += C.lp;
+      }
+      let y = eR; for (const f of this.pkR) y += f.g * this.run(f, eR);
+      let yF = eF; for (const f of this.pkF) yF += f.g * this.run(f, eF);
+      let e = this.run(this.lpE[0], y + 0.9 * yF); const ed = (e - this.prevE) * sr / 4000; this.prevE = e;
+      // (the intake)
+      let q = 0; for (const a of this.intk) { const t = a[0] / sr; q -= a[1] * (1 - Math.exp(-t / 0.0004)) * Math.exp(-t / 0.004); a[0]++; }
+      while (this.intk.length && this.intk[0][0] > 0.012 * sr) this.intk.shift();
+      const ia = this.run(this.inA, q), ib = this.run(this.inB, q), iy0 = ia * (1 - this.vv) + ib * 1.4 * this.vv, id = (iy0 - this.prevI) * sr / 4000; this.prevI = iy0;
+      // (the valvetrain's ticks)
+      let m = 0; for (const tk of this.ticks) { const t = tk[0] / sr; m += Math.sin(2 * Math.PI * tk[1] * t) * Math.exp(-t / 0.0004) * 0.04; tk[0]++; }
+      while (this.ticks.length && this.ticks[0][0] > 0.002 * sr) this.ticks.shift();
+      out[i] = this.run(this.lpC, ed * 0.55 + id * 0.9 + m * 0.6) * this.norm;
+    }
+    return true;
+  }
+}
+registerProcessor('fire-v6', FireV6);
 `;
 
 // Short white-noise recording, made once and reused (for gear-shift clacks)
@@ -1615,10 +1701,12 @@ export class EngineSound {
     // lingering tail from a soft reverb about 1.3 s long)
     this.v10 = new AudioWorkletNode(ctx, 'engine-pulses', { outputChannelCount: [1] });
     this.v10.parameters.get('cylinders').value = VOICES[kind].fire * 2;
-    this.v10Shape = new AudioWorkletNode(ctx, 'v10-shaper', { outputChannelCount: [1], processorOptions: VOICES[kind] });
+    // (a voice simulated fire by fire runs on its own, from the revs and the throttle; the others shape the pulses)
+    const sim = VOICES[kind].sim;
+    this.v10Shape = new AudioWorkletNode(ctx, sim || 'v10-shaper', { outputChannelCount: [1], processorOptions: sim ? { norm: VOICES[kind].simNorm } : VOICES[kind] });
     this.v10Gain = ctx.createGain();
     this.v10Gain.gain.value = 0;
-    this.v10.connect(this.v10Shape).connect(this.v10Gain).connect(this.carBus);
+    if (sim) this.v10Shape.connect(this.v10Gain).connect(this.carBus); else this.v10.connect(this.v10Shape).connect(this.v10Gain).connect(this.carBus);
     const n = Math.round(ctx.sampleRate * 1.6), ir = ctx.createBuffer(1, n, ctx.sampleRate), d = ir.getChannelData(0);
     let lp = 0;
     for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * 0.3; d[i] = t < 0.02 ? 0 : lp * Math.exp(-t * 6.9 / 1.3); }
