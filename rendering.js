@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 240;
+const BUILD = 241;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2500,7 +2500,7 @@ function lampDamage(m, n) {
     engineSound.playClunk?.();
   }
   if (n > 0.2 && !m.userData.gone) {
-    m.userData.gone = true;
+    m.userData.gone = true; m.userData.home ??= m.parent;   // (where it hangs: a pop-up's lamp on its hinge)
     m.updateMatrixWorld(true); scene.attach(m);
     const s = lampSide(m), lx = Math.cos(physics.heading), lz = -Math.sin(physics.heading);
     const v = new THREE.Vector3().copy(carVelocity).multiplyScalar(0.6).add(new THREE.Vector3(lx * s * 2 + (Math.random() - 0.5) * 2, 2 + Math.random() * 2, lz * s * 2 + (Math.random() - 0.5) * 2));
@@ -2510,13 +2510,13 @@ function lampDamage(m, n) {
 // (mended: the lamps back on, whole and lit)
 function mendLamps() {
   for (const m of carModel.crush?.lamps || []) {
-    if (m.userData.gone) { const i = flyingParts.findIndex((p) => p.obj === m); if (i >= 0) flyingParts.splice(i, 1); carModel.car.add(m); m.userData.gone = false; }
+    if (m.userData.gone) { const i = flyingParts.findIndex((p) => p.obj === m); if (i >= 0) flyingParts.splice(i, 1); (m.userData.home || carModel.car).add(m); m.userData.gone = false; }   // (back where it hung, on its hinge if it's a pop-up's)
     if (m.userData.base) m.position.copy(m.userData.base);
     if (m.userData.rot0) m.rotation.copy(m.userData.rot0);
     if (m.userData.broken) { m.userData.broken = false; m.traverse((o) => { if (o.userData?.lens) o.visible = true; }); }
     if (m.userData.cracked) { m.userData.cracked = false; m.traverse((o) => { if (o.userData?.mat0) { o.material.dispose(); o.material = o.userData.mat0; delete o.userData.mat0; } }); }
     const pv = m.parent?.userData?.up !== undefined ? m.parent : null;
-    if (pv) { pv.userData.stuck = false; pv.userData.bend = 0; pv.rotation.y = pv.rotation.z = 0; pv.scale.set(1, 1, 1); if (pv.userData.base) pv.position.copy(pv.userData.base); }
+    if (pv) { pv.userData.wait = 0; pv.userData.stuck = false; pv.userData.bend = 0; pv.rotation.y = pv.rotation.z = 0; pv.scale.set(1, 1, 1); if (pv.userData.base) pv.position.copy(pv.userData.base); }
   }
   for (const b of [carModel.beam, carModel.beam2]) if (b) b.userData.dead = false;
   setLights(lightsMode);
