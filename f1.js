@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 211;
+export const BUILD = 212;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4409,8 +4409,11 @@ export function buildR85Body(car, addPanel) {
     for (let k = 0; k < 2; k++) cab(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 14).rotateX(Math.PI / 2).translate(px + (k ? 0.02 : -0.02), 0.525, 0.285), C.hide);
     cab(new THREE.BoxGeometry(0.06, 0.012, 0.012).translate(px, 0.505, 0.29), C.bezel); }
   // (the pop-ups' switch: on the right pod; raises the lids without the lamps)
-  const retract = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
-  retract.position.set(DX - 0.27, 0.49, 0.286); cabG.add(retract);
+  // (the light switch's knob, on the right pod: as the real car's, twisted round to three o'clock to raise the
+  // lamps without lighting them, back to lower them)
+  const retract = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
+  retract.add(new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, 0.004).translate(0, 0.007, -0.011), new THREE.MeshStandardMaterial({ color: 0xf2f2ea, roughness: 0.6 })));   // (its pointer)
+  retract.userData.knob = true; retract.position.set(DX - 0.27, 0.49, 0.282); cabG.add(retract);
   // (the light switch: the end of the stalk on the column's right, twisted)
   const stalk = new THREE.Group(); stalk.position.set(DX - 0.05, 0.42, 0.13); cabG.add(stalk);
   { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);

@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 235;
+const BUILD = 236;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6543,7 +6543,9 @@ function workSwitch(name) {
   const b = carModel.car.userData.f1; if (!b) return;
   const t0 = performance.now();
   const anim = () => { const k = Math.min(1, (performance.now() - t0) / 750), on = k > 0.3 && k < 0.6;
-    if (name === 'pop' && b.retract) { b.retract.position.z = 0.575 + (on ? 0.006 : 0); b.retract.material.emissiveIntensity = popsRaised ? 1.2 : 0; }
+    if (name === 'pop' && b.retract) { const R = b.retract; R.userData.z0 ??= R.position.z;
+      if (R.userData.knob) R.rotation.z = (k > 0.4 ? (popsRaised ? -Math.PI / 2 : 0) : (popsRaised ? 0 : -Math.PI / 2));   // (a knob: twisted round to three o'clock to raise them, back to close)
+      else { R.position.z = R.userData.z0 + (on ? 0.006 : 0); R.material.emissiveIntensity = popsRaised ? 1.2 : 0; } }   // (a button: pressed in where it sits)
     if (name === 'stalk' && b.stalk) { const tip = b.stalk.userData.tip; if (tip) tip.rotation.x = (k > 0.3 ? lightsSetting % 4 : (lightsSetting + 3) % 4) * 0.7;   // (its end twisted round a click at a time, its mark turning with it)
       b.stalk.rotation.y = (k > 0.3 && lightsSetting === 3 ? -0.18 : 0) + (on ? -0.05 : 0); }   // (main beam: the stalk pushed away)
     if (k < 1) requestAnimationFrame(anim); };
