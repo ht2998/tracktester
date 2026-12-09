@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 198;
+export const BUILD = 199;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4152,25 +4152,45 @@ export function buildR91Body(car, addPanel) {
     const lit = [stalled, stalled || oilLow, hot, handbrake];
     lit.forEach((on, k) => { warn[k].emissiveIntensity = on ? 1.6 : 0; });
   } };
-  // the console: wide, from the dash back between the seats; the radio and the climate in its face
-  cab(new THREE.BoxGeometry(0.26, 0.3, 1.05).translate(0, 0.28, 0.2), C.dash);
-  cab(new THREE.BoxGeometry(0.26, 0.28, 0.1).rotateX(0.5).translate(0, 0.5, 0.62), C.dash);
-  cab(new THREE.BoxGeometry(0.18, 0.05, 0.01).rotateX(0.5).translate(0, 0.52, 0.575), C.face);
-  cab(new THREE.BoxGeometry(0.22, 0.03, 0.5).translate(0, 0.445, -0.25), C.hide);
-  // (the radio: a slot and two knobs; the climate under it: three knobs; in the console's sloping face)
-  { // (laid on the console's sloping face, square to it: c its middle, u up along it, n out of it towards him)
-    const c = new THREE.Vector3(0, 0.524, 0.576), u = new THREE.Vector3(0, Math.cos(0.5), Math.sin(0.5)), n = new THREE.Vector3(0, Math.sin(0.5), -Math.cos(0.5));
-    const on = (geo, mat, du, dx = 0, out = 0.004) => { const m = cab(geo, mat); m.position.copy(c).addScaledVector(u, du).addScaledVector(n, out).add(new THREE.Vector3(dx, 0, 0)); m.lookAt(m.position.clone().add(n)); return m; };
-    on(new THREE.BoxGeometry(0.2, 0.055, 0.004), C.face, 0.07);                                     // (the radio's face)
-    on(new THREE.BoxGeometry(0.11, 0.022, 0.003), new THREE.MeshStandardMaterial({ color: 0x1a2a1a, emissive: 0x40ff70, emissiveIntensity: 0.25 }), 0.075, -0.02, 0.0065);   // (its little display)
-    on(new THREE.BoxGeometry(0.12, 0.004, 0.003), C.bezel, 0.052, 0, 0.0065);                       // (the tape slot)
-    for (const x of [-0.08, 0.08]) on(new THREE.CylinderGeometry(0.01, 0.01, 0.012, 14).rotateX(Math.PI / 2), C.bezel, 0.07, x, 0.01);   // (its two knobs)
-    on(new THREE.BoxGeometry(0.2, 0.06, 0.004), C.face, -0.01);                                     // (the climate panel)
-    for (const x of [-0.06, 0, 0.06]) on(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 16).rotateX(Math.PI / 2), C.hide, -0.01, x, 0.011);   // (its three knobs)
-    for (const x of [-0.075, -0.045, 0.045, 0.075]) on(new THREE.BoxGeometry(0.018, 0.01, 0.006), C.bezel, -0.055, x, 0.007);   // (buttons under them)
+  // THE CENTRE: the console low between the seats, and rising out of its front the centre stack: a pod
+  // turned toward him and leaning back, up to the dash beside the binnacle. On its face, top down, as the
+  // real car's: the two square centre vents; the automatic climate control (its lit readout in the middle,
+  // the temperature rocker, a row of buttons: auto, off, fan, A/C, fresh/recirc, demist); the radio (display,
+  // preset buttons, two knobs, the tape slot); under it a coin tray; then the lever and the handbrake
+  cab(new THREE.BoxGeometry(0.24, 0.3, 1.0).translate(0, 0.28, 0.12), C.dash);                    // (the console between the seats)
+  cab(new THREE.BoxGeometry(0.2, 0.03, 0.42).translate(0, 0.445, -0.25), C.hide);                  // (the armrest lid)
+  const YAW = -0.22, LEAN = 0.3;   // (the stack turned toward him, and leaning back)
+  const stackC = new THREE.Vector3(0.01, 0.53, 0.66);
+  { const pod = cab(new THREE.BoxGeometry(0.27, 0.36, 0.18), C.dash); pod.position.copy(stackC).add(new THREE.Vector3(0, 0, 0.07)); pod.rotation.set(-LEAN, YAW, 0, 'YXZ'); }
+  { const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEAN, YAW, 0, 'YXZ'));
+    const u = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), r = new THREE.Vector3(1, 0, 0).applyQuaternion(Q), n = new THREE.Vector3(0, 0, -1).applyQuaternion(Q);
+    const face0 = stackC.clone().addScaledVector(n, 0.021);
+    const on = (geo, mat, du, dx = 0, out = 0.002) => { const m = cab(geo, mat); m.position.copy(face0).addScaledVector(u, du).addScaledVector(r, dx).addScaledVector(n, out); m.quaternion.copy(Q); m.rotateY(Math.PI); return m; };
+    const lit = (c, k = 0.5) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: k, roughness: 0.4 });
+    const btn = (du, dx, w = 0.024, h = 0.012) => on(new THREE.BoxGeometry(w, h, 0.006), C.hide, du, dx, 0.004);
+    // the centre vents: two square ones side by side, slatted
+    for (const x of [-0.062, 0.062]) { on(new THREE.BoxGeometry(0.105, 0.062, 0.006), C.face, 0.135, x);
+      for (let k = 0; k < 5; k++) on(new THREE.BoxGeometry(0.1, 0.003, 0.012), C.bezel, 0.112 + k * 0.011, x, 0.004);
+      on(new THREE.BoxGeometry(0.012, 0.01, 0.014), C.hide, 0.135, x, 0.008); }   // (its little aiming tab)
+    // the climate control
+    on(new THREE.BoxGeometry(0.25, 0.085, 0.004), C.face, 0.045);
+    on(new THREE.BoxGeometry(0.075, 0.03, 0.003), lit(0x40d0ff, 0.6), 0.055, 0, 0.004);       // (its readout: the temperature set)
+    on(new THREE.BoxGeometry(0.018, 0.04, 0.01), C.hide, 0.05, 0.06, 0.005);                 // (the temperature rocker)
+    on(new THREE.BoxGeometry(0.03, 0.018, 0.008), C.hide, 0.062, -0.065);                    // (auto)
+    on(new THREE.BoxGeometry(0.03, 0.018, 0.008), C.hide, 0.04, -0.065);                     // (off)
+    for (let k = 0; k < 6; k++) btn(0.017, -0.1 + k * 0.04);                                  // (fan, A/C, fresh, recirc, demist, rear)
+    for (let k = 0; k < 6; k++) on(new THREE.BoxGeometry(0.006, 0.003, 0.003), lit(0x40ff70, k % 3 ? 0 : 0.8), 0.026, -0.1 + k * 0.04, 0.008);   // (their little lamps)
+    // the radio
+    on(new THREE.BoxGeometry(0.25, 0.07, 0.004), C.face, -0.04);
+    on(new THREE.BoxGeometry(0.09, 0.022, 0.003), lit(0xffa040, 0.45), -0.03, 0, 0.004);       // (its display)
+    on(new THREE.BoxGeometry(0.1, 0.004, 0.003), C.bezel, -0.06, 0, 0.004);                   // (the tape slot)
+    for (const x of [-0.098, 0.098]) on(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 16).rotateX(Math.PI / 2), C.bezel, -0.04, x, 0.009);   // (volume, tuning)
+    for (let k = 0; k < 6; k++) btn(-0.065, -0.05 + k * 0.02, 0.016, 0.009);                  // (the presets)
+    // the coin tray under it
+    on(new THREE.BoxGeometry(0.16, 0.035, 0.004), C.face, -0.115);
   }
-  // (the air vents: a pair at each end of the dash and one each side of the binnacle, slatted)
-  for (const x of [-0.66, -0.06, 0.12, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.63, 0.665), C.face);
+  // (the air vents at the dash's ends, slatted)
+  for (const x of [-0.66, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.63, 0.665), C.face);
     for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.615 + k * 0.01, 0.66), C.bezel); }
   // (the switches: a row on the binnacle's sides, the lights on the left, the wipers on the right; the hazard button on top)
   for (const sx of [1, -1]) for (let k = 0; k < 3; k++) cab(new THREE.BoxGeometry(0.012, 0.016, 0.01).translate(DX + sx * 0.27, 0.69 + k * 0.022, 0.7), C.hide);
@@ -4685,9 +4705,22 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // so it clears every car's cockpit sides and the bodywork behind it: checked with
   // harness/torso.py, which finds any skin passing through it; torso: a car's own extra shift)
   const TZ = 0.08 + (torso?.z || 0), TY = torso?.y || 0;
-  const chest = add(new THREE.CapsuleGeometry(0.15, 0.12, 6, 12).rotateZ(Math.PI / 2).scale(0.88, 0.7, 0.8).translate(0, 0.475 + TY, -0.1 + TZ), M.suit);
-  const back = add(new THREE.CapsuleGeometry(0.13, 0.22, 6, 12).scale(1.05, 1, 0.75).rotateX(-0.55).translate(0, 0.36 + TY, -0.22 + TZ), M.suit);
-  const neck = add(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10).rotateX(-0.2).translate(0, 0.565 + TY, -0.075 + TZ), M.suit);
+  // HIM: ONE BODY, seat to collar: a single turned shape (pelvis, waist, chest, shoulders, neck) laid
+  // back along the seat from his hips to under the helmet; flatter at the back than the chest
+  const torsoGeo = (() => {
+    const B = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), T = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ);
+    const d = T.clone().sub(B), H = d.length();
+    const prof = [[0, 0.001], [0.02, 0.12], [0.12, 0.15], [0.3, 0.138], [0.5, 0.152], [0.65, 0.163], [0.77, 0.168], [0.83, 0.14], [0.87, 0.075], [0.9, 0.056], [0.99, 0.05], [1, 0.001]]
+      .map(([f, r]) => new THREE.Vector2(r, f * H));
+    const g = new THREE.LatheGeometry(prof, 28), a = g.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      const f = a.getY(i) / H, z = a.getZ(i), chestK = Math.exp(-(((f - 0.6) / 0.15) ** 2));
+      a.setZ(i, z * (z > 0 ? 0.62 + 0.1 * chestK : 0.55));                 // (the chest fuller than the back)
+    }
+    g.computeVertexNormals();
+    return g.rotateX(Math.atan2(d.z, d.y)).translate(B.x, B.y, B.z);
+  })();
+  const chest = add(torsoGeo, M.suit), back = chest, neck = chest;
   add(new THREE.CapsuleGeometry(0.07, 0.12, 4, 10).rotateZ(Math.PI / 2).translate(0, 0.62, -0.235), M.pad);   // the headrest
   // arms like the Caterham driver's: rounded, with elbows, gloved hands with a thumb and a cuff
   const arms = [0, 1].map((side) => {
@@ -4745,7 +4778,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
     wheelAngle: () => wheelAngle,
     lever,                  // (how far it's turned: a car using its model's own wheel turns that by it)
-    driverParts: [chest, back, neck, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
+    driverParts: [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },

@@ -21,11 +21,18 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 197;
+export const BUILD = 198;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 153, date: '9 Dec 2026', title: 'Inside the TTJ-90',
+    items: [
+      ['The centre stack', 'The TTJ-90\'s centre stack is rebuilt like the real car\'s: a pod turned toward the driver with the two square centre vents, the automatic climate control with its lit readout, temperature rocker and button row, the radio with its display, presets and tape slot, and the coin tray', 'new'],
+      ['The driver in one piece', 'The driver\'s body is now one shape from the seat to the collar, no longer a separate chest and back', 'new'],
+    ],
+  },
   {
     id: 152, date: '3 Dec 2026', title: 'The TTJ-90 and TTJ-00',
     items: [
