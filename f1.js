@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 208;
+export const BUILD = 209;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4287,6 +4287,7 @@ export function buildR85Body(car, addPanel) {
     visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
     exhaust: new THREE.MeshStandardMaterial({ color: 0x5a4a40, roughness: 0.5, metalness: 0.8, emissive: 0xff5a10, emissiveIntensity: 0 }),
     rain: new THREE.MeshStandardMaterial({ color: 0x8a0c0e, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.2, side: THREE.DoubleSide }),   // (the tail lamps: lit with the lights, brighter braking)
+    rain2: new THREE.MeshStandardMaterial({ color: 0x8a0c0e, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.2, side: THREE.DoubleSide }),
     amber: new THREE.MeshStandardMaterial({ color: 0xc86a10, emissive: 0xff9a20, emissiveIntensity: 0, roughness: 0.2, side: THREE.DoubleSide }),  // (the parking lamps)
     rev: new THREE.MeshStandardMaterial({ color: 0xd8dade, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.15, side: THREE.DoubleSide }),   // (the reverse lamps)
     dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8, side: THREE.DoubleSide }),
@@ -4307,7 +4308,11 @@ export function buildR85Body(car, addPanel) {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
     // (the shell's own paint, from its texture: the white over black and its lines as drawn, its lettering painted out)
     if (hdr.tex && !byKind.body) { const t = new THREE.TextureLoader().load(hdr.tex); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
-      byKind.body = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.2, side: THREE.DoubleSide }); byKind.body.userData.shell = true; }
+      byKind.body = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.2, side: THREE.DoubleSide }); byKind.body.userData.shell = true;
+      // (the tail lamps: their lenses as drawn, glowing through their own colours; the ones drawn on the shell's texture too)
+      Object.assign(MAT.rain2, { map: t, emissiveMap: t }); MAT.rain2.color.set(0xffffff); MAT.rain2.emissive.set(0xffffff); MAT.rain2.needsUpdate = true; byKind.tlamp0 = MAT.rain2;
+      if (hdr.tex2) { const t2 = new THREE.TextureLoader().load(hdr.tex2); t2.colorSpace = THREE.SRGBColorSpace; t2.flipY = false;
+        Object.assign(MAT.rain, { map: t2, emissiveMap: t2 }); MAT.rain.color.set(0xffffff); MAT.rain.emissive.set(0xffffff); MAT.rain.needsUpdate = true; byKind.tlamp = MAT.rain; } }
     for (const p of hdr.parts) {
       const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
       for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
@@ -4468,7 +4473,7 @@ export function buildR85Body(car, addPanel) {
   for (const g of Object.values(wings)) car.add(g);
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
     mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
       { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.38, z1: 0.68, hinge: 'front' }) };
@@ -5179,7 +5184,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       fight += (want - fight) * Math.min(1, dt * 4);
       const jitter = fight * (Math.sin(t * 11.3) * 0.05 + Math.sin(t * 17.9 + 1) * 0.035 + Math.sin(t * 5.1 + 2) * 0.06);
       // the wheel: his steering (about a quarter turn either way at full lock) and the fight
-      const target = (steer / maxSteer) * (Math.PI * (wheelStyle === 'oem' ? 2.4 : 0.5)) + jitter + slip * 0.04;   // (a road car's wheel: about one and a quarter turns each way)
+      const target = (steer / maxSteer) * (Math.PI * (wheelStyle === 'oem' ? 0.944 : 0.5)) + jitter + slip * 0.04;   // (a road car's wheel: up to about 170 degrees each way)
       wheelAngle += (target - wheelAngle) * Math.min(1, dt * 25);
       wheel.rotation.z = -wheelAngle;
       // his head moved about with it: on a neck with some weight to it (a
@@ -5211,7 +5216,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         // about 70 degrees from where it sits), it lets go, comes back over and takes a new hold nearer
         // home, the other hand holding meanwhile: hand over hand, one at a time
         { const home = i === 0 ? Math.PI : 0, w = gA[i] - wheelAngle, dev = Math.atan2(Math.sin(w - home), Math.cos(w - home));
-          if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.2 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
+          if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.55 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
@@ -5227,6 +5232,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           if (!hPattern) lever.rotation.x = -shiftDir * 0.35 * throwL;
           lever.updateMatrixWorld(true);
           knob.getWorldPosition(knobPt); group.worldToLocal(knobPt);
+          // (his palm over the knob's top, fingers round it: the hand's wrist end back up his arm from there)
+          knobPt.y += 0.035; knobPt.addScaledVector(_wr.subVectors(knobPt, SH[LH]).normalize(), -0.05);
           gripPt.lerp(knobPt, Math.min(1, out));
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
         // (the handbrake pulled: the hand on its side goes down to its lever and pulls, back after)
