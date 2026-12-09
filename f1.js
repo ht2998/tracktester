@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 227;
+export const BUILD = 228;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4263,6 +4263,72 @@ export function buildR91Body(car, addPanel) {
       { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [-0.06, -0.68], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
+
+// A HEAD TO REAL PROPORTIONS, for a bare-headed driver (adult male averages: 23 cm chin to crown, 15.8 cm across,
+// 18.6 cm front to back; the eyes halfway down and 6.4 cm apart; the nose's end halfway from brows to chin,
+// 3.8 cm wide and 2 cm proud; the lips a third of the way from nose to chin, 5 cm wide; the ears from brow to
+// nose base; the hairline halfway from crown to eyes). One skin over the skull and face; hair a shell over it
+function headSkin(NU = 72, NV = 64) {
+  const top = 0.117, chin = -0.113, pos = [], hair = [];
+  const sm = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const g = (x, w) => Math.exp(-((x / w) ** 2));
+  for (let j = 0; j <= NV; j++) {
+    const v = j / NV, y = chin + (top - chin) * v;
+    // half-width: the jaw tapering to the chin, widest at the temples, rounding over the crown
+    const crown = Math.sqrt(Math.max(0, 1 - ((y - 0.012) / (top - 0.012)) ** 2));
+    let W = y > 0.012 ? 0.079 * crown : y > -0.05 ? 0.074 + 0.005 * sm(-0.05, 0.012, y) : 0.032 + 0.042 * sm(chin, -0.05, y) ** 0.7;
+    // depth forward (face) and back (skull)
+    let F = y > 0.03 ? 0.086 * Math.sqrt(Math.max(0, 1 - ((y - 0.03) / (top - 0.03)) ** 2.2)) : y > -0.1 ? 0.086 - 0.008 * sm(-0.04, -0.1, y) : 0.078 * Math.sqrt(Math.max(0, 1 - ((y + 0.1) / (chin + 0.1)) ** 2));
+    let B = y > 0.0 ? 0.1 * Math.sqrt(Math.max(0, 1 - (y / top) ** 2.4)) : 0.1 - 0.045 * sm(0, -0.07, y) - 0.03 * sm(-0.07, chin, y);
+    for (let i = 0; i <= NU; i++) {
+      const a = (i / NU) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);   // (a=0: straight ahead)
+      let x = W * Math.sign(s) * Math.abs(s) ** 0.85, z = (c > 0 ? F : B) * Math.sign(c) * Math.abs(c) ** 0.9;
+      if (c > 0) {   // THE FACE, on the front
+        const fx = x;
+        z += 0.02 * g(fx, 0.012) * sm(0.02, -0.04, y) * (y > -0.047 ? 1 : g(y + 0.047, 0.006)) * c;     // (the nose: growing from its root to its tip, its base at -4.5 cm)
+        z += 0.007 * g(fx, 0.02) * g(y + 0.05, 0.006);                                                   // (its wings and base)
+        z += 0.006 * g(y - 0.022, 0.008) * (g(fx - 0.032, 0.025) + g(fx + 0.032, 0.025));               // (the brow ridge)
+        z -= 0.009 * (g(fx - 0.032, 0.013) + g(fx + 0.032, 0.013)) * g(y, 0.011);                       // (the eye sockets)
+        z += 0.004 * g(fx, 0.024) * g(y + 0.07, 0.006);                                                   // (the lips)
+        z += 0.006 * g(fx, 0.02) * g(y + 0.1, 0.01);                                                      // (the chin's point)
+        x *= 1 + 0.05 * g(y + 0.012, 0.02) * g(Math.abs(fx) - 0.06, 0.02);                              // (the cheekbones)
+      }
+      pos.push(x, y, z);
+      // (the hair: the crown and back, from the hairline halfway between crown and eyes in front, down the sides to
+      // above the ears, low behind; a few millimetres thick)
+      const line = 0.058 * Math.max(0, c) ** 1.5 + (c < 0 ? -0.06 * (-c) ** 1.2 : 0) + 0.03 * (1 - Math.abs(c)) * (c > 0 ? 1 : 0.2);
+      hair.push(y > line ? 1 : 0);
+    }
+  }
+  const idx = [];
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const p = j * (NU + 1) + i, q = p + NU + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
+  return { pos, idx, hair, NU, NV };
+}
+
+export function buildRealHead({ skin = 0xd9a985, hair = 0x1b1511 } = {}) {
+  const H = headSkin(), out = [];
+  const mSkin = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.62 }), mHair = new THREE.MeshStandardMaterial({ color: hair, roughness: 0.85 });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(H.pos, 3)); g.setIndex(H.idx); g.computeVertexNormals();
+  out.push(new THREE.Mesh(g, mSkin));
+  // (the hair: the same skin pushed out 4 to 7 mm where it grows, thicker on the crown)
+  const n = g.attributes.normal.array, hp = H.pos.slice();
+  for (let k = 0; k < hp.length / 3; k++) { const d = 0.004 + 0.003 * Math.max(0, H.pos[k * 3 + 1] / 0.117); hp[k * 3] += n[k * 3] * d; hp[k * 3 + 1] += n[k * 3 + 1] * d; hp[k * 3 + 2] += n[k * 3 + 2] * d; }
+  const hi = []; for (let t = 0; t < H.idx.length; t += 3) { const [a, b, c] = [H.idx[t], H.idx[t + 1], H.idx[t + 2]]; if (H.hair[a] + H.hair[b] + H.hair[c] >= 2) hi.push(a, b, c); }
+  const gh = new THREE.BufferGeometry(); gh.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); gh.setIndex(hi); gh.computeVertexNormals();
+  out.push(new THREE.Mesh(gh, mHair));
+  // (the eyes: white, the iris and pupil, set in their sockets 6.4 cm apart; the brows over them; the ears; the lips' colour)
+  const white = new THREE.MeshStandardMaterial({ color: 0xeeeae2, roughness: 0.3 }), iris = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.25 });
+  for (const sx of [1, -1]) {
+    out.push(new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10).translate(sx * 0.032, 0.0, 0.0735), white));
+    out.push(new THREE.Mesh(new THREE.CircleGeometry(0.0052, 14).translate(sx * 0.032, 0.0, 0.0852), iris));
+    out.push(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.006).rotateZ(-sx * 0.1).translate(sx * 0.033, 0.023, 0.088), mHair));
+    out.push(new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10).scale(0.28, 1.15, 0.62).translate(sx * 0.077, -0.01, -0.004), mSkin));   // (the ear, brow to nose base)
+  }
+  out.push(new THREE.Mesh(new THREE.CapsuleGeometry(0.0035, 0.04, 3, 8).rotateZ(Math.PI / 2).translate(0, -0.069, 0.087), new THREE.MeshStandardMaterial({ color: 0xb07468, roughness: 0.5 })));
+  for (const m of out) { m.castShadow = true; m.receiveShadow = true; }
+  return out;
+}
+
 // =====================================================================
 // THE TTJ-85 (a tribute to the 1985 front-engined hatchback, twin-cam 1.6 four, rear drive; no real
 // make, badges, names or lettering): its shell a CC-BY model of the real car (r85.bin), scaled to size,
@@ -4475,21 +4541,10 @@ export function buildR85Body(car, addPanel) {
   // HIM: from outside just his helmet
   const driver = new THREE.Group(); car.add(driver);
   const HA = [DX, 1.037, -0.27];
-  // (no helmet in this one: a road driver, bare-headed: his face and his hair, as the people in the pits have)
-  const sk = { skin: new THREE.MeshStandardMaterial({ color: 0xe2b392, roughness: 0.75 }), hair: new THREE.MeshStandardMaterial({ color: 0x17120e, roughness: 0.9 }), eye: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }) };
-  const H0 = [HA[0], HA[1] - 0.075, HA[2]];   // (the head's foot, on his neck; the skull's middle about where a helmet's was)
-  const hp = (geo, mat) => add(geo.translate(...H0), mat);
-  const headParts = [
-    hp(new THREE.SphereGeometry(0.105, 18, 14).scale(0.92, 1.12, 1).translate(0, 0.07, 0), sk.skin),                    // (the skull)
-    hp(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.75, 1.05).translate(0, 0.012, 0.02), sk.skin),                 // (the jaw)
-    hp(new THREE.ConeGeometry(0.018, 0.04, 6).rotateX(Math.PI / 2).translate(0, 0.06, 0.105), sk.skin),                  // (the nose)
-    hp(new THREE.BoxGeometry(0.035, 0.006, 0.006).translate(0, 0.028, 0.094), sk.eye),                                  // (the mouth)
-    hp(new THREE.SphereGeometry(0.108, 16, 10, 0, Math.PI * 2, 0, 1.35).scale(0.94, 1.1, 1.02).translate(0, 0.075, -0.008), sk.hair),   // (his hair)
-    ...[-1, 1].flatMap((sx) => [
-      hp(new THREE.SphereGeometry(0.022, 8, 6).scale(0.5, 1, 0.8).translate(sx * 0.097, 0.07, 0), sk.skin),              // (an ear)
-      hp(new THREE.SphereGeometry(0.012, 8, 6).translate(sx * 0.036, 0.085, 0.092), sk.eye),                              // (an eye)
-      hp(new THREE.BoxGeometry(0.035, 0.008, 0.01).rotateZ(sx * -0.12).translate(sx * 0.037, 0.107, 0.094), sk.hair)]),  // (a brow)
-  ];
+  // (no helmet in this one: a road driver, bare-headed, a head to real proportions; set with his eyes where a
+  // helmet's middle was, sitting on his neck)
+  const headParts = buildRealHead().map((m) => { m.geometry.translate(HA[0], HA[1] - 0.01, HA[2] + 0.005); car.add(m); return m; });   // (not bodywork: a crash never reshapes him)
+
   const mirrors = {};
   for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.952, 0.43] }; }
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
