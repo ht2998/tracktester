@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 213;
+export const BUILD = 214;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4299,11 +4299,12 @@ export function buildR85Body(car, addPanel) {
     lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
-  // THE POP-UPS: each pod on a hinge under its middle, a little below it: down, the whole lid drops into the
-  // bonnet's line, tipped forward with it; up, it stands as the model has it, lamp ahead, lid on top
+  // THE POP-UPS: each pod's lid a wedge, its back tip in the bonnet's line; hinged about 5 cm ahead of that tip and
+  // a little below it: down, the front tips down about 50 degrees until the lid lies in the bonnet's line; up, as the
+  // model has it, the lamp ahead, the back tip dipping just under the bonnet's edge
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.447, 1.6); pivot.userData.up = 0; pivot.userData.ang = 0.35; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.697, 1.78); pivot.userData.up = 0; pivot.userData.ang = 0.88; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
@@ -4324,7 +4325,7 @@ export function buildR85Body(car, addPanel) {
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
-        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(0.35);   // (stored down: the model has them up)
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(0.88);   // (stored down: the model has them up)
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
         m.userData.carOffset = pv.position.clone(); addPanel(m);
@@ -4346,7 +4347,8 @@ export function buildR85Body(car, addPanel) {
   // (the cabin's own frame: its heights measured from the axles, so lifted by the axles' height above the ground)
   const cabG = new THREE.Group(); cabG.position.y = 0.2967; car.add(cabG);
   const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); cabG.add(m); return m; };
-  cab(new THREE.BoxGeometry(1.56, 0.04, 2.5).translate(0, -0.06, -0.45), C.carpet);                 // (the floor: sill to sill, the footwells to behind the bench)
+  cab(new THREE.BoxGeometry(1.4, 0.04, 1.5).translate(0, -0.06, -0.12), C.carpet);                  // (the floor: sill to sill, from the footwells back to the rear arches)
+  cab(new THREE.BoxGeometry(1.0, 0.04, 0.8).translate(0, -0.06, -1.25), C.carpet);                   // (and between the arches, under the bench)
   cab(new THREE.BoxGeometry(1.36, 0.36, 0.03).translate(0, 0.13, 0.64), C.carpet);                 // (the footwells' front wall)
   cab(new THREE.BoxGeometry(1.2, 0.14, 0.5).translate(0, 0.04, -1.05), C.trim);                    // (the bench behind)
   cab(new THREE.BoxGeometry(1.2, 0.48, 0.12).rotateX(0.2).translate(0, 0.32, -1.3), C.trim);       // (its back)
@@ -5036,9 +5038,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // HIM: ONE BODY, seat to collar: a single turned shape (pelvis, waist, chest, shoulders, neck) laid
   // back along the seat from his hips to under the helmet; flatter at the back than the chest
   const torsoGeo = (() => {
-    const B = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), T = new THREE.Vector3(0, 0.58 + TY, -0.105 + TZ);   // (his collar up under the helmet: the neck barely shows)
+    const B = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), T = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ);   // (up into the helmet; the collar high, so the neck barely shows)
     const d = T.clone().sub(B), H = d.length();
-    const prof = [[0, 0.001], [0.02, 0.12], [0.12, 0.15], [0.3, 0.138], [0.5, 0.152], [0.65, 0.163], [0.77, 0.168], [0.86, 0.14], [0.91, 0.08], [0.94, 0.06], [0.99, 0.055], [1, 0.001]]
+    const prof = [[0, 0.001], [0.02, 0.12], [0.12, 0.15], [0.3, 0.138], [0.5, 0.152], [0.65, 0.163], [0.77, 0.168], [0.88, 0.14], [0.93, 0.085], [0.955, 0.06], [0.99, 0.055], [1, 0.001]]
       .map(([f, r]) => new THREE.Vector2(r, f * H));
     const g = new THREE.LatheGeometry(prof, 28), a = g.attributes.position;
     for (let i = 0; i < a.count; i++) {
