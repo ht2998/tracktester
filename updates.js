@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 200;
+export const BUILD = 201;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 156, date: '9 Dec 2026', title: 'Drivers and the TTJ-85, fixed up',
+    items: [
+      ['Hands on the wheel', 'Drivers hold the rim from the outside with their elbows bent, their shoulders coming forward as they reach; turning further than their hands can go, they let go one hand at a time and take a new hold. A road car\'s wheel now turns about one and a quarter turns each way', 'new'],
+      ['Helmets to size', 'Every driver\'s helmet is now in proportion to his body', 'new'],
+      ['Pop-ups on their hinges', 'Pop-up lamps stay solid in a crash and keep turning about their hinges; the TTJ-89\'s now swing less, on a hinge under the unit', 'new'],
+      ['The TTJ-85, fixed', 'It stands on its wheels instead of sitting on the road, its paint lines and pillars drawn clean, its pop-ups close flush, the seats by the B-pillar, the dials in view, the floor closed, and the cup is a plain white cup', 'new'],
+    ],
+  },
   {
     id: 155, date: '9 Dec 2026', title: 'The TTJ-85',
     items: [

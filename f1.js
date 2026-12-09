@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 206;
+export const BUILD = 207;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4305,10 +4305,14 @@ export function buildR85Body(car, addPanel) {
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
+    // (the shell's own paint, from its texture: the white over black and its lines as drawn, its lettering painted out)
+    if (hdr.tex && !byKind.body) { const t = new THREE.TextureLoader().load(hdr.tex); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
+      byKind.body = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.2, side: THREE.DoubleSide }); byKind.body.userData.shell = true; }
     for (const p of hdr.parts) {
       const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
       for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (p.t != null) { const q2 = new Uint16Array(buf, base + p.t, p.nv * 2), uv = new Float32Array(p.nv * 2); for (let i = 0; i < uv.length; i++) uv[i] = q2[i] / 65535; g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
@@ -4335,7 +4339,7 @@ export function buildR85Body(car, addPanel) {
   // (the cabin's own frame: its heights measured from the axles, so lifted by the axles' height above the ground)
   const cabG = new THREE.Group(); cabG.position.y = 0.2967; car.add(cabG);
   const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); cabG.add(m); return m; };
-  cab(new THREE.BoxGeometry(1.36, 0.03, 2.1).translate(0, -0.05, -0.3), C.carpet);                 // (the floor)
+  cab(new THREE.BoxGeometry(1.56, 0.04, 2.5).translate(0, -0.06, -0.45), C.carpet);                 // (the floor: sill to sill, the footwells to behind the bench)
   cab(new THREE.BoxGeometry(1.36, 0.36, 0.03).translate(0, 0.13, 0.64), C.carpet);                 // (the footwells' front wall)
   cab(new THREE.BoxGeometry(1.2, 0.14, 0.5).translate(0, 0.04, -1.05), C.trim);                    // (the bench behind)
   cab(new THREE.BoxGeometry(1.2, 0.48, 0.12).rotateX(0.2).translate(0, 0.32, -1.3), C.trim);       // (its back)
@@ -4442,7 +4446,7 @@ export function buildR85Body(car, addPanel) {
   // tilting and slopping with every brake, turn and gear; drive roughly and it spills
   const cup = new THREE.Group(); cup.position.set(0.21, 0.42, 0.34); cabG.add(cup);   // (in the holder folded out of the dash's face, under the centre vents)
   cab(new THREE.BoxGeometry(0.03, 0.012, 0.06).translate(0.21, 0.44, 0.38), C.face);                // (the holder's arm, out of the dash)
-  { const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+  { const glassM = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.55, side: THREE.DoubleSide });   // (a plain white cup: the water seen over its rim, not through it)
     cup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.1, 24, 1, true).translate(0, 0.05, 0), glassM));
     cup.add(new THREE.Mesh(new THREE.CircleGeometry(0.03, 24).rotateX(-Math.PI / 2).translate(0, 0.002, 0), glassM));
     cup.add(new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 6, 24).rotateX(Math.PI / 2).translate(0, 0.02, 0), C.face));
@@ -4467,7 +4471,7 @@ export function buildR85Body(car, addPanel) {
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
     mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
       { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.6, z1: 0.68, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.38, z1: 0.68, hinge: 'front' }) };
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.
