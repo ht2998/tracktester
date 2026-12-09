@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 223;
+export const BUILD = 224;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5135,7 +5135,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // left to right) and along (r: forward 1, back -1); a change goes back to the middle,
   // across, and into the new gear, as a real one does
   const HPOS = (g) => { if (g === 'R') return [2, -1];   /* (reverse: the near right-hand corner) */ const n = parseInt(g, 10); if (!(n > 0)) return [0, 0]; return [Math.floor((n - 1) / 2) - 1, n % 2 ? 1 : -1]; };
-  let hFrom = [0, 0], hTo = [0, 0], hT = 1, lastGear = null;
+  let hFrom = [0, 0], hTo = [0, 0], hT = 1, lastGear = null; const hCur = [0, 0];
   // CHANGING DOWN, HEEL AND TOE: still on the brake, the right foot rolls across to
   // stab the throttle while the left dips the clutch, the revs matched for the lower gear
   let blip = 1;
@@ -5157,7 +5157,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     driverParts: [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
-    onShift(direction) { shift = 0; shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
+    onShift(direction) { shift = shift < 1 ? Math.min(shift, 0.3) : 0;   // (another change while his hand's still on the lever: it stays there and carries on)
+      shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
     // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
     press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
     update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false }) {
@@ -5173,7 +5174,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       const stab = blip < 1 && !limp ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (blip - 0.15) / 0.45)))) : 0;
       if (blip < 0.8 && !paddles && !limp) clutch = Math.max(clutch, 1);
       throttle = Math.max(throttle, stab * 0.7);
-      if (hPattern && gear !== lastGear) { if (lastGear !== null) { hFrom = HPOS(lastGear); hTo = HPOS(gear); hT = 0; } else hFrom = hTo = HPOS(gear); lastGear = gear; }
+      // (changes in quick succession: straight from wherever the lever is to the last gear chosen, through neutral, as he would)
+      if (hPattern && gear !== lastGear) { if (lastGear !== null) { hFrom = hT < 1 ? hCur.slice() : HPOS(lastGear); hTo = HPOS(gear); hT = 0; } else hFrom = hTo = HPOS(gear); lastGear = gear; }
       pedalPress.throttle += (throttle - pedalPress.throttle) * Math.min(1, dt * 18);
       pedalPress.brake += (brake - pedalPress.brake) * Math.min(1, dt * 18);
       pedalPress.clutch += (clutch - pedalPress.clutch) * Math.min(1, dt * 18);
@@ -5223,7 +5225,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         // (only while his hand's on the knob: it carries the lever through the gate; reaching for it and letting go, the lever waits)
         if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
         const k = hT * 3, [c0, r0] = hFrom, [c1, r1] = hTo;
-        const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2);
+        const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2); hCur[0] = c; hCur[1] = r;
         // (c: across, -1 his left; r: forward 1, back -1. 1st far left, 2nd under it, 3rd and 4th in the middle, 5th far right, reverse near right)
         lever.rotation.x = r * (boot ? 0.5 : 0.3); lever.rotation.z = c * (boot ? 0.42 : 0.2);
       }
