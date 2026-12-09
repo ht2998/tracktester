@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 212;
+export const BUILD = 213;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -34,9 +34,11 @@ import { CATERHAM } from './physics.js';
 export const ENGINES = {
   duratec: { engineInertia: 0.12, name: '2.0 inline-4 (Caterham)', cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 38, peakTorque: 203, massDelta: 0,
     torqueCurve: CATERHAM.torqueCurve, turbo: null },
-  // (the TTJ-85's twin-cam 1.6 four: 7,600 rpm; the base engine sound until its own is made)
-  i4a: { engineInertia: 0.1, name: '1.6 twin-cam inline-4', cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 30, peakTorque: 149, massDelta: 0,
-    torqueCurve: CATERHAM.torqueCurve, turbo: null },
+  // (the TTJ-85's 1.6 twin-cam four, as the real 1983-87 engine: 1,587 cc, 81 x 77 mm, 16 valves, about 130 PS at
+  // 6,600 and 149 Nm at 5,800, the intake's second runners opening above about 4,350 rpm (a lift in the middle),
+  // 7,600 rpm; flat crank, firing 1-3-4-2. The base engine sound until its own is made)
+  i4a: { engineInertia: 0.085, name: '1.6 twin-cam inline-4 (sound unfinished)', cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4800, engineBraking: 26, peakTorque: 149, massDelta: 0,
+    torqueCurve: [[1000, 98], [2000, 116], [3000, 126], [4000, 133], [4400, 141], [5000, 146], [5800, 149], [6600, 141], [7200, 129], [7600, 118], [7800, 60], [8000, 0]], turbo: null },
   // (the 1970 long-distance flat-12: 4.9 litres, air-cooled, about 600 hp
   // at 8,300 rpm and a huge spread of torque. Its own sound isn't made yet)
   flat12: { engineInertia: 0.13, name: '4.9 flat-12 (sound unfinished)', cylinders: 12, idleRpm: 1600, redline: 8400, launchRpm: 5000, engineBraking: 55, peakTorque: 570, massDelta: 0,
