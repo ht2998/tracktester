@@ -26,3 +26,4 @@ cropped, resized and in places recoloured for the game.
 - TTJ-00 body (r99.bin): a 1999 roadster model by RPMRender (Sketchfab, Sketchfab Standard licence), at full detail, mirrored, names, badges and plate removed, its own wheels left out. Its soft top to follow, measured from a CC-BY-4.0 model by amogusstrikesback2.
 - TTJ-90 body (r91.bin): a 1990 coupe model by Lexyc16 (Sketchfab, CC-BY-4.0), at full detail, scaled to size, mirrored, plates and badges removed, its textures not used, its own wheels left out. Its cabin is the game's own.
 - Driver's helmet (helmet.bin): a racing helmet model by ramyouny (Sketchfab, Sketchfab Standard licence), the scoop over its visor and the visor's printed logo removed, thinned, painted white.
+- Driver's gloves (glove.bin): a glove model by Deep_art (Sketchfab, CC-BY-4.0), its colours flattened, skinned over a hand skeleton added here.

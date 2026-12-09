@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 199;
+export const BUILD = 200;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4524,6 +4524,29 @@ export function buildF1() {
 // and harder it's going and over bumps), the right hand going to the lever
 // for every gear change. His head is shaken about with it (the camera).
 // =====================================================================
+
+// THE GLOVE, loaded once: glove.bin (parts: positions, the four bones and weights of each point, triangles)
+let glovePromise = null;
+export function loadGlove() {
+  if (glovePromise) return glovePromise;
+  glovePromise = fetch('glove.bin').then((r) => r.arrayBuffer()).then((buf) => {
+    const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl;
+    const geos = H.parts.map((p) => {
+      const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+      for (let k = 0; k < p.nv * 3; k++) { const a = k % 3; pos[k] = H.lo[a] + q[k] / 65535 * (H.hi[a] - H.lo[a]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(new Uint8Array(buf, base + p.s, p.nv * 4)), 4));
+      const w = new Uint8Array(buf, base + p.w, p.nv * 4), wf = new Float32Array(p.nv * 4); for (let k = 0; k < wf.length; k++) wf[k] = w[k] / 255;
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(wf, 4));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
+      const c = new THREE.Color(...p.c).multiplyScalar(0.55);   // (darkened: a driver's dark glove)
+      return { geo: g, mat: new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide }) };
+    });
+    return { bones: H.bones, geos };
+  }).catch(() => null);
+  return glovePromise;
+}
+
 export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
@@ -4737,6 +4760,39 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     };
   });
   const SH = [new THREE.Vector3(-0.15, 0.5 + TY, -0.08 + TZ), new THREE.Vector3(0.15, 0.5 + TY, -0.08 + TZ)];   // right, left shoulder
+  // THE GLOVES: one glove skinned over a hand's own bones (wrist, palm, three to each finger and the
+  // thumb), the glove a single skin over them all, so it bends and creases with the joints and never parts;
+  // the left one its mirror. Each finger curls on its own (curl[]: thumb, index, middle, ring, little)
+  const gloves = [null, null], FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'];
+  const curlNow = [[0.4, 0.5, 0.5, 0.5, 0.5], [0.4, 0.5, 0.5, 0.5, 0.5]], curlWant = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
+  if (typeof fetch !== 'undefined') loadGlove().then((G) => { if (!G) return;
+    [0, 1].forEach((i) => {
+      const bones = G.bones.map((b) => new THREE.Bone()), skel = G.bones;
+      skel.forEach((b, k) => { const at = new THREE.Vector3(...b.at); if (b.p >= 0) { at.sub(new THREE.Vector3(...skel[b.p].at)); bones[b.p].add(bones[k]); } bones[k].position.copy(at); });
+      const root = new THREE.Group(); root.add(bones[0]);
+      if (i === 1) root.scale.x = -1;                                     // (index 1: his left hand, the mirror of the right)
+      root.position.set(0, -0.075, 0);                                     // (the palm, not the wrist, at the grip)
+      const meshes = G.geos.map((g) => { const m = new THREE.SkinnedMesh(g.geo, g.mat); m.frustumCulled = false; root.add(m); return m; });
+      root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
+      for (const m of meshes) m.bind(sk);   // (all the glove's parts on the one skeleton)
+      // (each finger bone's hinge: across the finger, square to the palm; the thumb's across it toward the palm)
+      const hinge = FINGERS.map((f) => [0, 1, 2].map((k) => { const ix = skel.findIndex((b) => b.n === f + k), ch = skel.findIndex((b) => b.p === ix);
+        const d = new THREE.Vector3(...skel[ch].at).sub(new THREE.Vector3(...skel[ix].at)).normalize();
+        return [bones[ix], d.cross(f === 'thumb' ? new THREE.Vector3(-0.6, 0, 1).normalize() : new THREE.Vector3(0, 0, 1)).normalize()]; }));
+      arms[i].hand.children.forEach((o) => { o.visible = false; });       // (the old round hand away)
+      arms[i].hand.add(root); gloves[i] = { root, hinge };
+    }); });
+  const _gq = new THREE.Quaternion(), _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gz = new THREE.Vector3(), _gm = new THREE.Matrix4();
+  const poseHand = (i, aim, dt) => {   // (turn the hand so its palm faces 'aim', and ease each finger toward its curl)
+    const G = gloves[i]; if (!G) return;
+    const h = arms[i].hand; _gy.set(0, 1, 0).applyQuaternion(arms[i].fore.quaternion);
+    _gz.subVectors(aim, h.position); _gz.addScaledVector(_gy, -_gz.dot(_gy));
+    if (_gz.lengthSq() > 1e-8) { _gz.normalize(); _gx.crossVectors(_gy, _gz); h.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gz)); }
+    for (let f = 0; f < 5; f++) { curlNow[i][f] += (curlWant[i][f] - curlNow[i][f]) * Math.min(1, dt * 12);
+      G.hinge[f].forEach(([b, ax], k) => b.quaternion.setFromAxisAngle(ax, curlNow[i][f] * (f === 0 && k === 0 ? 0.5 : 1))); }
+  };
+  const setCurl = (i, c) => { for (let f = 0; f < 5; f++) curlWant[i][f] = c[f]; };
+  const _aim = new THREE.Vector3();
   const V = { a: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3() };
   const seg = (m, a, b, len) => { V.dir.subVectors(b, a); const l = V.dir.length(); m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V.up, V.dir.divideScalar(l || 1)); m.scale.set(1, l / len, 1); };
   const reach = (i, target, pole) => {
@@ -4873,6 +4929,15 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           gripPt.lerp(_hbAt.copy(pressAt).add(_hbUp.set(0, 0, pressT > 0.35 && pressT < 0.55 ? 0.012 : 0)), k); }
         if (limp) gripPt.set(i === 0 ? -0.1 : 0.1, 0.36, 0.12);          // (hands fallen off the wheel, into his lap)
         reach(i, gripPt, POLE[i]);
+        // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
+        wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
+        if (limp) setCurl(i, [0.3, 0.35, 0.4, 0.45, 0.5]);
+        else if (pressAt && i === 1 - LH && pressT < 1) { setCurl(i, [0.9, 0.05, 1.3, 1.35, 1.35]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
+        else if (i === LH && handbrakeAt && hbReach > 0.3) { setCurl(i, [1.0, 1.25, 1.3, 1.3, 1.3]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (i === LH && shift < 1 && !paddles) { setCurl(i, [0.8, 0.95, 1.0, 1.05, 1.1]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else setCurl(i, [0.85, 1.05, 1.1, 1.12, 1.15]);
+        poseHand(i, _aim, dt);
       }
       // the screen and shift lights, ten times a second
       panelClock -= dt;
