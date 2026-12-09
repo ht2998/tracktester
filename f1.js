@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 219;
+export const BUILD = 220;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4947,11 +4947,11 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // A ROAD CAR'S BOOT (boot): a black ball knob, and round the lever's foot a leather boot, one skin from
   // its hem fixed on the console up to its collar on the lever: it leans, folds and bunches as the lever
   // moves (its rings re-laid every frame along a curve from hem to collar), and never comes away
-  let bootGeo = null;
+  let bootGeo = null, knobBall = null;
   const BR = 12, BS = 20;
   if (boot) {
     gate.visible = false; lever.children.forEach((o) => { if (o !== lever.children[0]) o.visible = false; });
-    add(new THREE.SphereGeometry(0.024, 18, 14).translate(0, 0.165, 0).scale(1, 1 / 0.6, 1), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35 }), lever);
+    knobBall = add(new THREE.SphereGeometry(0.024, 18, 14).translate(0, 0.165, 0).scale(1, 1 / 0.6, 1), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35 }), lever);
     bootGeo = new THREE.BufferGeometry();
     bootGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BR * BS * 3), 3));
     const idx = []; for (let r = 0; r < BR - 1; r++) for (let k = 0; k < BS; k++) { const a = r * BS + k, b = r * BS + (k + 1) % BS, c = a + BS, d = b + BS; idx.push(a, c, b, b, c, d); }
@@ -5121,12 +5121,12 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const elbow = V.e.copy(sh).addScaledVector(V.dir, along).addScaledVector(V.p, lift).clone();
     const hand = sh.clone().add(V.d);
     // (the sleeve stops at his wrist, where the glove's cuff takes over: not on through into the glove)
-    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.06 : 0), F);
+    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.015 : 0), F);
     arms[i].elbow.position.copy(elbow);
     arms[i].hand.position.copy(hand);
     arms[i].hand.quaternion.copy(arms[i].fore.quaternion);
   };
-  const _wr = new THREE.Vector3(), _sh = new THREE.Vector3();
+  const _wr = new THREE.Vector3(), _sh = new THREE.Vector3(), _wt = new THREE.Vector3();
   const POLE = [new THREE.Vector3(-1, -0.6, -0.3), new THREE.Vector3(1, -0.6, -0.3)];
   const head = new THREE.Vector3();
   const pedalPress = { throttle: 0, brake: 0, clutch: 0, across: 0 };
@@ -5222,7 +5222,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
         const k = hT * 3, [c0, r0] = hFrom, [c1, r1] = hTo;
         const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2);
-        lever.rotation.x = -r * 0.3; lever.rotation.z = -c * 0.2;
+        lever.rotation.x = -r * (boot ? 0.5 : 0.3); lever.rotation.z = -c * (boot ? 0.42 : 0.2);
       }
       for (let i = 0; i < 2; i++) {
         // HIS HANDS ON THE RIM: each holds its own place on it and turns with it; turned too far round (past
@@ -5250,9 +5250,10 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           const throwL = shift > 0.3 && shift < 0.7 ? Math.sin(Math.PI * (shift - 0.3) / 0.4) : 0;
           if (!hPattern) lever.rotation.x = -shiftDir * 0.35 * throwL;
           lever.updateMatrixWorld(true);
-          knob.getWorldPosition(knobPt); group.worldToLocal(knobPt);
-          // (his palm over the knob's top, fingers round it: the hand's wrist end back up his arm from there)
-          knobPt.y += 0.035; knobPt.addScaledVector(_wr.subVectors(knobPt, SH[LH]).normalize(), -0.05);
+          // (THE KNOB'S TOP: his marked palm point 2.2 cm beyond the palm, so set at the ball's middle, his palm
+          // facing down, lies on its top, fingers round it; the old hidden knob's place not used)
+          if (knobBall) lever.localToWorld(knobPt.set(0, 0.275, 0)); else knob.getWorldPosition(knobPt);
+          group.worldToLocal(knobPt);
           gripPt.lerp(knobPt, Math.min(1, out));
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
         // (the handbrake pulled: the hand on its side goes down to its lever and pulls, back after)
@@ -5263,7 +5264,10 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           const k = pressT < 0.35 ? Math.sin(Math.PI / 2 * pressT / 0.35) : pressT < 0.55 ? 1 : Math.cos(Math.PI / 2 * (pressT - 0.55) / 0.45);
           gripPt.lerp(_hbAt.copy(pressAt).add(_hbUp.set(0, 0, pressT > 0.35 && pressT < 0.55 ? 0.012 : 0)), k); }
         if (limp) gripPt.set(i === 0 ? -0.1 : 0.1, 0.36, 0.12);          // (hands fallen off the wheel, into his lap)
-        reach(i, gripPt, POLE[i]);
+        // (the arm reaches for his WRIST: where the glove's wrist is when its palm point's on the target, from the
+        // hand's turn last frame; then the hand's set on the target itself. So sleeve and glove meet)
+        if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); arms[i].hand.position.copy(gripPt); }
+        else reach(i, gripPt, POLE[i]);
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
         wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
         if (limp) setCurl(i, [0.3, 0.35, 0.4, 0.45, 0.5]);
