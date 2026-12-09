@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 207;
+export const BUILD = 208;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5066,7 +5066,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       skel.forEach((b, k) => { const at = new THREE.Vector3(...b.at); if (b.p >= 0) { at.sub(new THREE.Vector3(...skel[b.p].at)); bones[b.p].add(bones[k]); } bones[k].position.copy(at); });
       const root = new THREE.Group(); root.add(bones[0]);
       if (i === 1) root.scale.x = -1;                                     // (index 1: his left hand, the mirror of the right)
-      root.position.set(0, -0.045, 0);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
+      root.position.set(0, -0.055, 0);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
       const meshes = G.geos.map((g) => { const m = new THREE.SkinnedMesh(g.geo, g.mat); m.frustumCulled = false; root.add(m); return m; });
       root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
       for (const m of meshes) m.bind(sk);   // (all the glove's parts on the one skeleton)
@@ -5215,7 +5215,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)
-          const RO = GRIPX + 0.03 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * RO, Math.sin(gA[i]) * RO, -0.045 - lift)); }
+          const RO = GRIPX + 0.022 + lift * 0.6; wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * RO, Math.sin(gA[i]) * RO, -0.03 - 0.055 - lift)); }   // (the grip point is his wrist's end of the hand: 5.5 cm back from the rim, so his palm is on it)
         group.worldToLocal(gripPt);
         if (paddles) {
           // (the hand on the side being pulled closes a little, toward the paddle)
