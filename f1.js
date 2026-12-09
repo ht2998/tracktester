@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 201;
+export const BUILD = 202;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4551,7 +4551,7 @@ export function loadGlove() {
   return glovePromise;
 }
 
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelZ = 0.45, wheelY = 0.47 } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelModel = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4589,7 +4589,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   column.add(wheel);
   const paddleMeshes = [];                         // (right: up, left: down)
   const leds = [];                                 // (the shift lights: lit by the revs in update)
-  const GRIPX = wheelStyle === 'oem' ? 0.18 : 0.125;   // (where his hands hold it: at a quarter to three)
+  const GRIPX = wheelModel ? 0.155 : wheelStyle === 'oem' ? 0.18 : 0.125;   // (where his hands hold it: at a quarter to three)
   const ledMat = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: 0.3 });
   const ledRow = (n, w, y, z, parent) => { for (let k = 0; k < n; k++) { const c = k < n * 0.4 ? 0x20ff40 : k < n * 0.8 ? 0xff2020 : 0x3060ff; const m = add(new THREE.BoxGeometry(w / n * 0.7, 0.007, 0.006).translate(-w / 2 + (k + 0.5) * w / n, y, z), ledMat(c), parent); leds.push(m); } };
   if (wheelStyle === 'screen') {
@@ -4632,6 +4632,19 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const BUTTONS = [[-0.085, 0.045, 0xf4f4f0], [0.085, 0.045, 0xf4f4f0], [-0.085, 0.015, 0xd8312a], [0.085, 0.015, 0x2b9a52]];
     for (const [x, y, c] of BUTTONS) add(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 10).rotateX(Math.PI / 2).translate(x, y, -0.014), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }), wheel);
     ledRow(10, 0.11, 0.075, -0.012, wheel);
+  } else if (wheelStyle === 'oem' && wheelModel) {
+    // AN AFTERMARKET WHEEL (wheelModel: a packed CC-BY three-spoke, 35 cm, dished; plain colours, no name):
+    // a leather rim, three slotted spokes at nine, three and six, a red mark at the top
+    if (typeof fetch !== 'undefined') fetch(wheelModel).then((r) => r.arrayBuffer()).then((buf) => {
+      const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl;
+      for (const p of H.parts) {
+        const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+        for (let k = 0; k < p.nv * 3; k++) { const a = k % 3; pos[k] = H.lo[a] + q[k] / 65535 * (H.hi[a] - H.lo[a]); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
+        add(g, new THREE.MeshStandardMaterial({ color: p.c, roughness: p.k === 'rim' ? 0.8 : 0.45, metalness: p.k === 'spoke' || p.k === 'boss' ? 0.6 : 0, side: THREE.DoubleSide }), wheel);
+      }
+    }).catch(() => {});
   } else if (wheelStyle === 'oem') {
     // A ROAD CAR'S WHEEL (the 1990s four-spoke, studied from a CC-BY model; no badge): a thick
     // leather rim about 37 cm across, four broad spokes, the big padded boss in the middle

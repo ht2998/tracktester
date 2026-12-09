@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 228;
+const BUILD = 230;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1241,7 +1241,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : null, boot: IS_R91, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : null, boot: IS_R91, wheelModel: IS_R91 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
@@ -4932,10 +4932,12 @@ function updateExplosion(dt) {
       else if (!g.userData.stuck) g.userData.up += (want - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
       const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
-      if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? (Math.random() < 0.08 ? 0.1 : 0.6 + Math.random() * 0.4) : 0.2; });
+      // (one flicker per lamp per frame, shared by its glass and its beam on the road, so they go together)
+      const fl = lamp?.userData.cracked && !lamp.userData.broken ? (Math.random() < 0.08 ? 0.12 : 0.6 + Math.random() * 0.4) : 1;
+      if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? fl : 0.2; });
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
-      if (beam && !beam.userData.dead && lightsMode > 0) beam.intensity = LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : lamp?.userData.cracked ? 0.45 + Math.random() * 0.25 : 1); }); }
+      if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); }); }
   if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
