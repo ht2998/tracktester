@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 226;
+export const BUILD = 227;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4475,16 +4475,28 @@ export function buildR85Body(car, addPanel) {
   // HIM: from outside just his helmet
   const driver = new THREE.Group(); car.add(driver);
   const HA = [DX, 1.037, -0.27];
-  const helmet = add(new THREE.SphereGeometry(0.135, 20, 16).scale(1, 1.05, 1.1).translate(...HA), MAT.helmet);
-  const visor = add(new THREE.SphereGeometry(0.137, 20, 10, -0.9 + Math.PI / 2, 1.8, 1.1, 0.5).scale(1, 1.05, 1.1).translate(...HA), MAT.visor);
-  const hstripe = add(new THREE.TorusGeometry(0.135, 0.012, 6, 24, Math.PI).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.05, 1.1).translate(...HA), new THREE.MeshStandardMaterial({ color: 0xc81d25 }));
+  // (no helmet in this one: a road driver, bare-headed: his face and his hair, as the people in the pits have)
+  const sk = { skin: new THREE.MeshStandardMaterial({ color: 0xe2b392, roughness: 0.75 }), hair: new THREE.MeshStandardMaterial({ color: 0x17120e, roughness: 0.9 }), eye: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }) };
+  const H0 = [HA[0], HA[1] - 0.075, HA[2]];   // (the head's foot, on his neck; the skull's middle about where a helmet's was)
+  const hp = (geo, mat) => add(geo.translate(...H0), mat);
+  const headParts = [
+    hp(new THREE.SphereGeometry(0.105, 18, 14).scale(0.92, 1.12, 1).translate(0, 0.07, 0), sk.skin),                    // (the skull)
+    hp(new THREE.SphereGeometry(0.075, 12, 8).scale(1, 0.75, 1.05).translate(0, 0.012, 0.02), sk.skin),                 // (the jaw)
+    hp(new THREE.ConeGeometry(0.018, 0.04, 6).rotateX(Math.PI / 2).translate(0, 0.06, 0.105), sk.skin),                  // (the nose)
+    hp(new THREE.BoxGeometry(0.035, 0.006, 0.006).translate(0, 0.028, 0.094), sk.eye),                                  // (the mouth)
+    hp(new THREE.SphereGeometry(0.108, 16, 10, 0, Math.PI * 2, 0, 1.35).scale(0.94, 1.1, 1.02).translate(0, 0.075, -0.008), sk.hair),   // (his hair)
+    ...[-1, 1].flatMap((sx) => [
+      hp(new THREE.SphereGeometry(0.022, 8, 6).scale(0.5, 1, 0.8).translate(sx * 0.097, 0.07, 0), sk.skin),              // (an ear)
+      hp(new THREE.SphereGeometry(0.012, 8, 6).translate(sx * 0.036, 0.085, 0.092), sk.eye),                              // (an eye)
+      hp(new THREE.BoxGeometry(0.035, 0.008, 0.01).rotateZ(sx * -0.12).translate(sx * 0.037, 0.107, 0.094), sk.hair)]),  // (a brow)
+  ];
   const mirrors = {};
   for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.952, 0.43] }; }
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
   for (const g of Object.values(wings)) car.add(g);
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
+  return { helmet: headParts, noHelmet: true, rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
     mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
       { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.38, z1: 0.68, hinge: 'front' }) };
