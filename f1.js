@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 209;
+export const BUILD = 210;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5206,7 +5206,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       }
       if (hPattern) {
         // the lever through the gate: back to the middle, across, then into the gear
-        hT = Math.min(1, hT + dt / 0.42);
+        // (only while his hand's on the knob: it carries the lever through the gate; reaching for it and letting go, the lever waits)
+        if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
         const k = hT * 3, [c0, r0] = hFrom, [c1, r1] = hTo;
         const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2);
         lever.rotation.x = -r * 0.3; lever.rotation.z = -c * 0.2;
