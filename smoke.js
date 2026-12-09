@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 3;
+export const BUILD = 4;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -72,6 +72,8 @@ export class TyreSmoke {
     this.startSize = new Float32Array(this.max);
     this.endSize = new Float32Array(this.max);
     this.startAlpha = new Float32Array(this.max);
+    this.stick = new Float32Array(this.max);   // (a puff still clinging to its tyre: carried round with the car for this long)
+    this.carV = { x: 0, z: 0 };
 
     const geo = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
@@ -107,6 +109,7 @@ export class TyreSmoke {
 
   // Call every frame for each tyre. strength 0-1; velocity = car's world velocity
   emitFrom(id, position, strength, velocity, dt) {
+    this.carV = velocity;
     let acc = this.emitters.get(id) || 0;
     if (strength < 0.05) {
       this.emitters.set(id, 0);
@@ -125,9 +128,13 @@ export class TyreSmoke {
     this.next = (this.next + 1) % this.max;
     const r = () => Math.random() - 0.5;
 
-    this.pos[i * 3] = p.x + r() * 0.3;
-    this.pos[i * 3 + 1] = p.y;
-    this.pos[i * 3 + 2] = p.z + r() * 0.3;
+    // SOME OF IT CLINGS: smoke off a spinning, sliding tyre is swept round with the wheel before it lets go,
+    // so the wheel sits wrapped in it, the tyre seeming to pour it out; the rest is left straight behind
+    const cling = this.carry < 0.3 && Math.random() < 0.45;
+    this.stick[i] = cling ? 0.2 + Math.random() * 0.35 : 0;
+    this.pos[i * 3] = p.x + r() * (cling ? 0.4 : 0.3);
+    this.pos[i * 3 + 1] = p.y + (cling ? 0.05 + Math.random() * 0.6 : 0);
+    this.pos[i * 3 + 2] = p.z + r() * (cling ? 0.6 : 0.3);
     // Smoke is left behind: it keeps only a little of the car's speed
     this.vel[i * 3] = v.x * this.carry + r() * 0.8;
     this.vel[i * 3 + 1] = (0.3 + Math.random() * 0.35) * this.rise;
@@ -135,7 +142,7 @@ export class TyreSmoke {
 
     this.life[i] = 0;
     this.maxLife[i] = (1.6 + Math.random() * 1.2) * this.lifeScale;      // seconds
-    this.startSize[i] = (0.4 + Math.random() * 0.3) * this.sizeScale;    // metres
+    this.startSize[i] = (0.4 + Math.random() * 0.3) * this.sizeScale * (cling ? 0.8 : 1);    // metres
     // A harder slide makes thicker, bigger clouds
     this.endSize[i] = (2.6 + Math.random() * 1.6) * this.sizeScale * (0.85 + 0.35 * strength);
     if (this.shrink) this.endSize[i] = this.startSize[i] * 0.15;
@@ -152,6 +159,13 @@ export class TyreSmoke {
       this.life[i] += dt;
       const t = Math.min(1, this.life[i] / this.maxLife[i]);
 
+      // (clinging: moving with the car, churning a little round the wheel; then let go, keeping only a little of its speed)
+      if (this.stick[i] > 0) {
+        this.stick[i] -= dt;
+        this.pos[i * 3] += (this.carV.x + (Math.random() - 0.5) * 1.2) * dt;
+        this.pos[i * 3 + 2] += (this.carV.z + (Math.random() - 0.5) * 1.2) * dt;
+        if (this.stick[i] <= 0) { this.vel[i * 3] = this.carV.x * this.carry; this.vel[i * 3 + 2] = this.carV.z * this.carry; }
+      }
       this.vel[i * 3] *= drag;
       this.vel[i * 3 + 2] *= drag;
       this.vel[i * 3 + 1] *= Math.max(0, 1 - 0.5 * dt);

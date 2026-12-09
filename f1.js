@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 210;
+export const BUILD = 211;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5031,9 +5031,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // HIM: ONE BODY, seat to collar: a single turned shape (pelvis, waist, chest, shoulders, neck) laid
   // back along the seat from his hips to under the helmet; flatter at the back than the chest
   const torsoGeo = (() => {
-    const B = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), T = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ);
+    const B = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), T = new THREE.Vector3(0, 0.58 + TY, -0.105 + TZ);   // (his collar up under the helmet: the neck barely shows)
     const d = T.clone().sub(B), H = d.length();
-    const prof = [[0, 0.001], [0.02, 0.12], [0.12, 0.15], [0.3, 0.138], [0.5, 0.152], [0.65, 0.163], [0.77, 0.168], [0.83, 0.14], [0.87, 0.075], [0.9, 0.056], [0.99, 0.05], [1, 0.001]]
+    const prof = [[0, 0.001], [0.02, 0.12], [0.12, 0.15], [0.3, 0.138], [0.5, 0.152], [0.65, 0.163], [0.77, 0.168], [0.86, 0.14], [0.91, 0.08], [0.94, 0.06], [0.99, 0.055], [1, 0.001]]
       .map(([f, r]) => new THREE.Vector2(r, f * H));
     const g = new THREE.LatheGeometry(prof, 28), a = g.attributes.position;
     for (let i = 0; i < a.count; i++) {

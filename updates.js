@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 201;
+export const BUILD = 202;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 157, date: '9 Dec 2026', title: 'Smoke that clings, hands that shift',
+    items: [
+      ['Smoke round the wheels', 'Tyre smoke now clings to a spinning, sliding wheel for a moment before it lets go, so the wheel sits wrapped in it and the tyre seems to pour it out', 'new'],
+      ['Changing gear by hand', 'The driver takes the knob by its top and carries the lever through the gate himself: the lever only moves while his hand is on it', 'new'],
+      ['Steering, calmer', 'A road car\'s wheel turns up to about 170 degrees each way, and the hands change hold only when they really must', 'new'],
+      ['The TTJ-85\'s tail lamps', 'Drawn as the real lenses, glowing through their own colours under braking, instead of a patchwork', 'new'],
+    ],
+  },
   {
     id: 156, date: '9 Dec 2026', title: 'Drivers and the TTJ-85, fixed up',
     items: [
