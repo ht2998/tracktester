@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 67;
+export const BUILD = 68;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -142,7 +142,7 @@ export const SECTIONS = [
     { cat: 'JDM legends', note: 'Japan\'s greatest', cars: [
       C('TTJ-67', 1967, 'Straight-six grand tourer, hand-built'),
       C('TTJ-69', 1969, 'Long-bonnet straight-six coupé'),
-      C('TTJ-83', 1983, 'Rear-drive twin-cam hatch, the drift hero'),
+      C('TTJ-85', 1985, 'Rear-drive twin-cam hatch, pop-up lights, the drift hero', 'r85'),
       C('TTJ-89', 1989, 'Small mid-engined coupe: turbo four, pop-up lights', 'r90'),
       C('TTJ-90', 1990, 'Mid-engined V6, aluminium, pop-up lights', 'r91'),
       C('TTJ-92', 1992, 'Twin-rotor turbo coupé'),
@@ -187,6 +187,7 @@ export const CAR_INFO = {
   p91: { name: 'TTP-91', year: 1991, cat: 'Prototype', drive: 'Rear-wheel drive' },
   r90: { name: 'TTJ-89', year: 1989, cat: 'Road', drive: 'Rear-wheel drive (mid-engined)' },
   r91: { name: 'TTJ-90', year: 1990, cat: 'Road', drive: 'Rear-wheel drive (mid-engined)' },
+  r85: { name: 'TTJ-85', year: 1985, cat: 'Road', drive: 'Rear-wheel drive' },
   r99: { name: 'TTJ-00', year: 1999, cat: 'Road', drive: 'Rear-wheel drive (front-mid engine)' },
   caterham: { name: 'Caterham Seven', year: 2015, cat: 'Road', drive: 'Rear-wheel drive' },
 };
@@ -710,6 +711,6 @@ export class Garage {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const THUMB_KEY = 'tracktester-thumb-45-';   // (a new number when a car's looks change)
+const THUMB_KEY = 'tracktester-thumb-46-';   // (a new number when a car's looks change)
 const FAR = new THREE.Vector3(1e5, 0, 1e5);
 const SIZE = new THREE.Vector2();

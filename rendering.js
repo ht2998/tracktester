@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 230;
+const BUILD = 231;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -670,7 +670,7 @@ fenderMat.side = THREE.DoubleSide;
 // WHICH CAR: the Caterham or the TT-88 (f1.js). It's settled when the game
 // starts (picking another car restarts the game), so every part of the
 // game (wheels, brakes, suspension, tyres, damage, cameras) is built for it.
-const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'f04', 'e20', 'p70', 'p91', 'r90', 'r99', 'r91'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
+const CAR_KIND = (() => { try { const c = JSON.parse(localStorage.getItem('tracktester-car') || 'null'); return c && ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'f04', 'e20', 'p70', 'p91', 'r90', 'r99', 'r91', 'r85'].includes(c.kind) ? c.kind : 'caterham'; } catch (e) { return 'caterham'; } })();
 const IS_MOD = CAR_KIND === 'f04' || CAR_KIND === 'e20';   // (the TTF-04 and TTF-12: modern cars measured off references, laid out as the TT-05)
 const IS_F05 = CAR_KIND === 'f05';        // (the TT-05: the 2005-style V10 car)
 const IS_F20 = CAR_KIND === 'f20';        // (the TTF-20: the 2020-style hybrid car)
@@ -684,7 +684,8 @@ const IS_P91 = CAR_KIND === 'p91';        // (the TTP-91: the 1991 four-rotor Gr
 const IS_R90 = CAR_KIND === 'r90';        // (the TTJ-89: the 1990 mid-engined road coupe; closed, right-hand drive (its model mirrored), pop-up lights)
 const IS_R99 = CAR_KIND === 'r99';        // (the TTJ-00: the 1999 roadster; right-hand drive (its model mirrored), top down)
 const IS_R91 = CAR_KIND === 'r91';        // (the TTJ-90: the 1990 mid-engined V6 coupe; closed, right-hand drive, pop-up lights, the game's own cabin)
-const IS_ROAD = IS_R90 || IS_R99 || IS_R91;         // (the road cars made from full models: their own cabins, wheels, levers)
+const IS_R85 = CAR_KIND === 'r85';        // (the TTJ-85: the 1985 hatchback, twin-cam four, rear drive; pop-up lights, the game's own cabin, a cup of water on the dash)
+const IS_ROAD = IS_R90 || IS_R99 || IS_R91 || IS_R85;         // (the road cars made from full models: their own cabins, wheels, levers)
 const CLOSED_RHD = IS_P70 || IS_P91 || IS_ROAD;
 const IS_F1 = CAR_KIND === 'f1' || IS_MOD || IS_F72 || IS_F76 || IS_F05 || IS_F20 || IS_F94 || IS_P70 || IS_P91 || IS_ROAD;    // (the race cars built like the single-seaters: wings, slicks, the cockpit, the lot)
 const PADDLES = IS_F05 || IS_MOD || IS_F20 || (IS_F94 && !IS_F91);
@@ -1241,10 +1242,10 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : null, boot: IS_R91, wheelModel: IS_R91 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.65) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.32) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.82), stalk: new THREE.Vector3(-0.19, 0.4, 0.58) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : IS_R85 ? { wheelZ: 0.55, wheelY: 0.4, wheelTilt: 0.15 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
-if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
+if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.02 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.45 : IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
 // (his helmet on his neck: wherever his body sits in the seat, the head goes on top of the neck, not
 // at a spot of its own)
@@ -2453,7 +2454,7 @@ function setDetailCrush(on) {
   crushFrame = on ? makeCrushFrame() : null;
   clearDents();                                                               // (starts fresh, the new way)
 }
-const NOSE_TIP = CAR_KIND === 'e20' ? 2.87 : CAR_KIND === 'f04' ? 2.59 : IS_F91 ? 2.66 : IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : IS_R90 ? 2.08 : IS_R99 ? 1.99 : IS_R91 ? 2.17 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : IS_R90 ? 1.1 : IS_R99 ? 1.0 : IS_R91 ? 1.05 : 1.15;   // (the road cars: the whole front gives, back to the windscreen's foot)
+const NOSE_TIP = CAR_KIND === 'e20' ? 2.87 : CAR_KIND === 'f04' ? 2.59 : IS_F91 ? 2.66 : IS_F78 ? 2.32 : IS_F76 ? 2.07 : IS_F72 ? 2.3 : IS_F20 ? 3.05 : IS_F05 ? 2.76 : IS_F94 ? 2.63 : IS_P70 ? 2.13 : IS_P91 ? 2.36 : IS_R90 ? 2.08 : IS_R99 ? 1.99 : IS_R91 ? 2.17 : IS_R85 ? 2.0 : 2.52, NOSE_BASE = IS_F76 ? 1.3 : IS_F72 ? 1.3 : IS_F20 ? 1.4 : IS_F05 ? 1.25 : IS_F94 ? 1.2 : IS_P70 ? 1.45 : IS_P91 ? 1.6 : IS_R90 ? 1.1 : IS_R99 ? 1.0 : IS_R91 ? 1.05 : IS_R85 ? 0.75 : 1.15;   // (the road cars: the whole front gives, back to the windscreen's foot)
 const bodyOriginals = new Map();
 // (each panel's box on the car, so a hit only reshapes the panels it reaches)
 const panelBoxes = new Map();
@@ -3555,7 +3556,7 @@ info.innerHTML =
   'Space: handbrake · X: clutch · Q / E or , / . : shift<br>' +
   'Reverse: Q from 1st (manual), R (auto, CVT)<br>' +
   'T: gearbox · arrow on the right: gearbox and assists · J: skip ahead in a race<br>' +
-  (HAS_LIGHTS ? 'F: horn · G: lights · ' + (IS_R90 || IS_R91 ? 'H: pop-ups · ' : '') : '') + 'M: mute · C: camera (drag to look around in the on-car views) · Backspace: reset<br>' +
+  (HAS_LIGHTS ? 'F: horn · G: lights · ' + (IS_R90 || IS_R91 || IS_R85 ? 'H: pop-ups · ' : '') : '') + 'M: mute · C: camera (drag to look around in the on-car views) · Backspace: reset<br>' +
   '<span id="soundhint" style="color:#ffd76a">Press any key or tap for sound</span>';
 const soundHint = document.getElementById('soundhint');
 // The lap timing sits under the controls guide, and the race order under the lap timing
@@ -4410,8 +4411,8 @@ function repairAll() {
 // the cameras on the TT-88 (car's own frame: +z forward)
 const F1_VIEWS = CLOSED_RHD ? {
   // (the TTP-70: low over the long nose, and him on the right, under the roof)
-  bonnet: { spot: new THREE.Vector3(0, IS_R90 ? 0.82 : IS_R99 ? 0.85 : IS_R91 ? 0.8 : 0.66, IS_R99 ? 1.3 : IS_R91 ? 1.25 : 1.5), pitch: -0.05 },
-  cockpit: { spot: new THREE.Vector3(IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R91 ? 0.93 : IS_R99 ? 1.02 : IS_R90 ? 0.98 : IS_P91 ? 0.86 : 0.8, IS_R91 ? -0.17 : IS_R99 ? -0.4 : IS_R90 ? -0.16 : IS_P91 ? 0.06 : -0.22 + P70_DRIVER_DZ), pitch: IS_R90 || IS_R91 ? -0.06 : -0.12 },
+  bonnet: { spot: new THREE.Vector3(0, IS_R85 ? 0.68 : IS_R90 ? 0.82 : IS_R99 ? 0.85 : IS_R91 ? 0.8 : 0.66, IS_R99 ? 1.3 : IS_R91 ? 1.25 : IS_R85 ? 0.95 : 1.5), pitch: -0.05 },
+  cockpit: { spot: new THREE.Vector3(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.75 : IS_R91 ? 0.93 : IS_R99 ? 1.02 : IS_R90 ? 0.98 : IS_P91 ? 0.86 : 0.8, IS_R85 ? -0.42 : IS_R91 ? -0.17 : IS_R99 ? -0.4 : IS_R90 ? -0.16 : IS_P91 ? 0.06 : -0.22 + P70_DRIVER_DZ), pitch: IS_R90 || IS_R91 || IS_R85 ? -0.06 : -0.12 },
   tcam: { spot: new THREE.Vector3(0, 1.02, -0.6), pitch: -0.08 },
 } : CAR_KIND === 'e20' ? {
   bonnet: { spot: new THREE.Vector3(0, 0.72, 1.8), pitch: -0.07 },
@@ -4483,7 +4484,7 @@ function refreshEngineList() {
   hud.setEngines(list, engineKey);
 }
 function setCar(kind, engine) {
-  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'f04', 'e20', 'p70', 'p91', 'r90', 'r99', 'r91'].includes(kind) ? kind : 'caterham';
+  kind = ['f1', 'f05', 'f20', 'f94', 'f92', 'f72', 'f76', 'f78', 'f91', 'f04', 'e20', 'p70', 'p91', 'r90', 'r99', 'r91', 'r85'].includes(kind) ? kind : 'caterham';
   const key = ENGINES[engine] ? engine : STOCK_ENGINE[kind];
   if (kind !== CAR_KIND) {
     // another car: save it and start the game again with it (so everything
@@ -6207,6 +6208,10 @@ renderer.setAnimationLoop(() => {
   engineSound.setHorn(input.horn && (HAS_HORN || heavyMode));
   // Brake lights: bright while braking, dim red with the lights on
   carModel.tailLens.emissiveIntensity = input.brake > 0.05 ? 2.2 : lightsMode ? 0.6 : 0;
+  { const b = carModel.car.userData.f1;   // (the parking lamps lit with the lights; the reverse lamps in reverse)
+    if (b?.parkMat) b.parkMat.emissiveIntensity = lightsMode ? 0.9 : 0;
+    if (b?.revMat) b.revMat.emissiveIntensity = physics.gear === -1 ? 1.6 : 0;
+    if (b?.cup) updateCup(b.cup, dtCup()); }
 
   // Gear change sounds
   while (physics.events.length) {
@@ -6836,4 +6841,22 @@ function crushStyleOffset(style, x, y, z, out) {
   else if (style === 'bumper') { out.y += c * 0.1 * (1 - Math.min(1, Math.abs(x) / 0.6)); out.x += Math.sign(x) * c * 0.18 * Math.max(0, Math.abs(x) - 0.4); out.z -= c * 0.08; }
   else if (style === 'popup') { out.y += c * 0.22 * k; out.z += c * 0.06; }
   else if (y > 0.35) out.y -= c * 0.1 * k * Math.min(1, (y - 0.35) / 0.3);   // (the body: folding down under the bonnet)
+}
+
+// THE CUP OF WATER on the TTJ-85's dash: the water's surface a pendulum pushed by the car's own
+// accelerations (braking, turning, the jolt of a gear); tip it far enough and some slops over the rim
+let _cupT = 0, _cupVx = 0, _cupVy = 0;
+const dtCup = () => { const n = performance.now() / 1000, d = _cupT ? Math.min(0.05, n - _cupT) : 0.016; _cupT = n; return d; };
+function updateCup(c, dt) {
+  if (dt <= 0) return;
+  const ax = (physics.vx - _cupVx) / dt, ay = (physics.vy - _cupVy) / dt + physics.vx * (physics.yawRate || 0); _cupVx = physics.vx; _cupVy = physics.vy;
+  // (the slosh: a spring toward where the accelerations push the surface, lightly damped)
+  const k = 60, d = 3.2, gx = Math.max(-12, Math.min(12, ax)) / 9.81, gy = Math.max(-12, Math.min(12, ay)) / 9.81;
+  c.vx += (-k * (c.tx - gx * 0.9) - d * c.vx) * dt; c.vz += (-k * (c.tz - gy * 0.9) - d * c.vz) * dt;
+  c.tx += c.vx * dt; c.tz += c.vz * dt;
+  const tilt = Math.hypot(c.tx, c.tz), room = 0.1 - c.level;   // (how much rim there is above the water)
+  if (tilt * 0.034 > room + 0.004 && c.level > 0.002) c.level = Math.max(0, c.level - (tilt * 0.034 - room) * 0.08 * dt * 60);   // (over the rim: some lost)
+  c.body.scale.y = Math.max(0.0001, c.level); c.body.visible = c.level > 0.002; c.surface.visible = c.body.visible;
+  c.surface.position.y = c.level + 0.003;
+  c.surface.rotation.set(Math.atan(c.tx) * 0.9, 0, -Math.atan(c.tz) * 0.9);
 }

@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 202;
+export const BUILD = 203;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -33,6 +33,9 @@ import { CATERHAM } from './physics.js';
 // ---------------------------------------------------------------------
 export const ENGINES = {
   duratec: { engineInertia: 0.12, name: '2.0 inline-4 (Caterham)', cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 38, peakTorque: 203, massDelta: 0,
+    torqueCurve: CATERHAM.torqueCurve, turbo: null },
+  // (the TTJ-85's twin-cam 1.6 four: 7,600 rpm; the base engine sound until its own is made)
+  i4a: { engineInertia: 0.1, name: '1.6 twin-cam inline-4', cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 30, peakTorque: 149, massDelta: 0,
     torqueCurve: CATERHAM.torqueCurve, turbo: null },
   // (the 1970 long-distance flat-12: 4.9 litres, air-cooled, about 600 hp
   // at 8,300 rpm and a huge spread of torque. Its own sound isn't made yet)
@@ -534,8 +537,27 @@ export const R91_CAR = {
   gears: [3.07, 1.73, 1.23, 0.97, 0.77],
   fuelCapacity: 70,
 };
-export const STOCK_ENGINE = { f04: 'v10f', e20: 'v8e', f91: 'v8hb', f78: 'flat12a', f76: 'flat12f', f92: 'v10r', f72: 'v8x', caterham: 'duratec', f1: 'turboV6', f20: 'hybridV6', f05: 'v10x', f94: 'v12', p70: 'flat12', p91: 'rotary4', r90: 'i4t', r99: 'i4v', r91: 'v6v' };
-export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR, f78: F78F_CAR, f76: F76_CAR, f92: F92_CAR, f72: F72_CAR, f20: F20_CAR, f05: F05_CAR, f94: F94_CAR, p70: P70_CAR, p91: P91_CAR, r90: R90_CAR, r99: R99_CAR, r91: R91_CAR, f1: F1_CAR }[kind] || CATERHAM_CAR);
+// THE TTJ-85: the 1985 front-engined hatchback (see buildR85Body): a twin-cam 1.6 four to 7,600 rpm,
+// five gears, rear drive through a live axle, about 1,000 kg with him in it, 53:47, narrow road tyres
+export const R85_CAR = {
+  ...R90_CAR,
+  name: 'TTJ-85',
+  body: 'r85',
+  stockEngine: 'i4a',
+  baseMass: 1000,
+  inertia: 1250,
+  cgToFront: 1.128, cgToRear: 1.272,  // (2.40 m between the axles; 53:47)
+  trackHalf: 0.67,
+  wheelRadius: 0.29,
+  frontGrip: 0.94, rearGrip: 0.92,
+  cgHeight: 0.5,
+  drag: 0.35,
+  brakeForce: 8200,
+  gears: [3.587, 2.022, 1.384, 1.0, 0.861],
+  fuelCapacity: 50,
+};
+export const STOCK_ENGINE = { f04: 'v10f', e20: 'v8e', f91: 'v8hb', f78: 'flat12a', f76: 'flat12f', f92: 'v10r', f72: 'v8x', caterham: 'duratec', f1: 'turboV6', f20: 'hybridV6', f05: 'v10x', f94: 'v12', p70: 'flat12', p91: 'rotary4', r90: 'i4t', r99: 'i4v', r91: 'v6v', r85: 'i4a' };
+export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR, f78: F78F_CAR, f76: F76_CAR, f92: F92_CAR, f72: F72_CAR, f20: F20_CAR, f05: F05_CAR, f94: F94_CAR, p70: P70_CAR, p91: P91_CAR, r90: R90_CAR, r99: R99_CAR, r91: R91_CAR, r85: R85_CAR, f1: F1_CAR }[kind] || CATERHAM_CAR);
 // where each single-seater's wheels are: [x, z, width] (left, right; front then back)
 // THE DRIVERS' RACE SUITS: in each team's colours (suit, and the trim on
 // his helmet): white and red for the TTF-88, red and white for the TTF-94,
@@ -570,6 +592,7 @@ export const WHEEL_LAYOUT = {
   r90: [[0.735, 1.235, 0.205], [-0.735, 1.235, 0.205], [0.735, -1.235, 0.225], [-0.735, -1.235, 0.225]],
   r99: [[0.733, 1.196, 0.205], [-0.733, 1.196, 0.205], [0.76, -1.196, 0.225], [-0.76, -1.196, 0.225]],   // (measured off its model's own tyres)
   r91: [[0.78, 1.265, 0.205], [-0.78, 1.265, 0.205], [0.78, -1.265, 0.225], [-0.78, -1.265, 0.225]],    // (measured off its model's own tyres)
+  r85: [[0.67, 1.187, 0.185], [-0.67, 1.187, 0.185], [0.67, -1.187, 0.185], [-0.67, -1.187, 0.185]],    // (measured off its model's own tyres)
 };
 
 // ---------------------------------------------------------------------
@@ -4238,6 +4261,211 @@ export function buildR91Body(car, addPanel) {
       { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [-0.06, -0.68], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
 }
+// =====================================================================
+// THE TTJ-85 (a tribute to the 1985 front-engined hatchback, twin-cam 1.6 four, rear drive; no real
+// make, badges, names or lettering): its shell a CC-BY model of the real car (r85.bin), scaled to size,
+// its textures used only to choose each triangle's flat colour; white over black. The POP-UP LAMPS cut
+// out whole, hinged low behind so they rise nearly level. Its LAMPS all work: the headlamps in the
+// pop-ups, the amber parking lamps in the bumper with the lights on, the tail lamps (brighter braking),
+// the reverse lamps in reverse. The cabin the game's own, laid out as the real one's (right-hand drive):
+// the long flat dash, the square hood over the dials (the big rev counter in the middle) with a switch
+// pod each side, the two centre vents beside it, the radio and the heater's sliders under them, the
+// tall-booted lever on the tunnel, the handbrake behind it, two seats in, a bench behind. And on the
+// dash, a cup of water: drive smoothly
+// =====================================================================
+export function buildR85Body(car, addPanel) {
+  const WHITE = 0xf2f2ee;
+  const MAT = {
+    blue: new THREE.MeshPhysicalMaterial({ color: WHITE, roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide }),
+    yellow: new THREE.MeshPhysicalMaterial({ color: WHITE, roughness: 0.4, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+    black: new THREE.MeshPhysicalMaterial({ color: 0x141416, roughness: 0.45, metalness: 0, clearcoat: 0.4, side: THREE.DoubleSide }),   // (the lower half: black)
+    carbon: new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.7, metalness: 0.1, side: THREE.DoubleSide }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x9a9ea4, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.1, metalness: 0.4, emissive: 0xfff3d0, emissiveIntensity: 0.2, side: THREE.DoubleSide }),
+    helmet: new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.2, clearcoat: 1 }),
+    visor: new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.05, metalness: 0.8 }),
+    exhaust: new THREE.MeshStandardMaterial({ color: 0x5a4a40, roughness: 0.5, metalness: 0.8, emissive: 0xff5a10, emissiveIntensity: 0 }),
+    rain: new THREE.MeshStandardMaterial({ color: 0x8a0c0e, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.2, side: THREE.DoubleSide }),   // (the tail lamps: lit with the lights, brighter braking)
+    amber: new THREE.MeshStandardMaterial({ color: 0xc86a10, emissive: 0xff9a20, emissiveIntensity: 0, roughness: 0.2, side: THREE.DoubleSide }),  // (the parking lamps)
+    rev: new THREE.MeshStandardMaterial({ color: 0xd8dade, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.15, side: THREE.DoubleSide }),   // (the reverse lamps)
+    dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8, side: THREE.DoubleSide }),
+  };
+  const byKind = {
+    paint: MAT.blue, black: MAT.black, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, tail: MAT.rain, lamp: MAT.lamp, amber: MAT.amber, rev: MAT.rev,
+    lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
+  };
+  const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
+  // THE POP-UPS: hinged low and well behind each unit, so it rises nearly level, its lamp still facing ahead
+  const lamps = [], popups = [];
+  for (const s of [1, -1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.515, 0.2, 1.42); pivot.userData.up = 0; pivot.userData.ang = 0.26; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
+    const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
+  }
+  if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
+    const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
+    for (const p of hdr.parts) {
+      const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+      for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1)); g.computeVertexNormals();
+      const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
+      if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
+      if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
+        const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
+        if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
+        m.userData.carOffset = pv.position.clone(); addPanel(m);
+      } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
+    }
+    car.userData.bodyChanged = true;
+  }).catch(() => { /* (no body: the file didn't load) */ });
+  // THE CABIN (the game's own), round him on the right
+  const DX = -0.36;
+  const C = {
+    carpet: new THREE.MeshStandardMaterial({ color: 0x19191b, roughness: 1 }),
+    dash: new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.85 }),
+    hide: new THREE.MeshStandardMaterial({ color: 0x1e1f22, roughness: 0.7 }),
+    face: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.5 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0x5a2328, roughness: 0.95 }),    // (the maroon velour of the seats and doors)
+    dial: new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.6, emissive: 0xffa040, emissiveIntensity: 0.05 }),
+    bezel: new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.35, metalness: 0.8 }),
+  };
+  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); car.add(m); return m; };
+  cab(new THREE.BoxGeometry(1.36, 0.03, 2.1).translate(0, -0.05, -0.3), C.carpet);                 // (the floor)
+  cab(new THREE.BoxGeometry(1.36, 0.36, 0.03).translate(0, 0.13, 0.64), C.carpet);                 // (the footwells' front wall)
+  cab(new THREE.BoxGeometry(1.2, 0.14, 0.5).translate(0, 0.04, -1.05), C.trim);                    // (the bench behind)
+  cab(new THREE.BoxGeometry(1.2, 0.48, 0.12).rotateX(0.2).translate(0, 0.32, -1.3), C.trim);       // (its back)
+  // the dash: long, flat-topped, its face falling back to him
+  { const sh = new THREE.Shape(); [[0.38, 0.27], [0.42, 0.54], [0.5, 0.6], [0.74, 0.625], [0.74, 0.22], [0.5, 0.22]].forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+    cab(new THREE.ExtrudeGeometry(sh, { depth: 1.36, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.68, 0, 0), C.dash); }
+  // the square hood over the dials in front of him, a switch pod each side of it
+  cab(new THREE.BoxGeometry(0.44, 0.03, 0.17).translate(DX, 0.635, 0.46), C.dash);
+  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.12, 0.16).translate(DX + sx * 0.215, 0.575, 0.46), C.dash);
+  const TILT = 0.12, DY = 0.555, DZ = 0.5;
+  cab(new THREE.BoxGeometry(0.4, 0.13, 0.01).rotateX(TILT).translate(DX, DY, DZ + 0.006), C.face);
+  const dialFace = (draw) => {
+    if (typeof document === 'undefined') return C.dial;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.scale(2, 2);
+    g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, 256, 256); g.translate(128, 128); draw(g);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 });
+  };
+  const A0 = -Math.PI * 0.75, A1 = Math.PI * 0.75;   // (each scale's sweep: 7 o'clock round to 5 o'clock)
+  const scale = (g, n, label, red) => {   // (n big marks, labelled; a red arc from 'red' (0-1) on)
+    g.lineCap = 'butt';
+    if (red != null) { g.strokeStyle = '#d4231b'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 104, A0 + (A1 - A0) * red - Math.PI / 2, A1 - Math.PI / 2); g.stroke(); }
+    for (let k = 0; k <= n * 2; k++) { const a = A0 + (A1 - A0) * k / (n * 2) - Math.PI / 2, big = k % 2 === 0;
+      g.strokeStyle = '#f2f2ea'; g.lineWidth = big ? 5 : 2.5; g.beginPath(); g.moveTo(Math.cos(a) * (big ? 86 : 94), Math.sin(a) * (big ? 86 : 94)); g.lineTo(Math.cos(a) * 110, Math.sin(a) * 110); g.stroke();
+      if (big && label) { g.fillStyle = '#f2f2ea'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label(k / 2), Math.cos(a) * 64, Math.sin(a) * 64); } }
+  };
+  const caption = (g, t, y = 40) => { g.fillStyle = '#c9c9c0'; g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText(t, 0, y); };
+  const FACES = [
+    dialFace((g) => { scale(g, 9, (k) => String(k), 7.6 / 9); caption(g, 'x1000 r/min'); }),           // (the rev counter: red from 7,500)
+    dialFace((g) => { scale(g, 9, (k) => String(k * 20)); caption(g, 'km/h'); }),       // (the speedo: to 280)
+    dialFace((g) => { scale(g, 2, (k) => ['E', '½', 'F'][k], null); caption(g, 'FUEL', 50); }),
+    dialFace((g) => { scale(g, 2, (k) => ['C', '', 'H'][k], 0.85); caption(g, 'TEMP', 50); }),
+  ];
+  const needles = [];
+  const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
+  [[0, 0.056], [0.118, 0.046], [-0.1, 0.026], [-0.148, 0.026]].forEach(([x, r], k) => {   // (close together, as the real binnacle's)
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); car.add(face);
+    cab(new THREE.TorusGeometry(r, 0.004, 4, 24).rotateX(TILT).translate(DX + x, DY, DZ - 0.002), C.bezel);
+    // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
+    const piv = new THREE.Group(); piv.position.set(DX + x, DY, DZ - 0.002); piv.rotation.set(TILT, Math.PI, 0); car.add(piv);
+    const spin = new THREE.Group(); piv.add(spin);
+    const nd = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.0015).translate(0, r * 0.4, 0), needleMat); spin.add(nd);
+    spin.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 12).rotateX(Math.PI / 2), C.bezel));
+    needles.push(spin);
+  });
+  // (the warning lights: battery, oil, temperature, handbrake; dim unless lit)
+  const warn = ['#ff2a1a', '#ff2a1a', '#ff2a1a', '#ff2a1a'].map((c, k) => {
+    const m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: c, emissiveIntensity: 0, roughness: 0.4 });
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.062, DZ - 0.015), m); car.add(w); return m; });
+  const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
+  const needleEase = [0, 0, 0, 0];
+  const gauges = { update(dt, rpm, kmh, fuel, temp, { stalled = false, oilLow = false, hot = false, handbrake = false } = {}) {
+    const want = [rpm / 9000, kmh / 180, fuel, temp];
+    want.forEach((w, k) => { needleEase[k] += (w - needleEase[k]) * Math.min(1, dt * (k < 2 ? 14 : 2)); needles[k].rotation.z = -toA(needleEase[k]); });
+    const lit = [stalled, stalled || oilLow, hot, handbrake];
+    lit.forEach((on, k) => { warn[k].emissiveIntensity = on ? 1.6 : 0; });
+  } };
+  // (the switch pods, each side of the hood: a block with round knobs and rockers on its face)
+  for (const sx of [1, -1]) { const px = DX + sx * 0.27;
+    cab(new THREE.BoxGeometry(0.09, 0.1, 0.12).translate(px, 0.56, 0.43), C.dash);
+    cab(new THREE.TorusGeometry(0.028, 0.006, 6, 20).translate(px, 0.6, 0.368), C.bezel); cab(new THREE.CircleGeometry(0.026, 20).rotateY(Math.PI).translate(px, 0.6, 0.37), C.face);   // (a round vent on top of each pod)
+    for (let k = 0; k < 2; k++) cab(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 14).rotateX(Math.PI / 2).translate(px + (k ? 0.02 : -0.02), 0.545, 0.365), C.hide);
+    cab(new THREE.BoxGeometry(0.06, 0.012, 0.012).translate(px, 0.53, 0.37), C.bezel); }
+  // (the pop-ups' switch: on the right pod; raises the lids without the lamps)
+  const retract = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
+  retract.position.set(DX - 0.27, 0.51, 0.37); car.add(retract);
+  // (the light switch: the end of the stalk on the column's right, twisted)
+  const stalk = new THREE.Group(); stalk.position.set(DX - 0.05, 0.42, 0.13); car.add(stalk);
+  { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);
+    const tip = new THREE.Group(); tip.position.set(-0.14, 0, 0); stalk.add(tip); stalk.userData.tip = tip;
+    tip.add(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 12).rotateZ(Math.PI / 2), C.hide));
+    tip.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.003).translate(0, 0.0115, 0), new THREE.MeshStandardMaterial({ color: 0xf2f2ea, roughness: 0.6 }))); }
+  // THE CENTRE: the two square vents in a panel beside the hood, the radio under them, the heater's
+  // three slider levers under that, all in a face leaning back; the console on the tunnel behind
+  const face = (w, h, x, y, z, mat = C.face) => cab(new THREE.BoxGeometry(w, h, 0.01).rotateX(0.35).translate(x, y, z), mat);
+  face(0.26, 0.1, 0.02, 0.555, 0.44, C.dash);
+  for (const x of [-0.045, 0.085]) { face(0.11, 0.075, x, 0.555, 0.435);
+    for (let k = 0; k < 5; k++) cab(new THREE.BoxGeometry(0.1, 0.003, 0.012).rotateX(0.35).translate(x, 0.528 + k * 0.014, 0.428 + k * 0.005), C.bezel); }
+  face(0.2, 0.055, 0.02, 0.47, 0.41);                                                                  // (the radio)
+  cab(new THREE.BoxGeometry(0.09, 0.018, 0.004).rotateX(0.35).translate(0.02, 0.475, 0.403), new THREE.MeshStandardMaterial({ color: 0x1a2a1a, emissive: 0x40ff70, emissiveIntensity: 0.3 }));
+  cab(new THREE.BoxGeometry(0.11, 0.004, 0.004).rotateX(0.35).translate(0.02, 0.457, 0.398), C.bezel);
+  for (const x of [-0.06, 0.1]) cab(new THREE.CylinderGeometry(0.01, 0.01, 0.014, 12).rotateX(Math.PI / 2 + 0.35).translate(x, 0.47, 0.4), C.bezel);
+  face(0.2, 0.06, 0.02, 0.4, 0.385);                                                                   // (the heater)
+  for (let k = 0; k < 3; k++) { cab(new THREE.BoxGeometry(0.05, 0.003, 0.004).rotateX(0.35).translate(-0.045 + k * 0.065, 0.4, 0.378), C.bezel);
+    cab(new THREE.BoxGeometry(0.012, 0.016, 0.014).rotateX(0.35).translate(-0.06 + k * 0.065 + 0.01 * k, 0.4, 0.372), C.hide); }
+  // the far vents, at the dash's ends
+  for (const x of [-0.6, 0.6]) { cab(new THREE.BoxGeometry(0.1, 0.05, 0.01).translate(x, 0.56, 0.45), C.face);
+    for (let k = 0; k < 4; k++) cab(new THREE.BoxGeometry(0.094, 0.003, 0.012).translate(x, 0.544 + k * 0.011, 0.444), C.bezel); }
+  // the console on the tunnel, the handbrake on it
+  cab(new THREE.BoxGeometry(0.22, 0.18, 0.9).translate(0, 0.05, -0.05), C.dash);
+  cab(new THREE.BoxGeometry(0.2, 0.2, 0.18).rotateX(0.5).translate(0, 0.2, 0.33), C.dash);
+  // the doors' cards: maroon, a pull pocket each
+  for (const s of [1, -1]) {
+    cab(new THREE.BoxGeometry(0.04, 0.45, 1.1).translate(s * 0.75, 0.3, -0.05), C.trim);
+    cab(new THREE.BoxGeometry(0.06, 0.05, 0.3).translate(s * 0.72, 0.33, 0.1), C.hide);
+  }
+  // two seats, maroon velour
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x4a1e22); st.position.set(x, 0.12, -0.38); st.traverse((o) => o.layers.set(2)); car.add(st); }
+  // the handbrake: on the console between the seats, behind the lever
+  const hbrake = new THREE.Group(); hbrake.position.set(0, 0.15, -0.35); car.add(hbrake);
+  { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
+  // A CUP OF WATER, on the dash ahead of the passenger, in a little holder: its water level, and its surface
+  // tilting and slopping with every brake, turn and gear; drive roughly and it spills
+  const cup = new THREE.Group(); cup.position.set(0.21, 0.42, 0.34); car.add(cup);   // (in the holder folded out of the dash's face, under the centre vents)
+  cab(new THREE.BoxGeometry(0.03, 0.012, 0.06).translate(0.21, 0.44, 0.38), C.face);                // (the holder's arm, out of the dash)
+  { const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+    cup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.1, 24, 1, true).translate(0, 0.05, 0), glassM));
+    cup.add(new THREE.Mesh(new THREE.CircleGeometry(0.03, 24).rotateX(-Math.PI / 2).translate(0, 0.002, 0), glassM));
+    cup.add(new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 6, 24).rotateX(Math.PI / 2).translate(0, 0.02, 0), C.face));
+    cup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20).translate(0, -0.003, 0), C.face)); }   // (the holder's ring, and the plate it stands on)
+  const waterM = new THREE.MeshStandardMaterial({ color: 0x9fc8e8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const waterBody = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.03, 1, 20).translate(0, 0.5, 0), waterM); waterBody.position.y = 0.003; cup.add(waterBody);
+  const surface = new THREE.Mesh(new THREE.CircleGeometry(0.0335, 20).rotateX(-Math.PI / 2), waterM); cup.add(surface);
+  cup.traverse((o) => o.layers.set(2));
+  const cupState = { g: cup, body: waterBody, surface, level: 0.085, tx: 0, tz: 0, vx: 0, vz: 0 };
+  // HIM: from outside just his helmet
+  const driver = new THREE.Group(); car.add(driver);
+  const HA = [DX, 0.74, -0.45];
+  const helmet = add(new THREE.SphereGeometry(0.135, 20, 16).scale(1, 1.05, 1.1).translate(...HA), MAT.helmet);
+  const visor = add(new THREE.SphereGeometry(0.137, 20, 10, -0.9 + Math.PI / 2, 1.8, 1.1, 0.5).scale(1, 1.05, 1.1).translate(...HA), MAT.visor);
+  const hstripe = add(new THREE.TorusGeometry(0.135, 0.012, 6, 24, Math.PI).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.05, 1.1).translate(...HA), new THREE.MeshStandardMaterial({ color: 0xc81d25 }));
+  const mirrors = {};
+  for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.655, 0.43] }; }
+  const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
+  for (const g of Object.values(wings)) car.add(g);
+  const engine = new THREE.Group(); car.add(engine);
+  for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.48, 1.95], lampX: 0.52, engine, lamps, popups, cup: cupState,
+    mirrorFaces: [{ at: [0.884, 0.655, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.655, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
+      { at: [-0.02, 0.93, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.624, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.0, y1: 0.83, z0: -0.6, z1: 0.68, hinge: 'front' }) };
+}
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.
 // base: the glass's foot (y, z), up: its slope up the glass (y, z), pivots: the spindles' x, len: the blade's reach
@@ -4264,7 +4492,7 @@ export function makeWipers(car, { base, up, pivots, len }) {
     return { g, n: N.clone(), dir: new THREE.Vector3(1, 0, 0), len, blade: [TIP - BLADE / 2, TIP + BLADE / 2] };
   });
 }
-export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body }[kind] || buildF1Body);
+export const bodyForKind = (kind) => ({ f04: buildF04Body, e20: buildE20Body, f91: buildF91Body, f78: buildF78Body, f76: buildF76Body, f92: buildF92Body, f72: buildF72Body, f20: buildF20Body, f05: buildF05Body, f94: buildF94Body, p70: buildP70Body, p91: buildP91Body, r90: buildR90Body, r99: buildR99Body, r91: buildR91Body, r85: buildR85Body }[kind] || buildF1Body);
 
 // a plain F1 rim of the time: a shallow dish with six slim spokes and a
 // big single centre nut (r: its radius, w: its width)
@@ -4290,6 +4518,7 @@ export const RIM_STYLES = {
   r90: { pattern: 'star', spokes: 5, color: 0xbfc3c8 },      // (the road car's five-spoke alloys)
   r99: { pattern: 'star', spokes: 5, color: 0xc4c8cc },      // (the roadster's five-spokes)
   r91: { pattern: 'star', spokes: 7, color: 0xc9ccd0 },      // (the coupe's seven-spoke cast wheels)
+  r85: { pattern: 'straight', spokes: 8, color: 0xbfc2c6 },   // (the hatchback's eight-spoke alloys)
 };
 export function buildF1RimGeometry(r, w, style = { pattern: 'straight', spokes: 6 }) {
   const parts = [

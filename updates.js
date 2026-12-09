@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 199;
+export const BUILD = 200;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 155, date: '9 Dec 2026', title: 'The TTJ-85',
+    items: [
+      ['A new car: the TTJ-85', 'The 1985 rear-drive hatchback in plain white-over-black: a twin-cam 1.6 four to 7,600 rpm, five gears, about a tonne, pop-up lights', 'new'],
+      ['Its lights, all working', 'The pop-up headlamps rise nearly level; the amber parking lamps in the bumper come on with the lights, the tail lamps glow and brighten under braking, the reverse lamps light in reverse', 'new'],
+      ['Its cabin', 'Laid out as the real one: the long flat dash, the square hood over the dials with the big rev counter in the middle, a switch pod and a round vent each side, the two centre vents, the radio and the heater sliders, the tall-booted lever and the handbrake behind it, maroon seats and door cards, the three-spoke wheel', 'new'],
+      ['A cup of water', 'In the holder folded out of the dash: the water slops with every brake, turn and gear change. Drive smoothly, or it spills', 'new'],
+    ],
+  },
   {
     id: 154, date: '9 Dec 2026', title: 'Real hands, and the V6 fire by fire',
     items: [
