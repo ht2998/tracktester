@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 220;
+export const BUILD = 221;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5103,6 +5103,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     for (let f = 0; f < 5; f++) { curlNow[i][f] += (curlWant[i][f] - curlNow[i][f]) * Math.min(1, dt * 12);
       G.hinge[f].forEach(([b, ax], k) => b.quaternion.setFromAxisAngle(ax, curlNow[i][f] * (f === 0 && k === 0 ? 0.5 : 1))); }
   };
+  const OPEN = [0.2, 0.15, 0.15, 0.18, 0.22];   // (a hand open, reaching)
   const setCurl = (i, c) => { for (let f = 0; f < 5; f++) curlWant[i][f] = c[f]; };
   const _aim = new THREE.Vector3();
   const V = { a: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3() };
@@ -5139,7 +5140,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // stab the throttle while the left dips the clutch, the revs matched for the lower gear
   let blip = 1;
   let t = 0, shift = 1, shiftDir = 0, fight = 0, panelClock = 0, wheelAngle = 0, bumpS = 0;
-  const gA = [Math.PI, 0], regrip = [null, null];   // (each hand's hold on the rim, as an angle round it; a hand changing its hold)
+  const gA = [Math.PI, 0], regrip = [null, null]; let shiftOut = 0;   // (each hand's hold on the rim, as an angle round it; a hand changing its hold)
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
   let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
@@ -5246,7 +5247,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           if (shift < 1 && (i === 0) === (shiftDir > 0)) { wheel.localToWorld(knobPt.set(i === 0 ? -0.1 : 0.1, 0.02, -0.005)); group.worldToLocal(knobPt); gripPt.lerp(knobPt, Math.sin(Math.PI * shift) * 0.6); }
         } else if (i === LH && shift < 1) {
           shift = Math.min(1, shift + dt / 0.5);
-          const out = shift < 0.3 ? shift / 0.3 : shift > 0.7 ? (1 - shift) / 0.3 : 1;
+          const out = shift < 0.3 ? shift / 0.3 : shift > 0.7 ? (1 - shift) / 0.3 : 1; shiftOut = out;
           const throwL = shift > 0.3 && shift < 0.7 ? Math.sin(Math.PI * (shift - 0.3) / 0.4) : 0;
           if (!hPattern) lever.rotation.x = -shiftDir * 0.35 * throwL;
           lever.updateMatrixWorld(true);
@@ -5271,11 +5272,14 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
         wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
         if (limp) setCurl(i, [0.3, 0.35, 0.4, 0.45, 0.5]);
-        else if (pressAt && i === 1 - LH && pressT < 1) { setCurl(i, [0.9, 0.05, 1.3, 1.35, 1.35]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (pressAt && i === 1 - LH && pressT < 1) { setCurl(i, pressT < 0.1 || pressT > 0.9 ? OPEN : [0.9, 0.05, 1.3, 1.35, 1.35]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
-        else if (i === LH && handbrakeAt && hbReach > 0.3) { setCurl(i, [1.0, 1.25, 1.3, 1.3, 1.3]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
-        else if (i === LH && shift < 1 && !paddles) { setCurl(i, [0.8, 0.95, 1.0, 1.05, 1.1]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
-        else if (regrip[i]) setCurl(i, [0.3, 0.35, 0.35, 0.4, 0.45]);   // (letting go and taking a new hold: open)
+        // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once
+        // it's right at what it's going for, the knob, the handbrake, or the rim again)
+        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [1.0, 1.25, 1.3, 1.3, 1.3] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (i === LH && shift < 1 && !paddles && shiftOut > 0.12) { setCurl(i, shiftOut > 0.85 ? [0.8, 0.95, 1.0, 1.05, 1.1] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (i === LH && (shift < 1 && !paddles || handbrakeAt && hbReach > 0.01)) setCurl(i, OPEN);
+        else if (regrip[i]) setCurl(i, regrip[i].t > 0.85 ? [0.85, 1.05, 1.1, 1.12, 1.15] : OPEN);   // (letting go and taking a new hold: open till it's there)
         else setCurl(i, [0.85, 1.05, 1.1, 1.12, 1.15]);
         poseHand(i, _aim, dt);
       }
