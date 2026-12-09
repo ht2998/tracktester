@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 200;
+export const BUILD = 201;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4152,42 +4152,46 @@ export function buildR91Body(car, addPanel) {
     const lit = [stalled, stalled || oilLow, hot, handbrake];
     lit.forEach((on, k) => { warn[k].emissiveIntensity = on ? 1.6 : 0; });
   } };
-  // THE CENTRE: the console low between the seats, and rising out of its front the centre stack: a pod
-  // turned toward him and leaning back, up to the dash beside the binnacle. On its face, top down, as the
-  // real car's: the two square centre vents; the automatic climate control (its lit readout in the middle,
-  // the temperature rocker, a row of buttons: auto, off, fan, A/C, fresh/recirc, demist); the radio (display,
-  // preset buttons, two knobs, the tape slot); under it a coin tray; then the lever and the handbrake
+  // THE CENTRE, as the real car's: the console low between the seats, and the centre stack an upright
+  // panel flush in the dash's face, turned a little toward him. Top down: the hazard button's strip, one
+  // wide slatted vent, the automatic climate control (its lit readout, the temperature rocker, a row of
+  // buttons), the radio (display, presets, two knobs, the tape slot), a lidded cubby. The lever stands at
+  // its foot on the console; the handbrake lies further back, toward the passenger's side
   cab(new THREE.BoxGeometry(0.24, 0.3, 1.0).translate(0, 0.28, 0.12), C.dash);                    // (the console between the seats)
-  cab(new THREE.BoxGeometry(0.2, 0.03, 0.42).translate(0, 0.445, -0.25), C.hide);                  // (the armrest lid)
-  const YAW = -0.22, LEAN = 0.3;   // (the stack turned toward him, and leaning back)
-  const stackC = new THREE.Vector3(0.01, 0.53, 0.66);
-  { const pod = cab(new THREE.BoxGeometry(0.27, 0.36, 0.18), C.dash); pod.position.copy(stackC).add(new THREE.Vector3(0, 0, 0.07)); pod.rotation.set(-LEAN, YAW, 0, 'YXZ'); }
+  cab(new THREE.BoxGeometry(0.2, 0.03, 0.3).translate(0, 0.445, -0.3), C.hide);                   // (the armrest lid)
+  const YAW = -0.12, LEAN = 0.12;
+  const stackC = new THREE.Vector3(0.0, 0.54, 0.665);
+  { const pod = cab(new THREE.BoxGeometry(0.27, 0.36, 0.1), C.dash); pod.position.copy(stackC).add(new THREE.Vector3(0, 0, 0.045)); pod.rotation.set(-LEAN, YAW, 0, 'YXZ'); }
   { const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEAN, YAW, 0, 'YXZ'));
     const u = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), r = new THREE.Vector3(1, 0, 0).applyQuaternion(Q), n = new THREE.Vector3(0, 0, -1).applyQuaternion(Q);
-    const face0 = stackC.clone().addScaledVector(n, 0.021);
+    const face0 = stackC.clone().addScaledVector(n, 0.006);
     const on = (geo, mat, du, dx = 0, out = 0.002) => { const m = cab(geo, mat); m.position.copy(face0).addScaledVector(u, du).addScaledVector(r, dx).addScaledVector(n, out); m.quaternion.copy(Q); m.rotateY(Math.PI); return m; };
     const lit = (c, k = 0.5) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: k, roughness: 0.4 });
     const btn = (du, dx, w = 0.024, h = 0.012) => on(new THREE.BoxGeometry(w, h, 0.006), C.hide, du, dx, 0.004);
-    // the centre vents: two square ones side by side, slatted
-    for (const x of [-0.062, 0.062]) { on(new THREE.BoxGeometry(0.105, 0.062, 0.006), C.face, 0.135, x);
-      for (let k = 0; k < 5; k++) on(new THREE.BoxGeometry(0.1, 0.003, 0.012), C.bezel, 0.112 + k * 0.011, x, 0.004);
-      on(new THREE.BoxGeometry(0.012, 0.01, 0.014), C.hide, 0.135, x, 0.008); }   // (its little aiming tab)
+    // the hazard strip at the top: a red triangle button in a black band
+    on(new THREE.BoxGeometry(0.24, 0.03, 0.004), C.face, 0.158);
+    on(new THREE.BoxGeometry(0.03, 0.016, 0.008), new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.5 }), 0.158, 0, 0.004);
+    // the vent: one wide one, slatted across
+    on(new THREE.BoxGeometry(0.22, 0.06, 0.006), C.face, 0.11);
+    for (let k = 0; k < 6; k++) on(new THREE.BoxGeometry(0.215, 0.003, 0.012), C.bezel, 0.087 + k * 0.009, 0, 0.004);
+    on(new THREE.BoxGeometry(0.012, 0.012, 0.014), C.hide, 0.11, 0, 0.008);                  // (its aiming tab)
     // the climate control
-    on(new THREE.BoxGeometry(0.25, 0.085, 0.004), C.face, 0.045);
-    on(new THREE.BoxGeometry(0.075, 0.03, 0.003), lit(0x40d0ff, 0.6), 0.055, 0, 0.004);       // (its readout: the temperature set)
-    on(new THREE.BoxGeometry(0.018, 0.04, 0.01), C.hide, 0.05, 0.06, 0.005);                 // (the temperature rocker)
-    on(new THREE.BoxGeometry(0.03, 0.018, 0.008), C.hide, 0.062, -0.065);                    // (auto)
-    on(new THREE.BoxGeometry(0.03, 0.018, 0.008), C.hide, 0.04, -0.065);                     // (off)
-    for (let k = 0; k < 6; k++) btn(0.017, -0.1 + k * 0.04);                                  // (fan, A/C, fresh, recirc, demist, rear)
-    for (let k = 0; k < 6; k++) on(new THREE.BoxGeometry(0.006, 0.003, 0.003), lit(0x40ff70, k % 3 ? 0 : 0.8), 0.026, -0.1 + k * 0.04, 0.008);   // (their little lamps)
+    on(new THREE.BoxGeometry(0.24, 0.07, 0.004), C.face, 0.04);
+    on(new THREE.BoxGeometry(0.07, 0.026, 0.003), lit(0x40d0ff, 0.6), 0.048, 0, 0.004);       // (its readout)
+    on(new THREE.BoxGeometry(0.018, 0.036, 0.01), C.hide, 0.044, 0.07, 0.005);               // (the temperature rocker)
+    on(new THREE.BoxGeometry(0.03, 0.016, 0.008), C.hide, 0.054, -0.07);                     // (auto)
+    on(new THREE.BoxGeometry(0.03, 0.016, 0.008), C.hide, 0.034, -0.07);                     // (off)
+    for (let k = 0; k < 6; k++) btn(0.015, -0.1 + k * 0.04);
+    for (let k = 0; k < 6; k++) on(new THREE.BoxGeometry(0.006, 0.003, 0.003), lit(0x40ff70, k % 3 ? 0 : 0.8), 0.023, -0.1 + k * 0.04, 0.008);
     // the radio
-    on(new THREE.BoxGeometry(0.25, 0.07, 0.004), C.face, -0.04);
-    on(new THREE.BoxGeometry(0.09, 0.022, 0.003), lit(0xffa040, 0.45), -0.03, 0, 0.004);       // (its display)
-    on(new THREE.BoxGeometry(0.1, 0.004, 0.003), C.bezel, -0.06, 0, 0.004);                   // (the tape slot)
-    for (const x of [-0.098, 0.098]) on(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 16).rotateX(Math.PI / 2), C.bezel, -0.04, x, 0.009);   // (volume, tuning)
-    for (let k = 0; k < 6; k++) btn(-0.065, -0.05 + k * 0.02, 0.016, 0.009);                  // (the presets)
-    // the coin tray under it
-    on(new THREE.BoxGeometry(0.16, 0.035, 0.004), C.face, -0.115);
+    on(new THREE.BoxGeometry(0.24, 0.07, 0.004), C.face, -0.04);
+    on(new THREE.BoxGeometry(0.09, 0.022, 0.003), lit(0xffa040, 0.45), -0.03, 0, 0.004);
+    on(new THREE.BoxGeometry(0.1, 0.004, 0.003), C.bezel, -0.058, 0, 0.004);
+    for (const x of [-0.095, 0.095]) on(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 16).rotateX(Math.PI / 2), C.bezel, -0.04, x, 0.009);
+    for (let k = 0; k < 6; k++) btn(-0.067, -0.05 + k * 0.02, 0.016, 0.009);
+    // the cubby: a lid with a pull
+    on(new THREE.BoxGeometry(0.2, 0.06, 0.006), C.hide, -0.12);
+    on(new THREE.BoxGeometry(0.05, 0.006, 0.008), C.bezel, -0.1, 0, 0.004);
   }
   // (the air vents at the dash's ends, slatted)
   for (const x of [-0.66, 0.66]) { cab(new THREE.BoxGeometry(0.1, 0.045, 0.01).translate(x, 0.63, 0.665), C.face);
@@ -4213,7 +4217,7 @@ export function buildR91Body(car, addPanel) {
   // two bucket seats, black hide
   for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, -0.1); st.traverse((o) => o.layers.set(2)); car.add(st); }
   // the handbrake: a short lever on the console beside his left hip, pulled up from its foot
-  const hbrake = new THREE.Group(); hbrake.position.set(-0.02, 0.45, -0.3); car.add(hbrake);
+  const hbrake = new THREE.Group(); hbrake.position.set(0.07, 0.445, -0.2); car.add(hbrake);   // (behind the lever, toward the passenger, lying almost flat)
   { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
   // HIM: from outside just his helmet
@@ -4547,7 +4551,7 @@ export function loadGlove() {
   return glovePromise;
 }
 
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
+export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -4678,6 +4682,48 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     for (const x of [-0.024, 0, 0.024]) add(new THREE.BoxGeometry(0.008, 0.0065, 0.07), slot, gate);         // (the three legs of the H: 1-2, 3-4, 5)
     for (const [x, z] of [[0.033, 0.042], [0.033, -0.042], [-0.033, 0.042], [-0.033, -0.042]]) add(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 8).translate(x, 0.004, z), chrome, gate);   // (its screws)
     add(new THREE.BoxGeometry(0.08, 0.04, 0.105).translate(0, -0.023, 0), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 }), gate); }
+  // A ROAD CAR'S BOOT (boot): a black ball knob, and round the lever's foot a leather boot, one skin from
+  // its hem fixed on the console up to its collar on the lever: it leans, folds and bunches as the lever
+  // moves (its rings re-laid every frame along a curve from hem to collar), and never comes away
+  let bootGeo = null;
+  const BR = 12, BS = 20;
+  if (boot) {
+    gate.visible = false; lever.children.forEach((o) => { if (o !== lever.children[0]) o.visible = false; });
+    add(new THREE.SphereGeometry(0.024, 18, 14).translate(0, 0.165, 0).scale(1, 1 / 0.6, 1), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35 }), lever);
+    bootGeo = new THREE.BufferGeometry();
+    bootGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BR * BS * 3), 3));
+    const idx = []; for (let r = 0; r < BR - 1; r++) for (let k = 0; k < BS; k++) { const a = r * BS + k, b = r * BS + (k + 1) % BS, c = a + BS, d = b + BS; idx.push(a, c, b, b, c, d); }
+    bootGeo.setIndex(idx);
+    const bm = new THREE.Mesh(bootGeo, new THREE.MeshStandardMaterial({ color: 0x1a1a1b, roughness: 0.75, side: THREE.DoubleSide })); bm.frustumCulled = false; group.add(bm);
+    // (its hem: a trim ring on the console)
+    add(new THREE.TorusGeometry(0.06, 0.006, 6, 24).rotateX(Math.PI / 2).translate(leverAt.x, leverAt.y, leverAt.z), M.steel);
+  }
+  const _bTop = new THREE.Vector3(), _bP = new THREE.Vector3(), _bT = new THREE.Vector3(), _bX = new THREE.Vector3(), _bZ = new THREE.Vector3(), _bQ = new THREE.Vector3();
+  const updateBoot = () => {
+    if (!bootGeo) return;
+    lever.updateMatrixWorld(true); lever.localToWorld(_bTop.set(0, 0.07, 0)); group.worldToLocal(_bTop);
+    const P0 = lever.position, H = 0.042, rest = H, d = _bTop.distanceTo(P0);
+    const squash = Math.max(0, 1 - d / rest), lean = Math.hypot(_bTop.x - P0.x, _bTop.z - P0.z) / H;
+    const pos = bootGeo.attributes.position.array;
+    for (let r = 0; r < BR; r++) {
+      const t = r / (BR - 1), u = 1 - t;
+      // (along a curve: straight up from the hem, round to the collar)
+      _bP.set(P0.x * u * u + 2 * u * t * P0.x + t * t * _bTop.x, P0.y * u * u + 2 * u * t * (P0.y + H * 0.6) + t * t * _bTop.y, P0.z * u * u + 2 * u * t * P0.z + t * t * _bTop.z);
+      _bT.set(2 * u * 0 + 2 * t * (_bTop.x - P0.x), 2 * u * H * 0.6 + 2 * t * (_bTop.y - P0.y - H * 0.6), 2 * t * (_bTop.z - P0.z)).normalize();
+      _bX.set(1, 0, 0).addScaledVector(_bT, -_bT.x).normalize(); _bZ.crossVectors(_bX, _bT);
+      // (its radius: wide at the hem, gathered at the collar; folds that deepen as it's pushed over or squashed)
+      const fold = Math.sin(t * Math.PI * 5) * (0.05 + 0.25 * Math.min(1, lean) + 0.6 * squash) * Math.sin(Math.PI * t);
+      for (let k = 0; k < BS; k++) {
+        const ang = k / BS * Math.PI * 2, c = Math.cos(ang), sn = Math.sin(ang);
+        // (the side it leans toward bunches more)
+        const side = Math.max(0, (c * (_bTop.x - P0.x) + sn * (_bTop.z - P0.z)) / (H * 0.5 + 1e-4));
+        const rad = (0.058 * u + 0.012 * t) * (1 + fold * (1 + side) + 0.03 * Math.sin(ang * 3 + t * 9));
+        _bQ.copy(_bP).addScaledVector(_bX, c * rad).addScaledVector(_bZ, sn * rad);
+        pos.set([_bQ.x, _bQ.y, _bQ.z], (r * BS + k) * 3);
+      }
+    }
+    bootGeo.attributes.position.needsUpdate = true; bootGeo.computeVertexNormals();
+  };
   // (the TT-05 has none: it changes gear on paddles behind the wheel)
   if (paddles) lever.visible = gate.visible = false;
   // THE PEDALS, down in the footwell under the scuttle, his feet on them:
@@ -4939,6 +4985,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         else setCurl(i, [0.85, 1.05, 1.1, 1.12, 1.15]);
         poseHand(i, _aim, dt);
       }
+      updateBoot();
       // the screen and shift lights, ten times a second
       panelClock -= dt;
       if (panelClock <= 0) {
