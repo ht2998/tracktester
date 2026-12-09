@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 221;
+export const BUILD = 222;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5134,7 +5134,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // AN H-PATTERN GATE (hPattern): the lever's place for each gear, across (c: the gate,
   // left to right) and along (r: forward 1, back -1); a change goes back to the middle,
   // across, and into the new gear, as a real one does
-  const HPOS = (g) => { if (g === 'R') return [-2, 1]; const n = parseInt(g, 10); if (!(n > 0)) return [0, 0]; return [Math.floor((n - 1) / 2) - 1, n % 2 ? 1 : -1]; };
+  const HPOS = (g) => { if (g === 'R') return [2, -1];   /* (reverse: the near right-hand corner) */ const n = parseInt(g, 10); if (!(n > 0)) return [0, 0]; return [Math.floor((n - 1) / 2) - 1, n % 2 ? 1 : -1]; };
   let hFrom = [0, 0], hTo = [0, 0], hT = 1, lastGear = null;
   // CHANGING DOWN, HEEL AND TOE: still on the brake, the right foot rolls across to
   // stab the throttle while the left dips the clutch, the revs matched for the lower gear
@@ -5223,7 +5223,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
         const k = hT * 3, [c0, r0] = hFrom, [c1, r1] = hTo;
         const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2);
-        lever.rotation.x = -r * (boot ? 0.5 : 0.3); lever.rotation.z = -c * (boot ? 0.42 : 0.2);
+        // (c: across, -1 his left; r: forward 1, back -1. 1st far left, 2nd under it, 3rd and 4th in the middle, 5th far right, reverse near right)
+        lever.rotation.x = r * (boot ? 0.5 : 0.3); lever.rotation.z = c * (boot ? 0.42 : 0.2);
       }
       for (let i = 0; i < 2; i++) {
         // HIS HANDS ON THE RIM: each holds its own place on it and turns with it; turned too far round (past
