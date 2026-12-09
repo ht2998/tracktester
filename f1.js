@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 229;
+export const BUILD = 230;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -565,7 +565,6 @@ export const specForKind = (kind) => ({ f04: F04_CAR, e20: E20_CAR, f91: F91_CAR
 // his helmet): white and red for the TTF-88, red and white for the TTF-94,
 // light blue and yellow for the TTF-05
 export const DRIVER_SUITS = {
-  r85: { suit: 0x2e3640, trim: 0x2e3640 },   // (the TTJ-85's driver: a plain dark shirt, no race suit)
   f1: { suit: 0xf2f2ee, trim: 0xe0231b },
   f94: { suit: 0xc8141c, trim: 0xf4f4f0 },
   f92: { suit: 0x14246a, trim: 0xf4f4f0 },
