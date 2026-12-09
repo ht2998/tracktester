@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 203;
+export const BUILD = 204;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4296,10 +4296,11 @@ export function buildR85Body(car, addPanel) {
     lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
-  // THE POP-UPS: hinged low and well behind each unit, so it rises nearly level, its lamp still facing ahead
+  // THE POP-UPS: each pod hinged at its own lower back edge (not far behind it): down, it tips forward and
+  // drops, its top lying in the bonnet's line; up, it stands as the model has it, lamp ahead, lid on top
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.515, 0.2, 1.42); pivot.userData.up = 0; pivot.userData.ang = 0.26; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.627, 1.76); pivot.userData.up = 0; pivot.userData.ang = 0.45; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
@@ -4312,7 +4313,7 @@ export function buildR85Body(car, addPanel) {
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
-        g.translate(-pv.position.x, -pv.position.y, -pv.position.z);
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(0.45);   // (stored down: the model has them up)
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
         m.userData.carOffset = pv.position.clone(); addPanel(m);
@@ -4331,7 +4332,9 @@ export function buildR85Body(car, addPanel) {
     dial: new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.6, emissive: 0xffa040, emissiveIntensity: 0.05 }),
     bezel: new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.35, metalness: 0.8 }),
   };
-  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); car.add(m); return m; };
+  // (the cabin's own frame: its heights measured from the axles, so lifted by the axles' height above the ground)
+  const cabG = new THREE.Group(); cabG.position.y = 0.2967; car.add(cabG);
+  const cab = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; m.layers.set(2); cabG.add(m); return m; };
   cab(new THREE.BoxGeometry(1.36, 0.03, 2.1).translate(0, -0.05, -0.3), C.carpet);                 // (the floor)
   cab(new THREE.BoxGeometry(1.36, 0.36, 0.03).translate(0, 0.13, 0.64), C.carpet);                 // (the footwells' front wall)
   cab(new THREE.BoxGeometry(1.2, 0.14, 0.5).translate(0, 0.04, -1.05), C.trim);                    // (the bench behind)
@@ -4340,9 +4343,9 @@ export function buildR85Body(car, addPanel) {
   { const sh = new THREE.Shape(); [[0.38, 0.27], [0.42, 0.54], [0.5, 0.6], [0.74, 0.625], [0.74, 0.22], [0.5, 0.22]].forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
     cab(new THREE.ExtrudeGeometry(sh, { depth: 1.36, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.68, 0, 0), C.dash); }
   // the square hood over the dials in front of him, a switch pod each side of it
-  cab(new THREE.BoxGeometry(0.44, 0.03, 0.17).translate(DX, 0.635, 0.46), C.dash);
-  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.12, 0.16).translate(DX + sx * 0.215, 0.575, 0.46), C.dash);
-  const TILT = 0.12, DY = 0.555, DZ = 0.5;
+  cab(new THREE.BoxGeometry(0.44, 0.03, 0.17).translate(DX, 0.615, 0.38), C.dash);
+  for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.12, 0.16).translate(DX + sx * 0.215, 0.555, 0.38), C.dash);
+  const TILT = 0.12, DY = 0.53, DZ = 0.395;   // (the dials' face just proud of the dash, under the hood, over the wheel's rim)
   cab(new THREE.BoxGeometry(0.4, 0.13, 0.01).rotateX(TILT).translate(DX, DY, DZ + 0.006), C.face);
   const dialFace = (draw) => {
     if (typeof document === 'undefined') return C.dial;
@@ -4369,10 +4372,10 @@ export function buildR85Body(car, addPanel) {
   const needles = [];
   const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
   [[0, 0.056], [0.118, 0.046], [-0.1, 0.026], [-0.148, 0.026]].forEach(([x, r], k) => {   // (close together, as the real binnacle's)
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); car.add(face);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); cabG.add(face);
     cab(new THREE.TorusGeometry(r, 0.004, 4, 24).rotateX(TILT).translate(DX + x, DY, DZ - 0.002), C.bezel);
     // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
-    const piv = new THREE.Group(); piv.position.set(DX + x, DY, DZ - 0.002); piv.rotation.set(TILT, Math.PI, 0); car.add(piv);
+    const piv = new THREE.Group(); piv.position.set(DX + x, DY, DZ - 0.002); piv.rotation.set(TILT, Math.PI, 0); cabG.add(piv);
     const spin = new THREE.Group(); piv.add(spin);
     const nd = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.0015).translate(0, r * 0.4, 0), needleMat); spin.add(nd);
     spin.add(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 12).rotateX(Math.PI / 2), C.bezel));
@@ -4381,7 +4384,7 @@ export function buildR85Body(car, addPanel) {
   // (the warning lights: battery, oil, temperature, handbrake; dim unless lit)
   const warn = ['#ff2a1a', '#ff2a1a', '#ff2a1a', '#ff2a1a'].map((c, k) => {
     const m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: c, emissiveIntensity: 0, roughness: 0.4 });
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.062, DZ - 0.015), m); car.add(w); return m; });
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.009, 0.002).rotateX(TILT).translate(DX - 0.045 + k * 0.03, DY - 0.062, DZ - 0.015), m); cabG.add(w); return m; });
   const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
   const needleEase = [0, 0, 0, 0];
   const gauges = { update(dt, rpm, kmh, fuel, temp, { stalled = false, oilLow = false, hot = false, handbrake = false } = {}) {
@@ -4392,15 +4395,15 @@ export function buildR85Body(car, addPanel) {
   } };
   // (the switch pods, each side of the hood: a block with round knobs and rockers on its face)
   for (const sx of [1, -1]) { const px = DX + sx * 0.27;
-    cab(new THREE.BoxGeometry(0.09, 0.1, 0.12).translate(px, 0.56, 0.43), C.dash);
-    cab(new THREE.TorusGeometry(0.028, 0.006, 6, 20).translate(px, 0.6, 0.368), C.bezel); cab(new THREE.CircleGeometry(0.026, 20).rotateY(Math.PI).translate(px, 0.6, 0.37), C.face);   // (a round vent on top of each pod)
-    for (let k = 0; k < 2; k++) cab(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 14).rotateX(Math.PI / 2).translate(px + (k ? 0.02 : -0.02), 0.545, 0.365), C.hide);
-    cab(new THREE.BoxGeometry(0.06, 0.012, 0.012).translate(px, 0.53, 0.37), C.bezel); }
+    cab(new THREE.BoxGeometry(0.09, 0.1, 0.12).translate(px, 0.54, 0.35), C.dash);
+    cab(new THREE.TorusGeometry(0.028, 0.006, 6, 20).translate(px, 0.58, 0.288), C.bezel); cab(new THREE.CircleGeometry(0.026, 20).rotateY(Math.PI).translate(px, 0.58, 0.29), C.face);   // (a round vent on top of each pod)
+    for (let k = 0; k < 2; k++) cab(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 14).rotateX(Math.PI / 2).translate(px + (k ? 0.02 : -0.02), 0.525, 0.285), C.hide);
+    cab(new THREE.BoxGeometry(0.06, 0.012, 0.012).translate(px, 0.505, 0.29), C.bezel); }
   // (the pop-ups' switch: on the right pod; raises the lids without the lamps)
   const retract = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.012), new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, emissive: 0x40ff60, emissiveIntensity: 0 }));
-  retract.position.set(DX - 0.27, 0.51, 0.37); car.add(retract);
+  retract.position.set(DX - 0.27, 0.49, 0.286); cabG.add(retract);
   // (the light switch: the end of the stalk on the column's right, twisted)
-  const stalk = new THREE.Group(); stalk.position.set(DX - 0.05, 0.42, 0.13); car.add(stalk);
+  const stalk = new THREE.Group(); stalk.position.set(DX - 0.05, 0.42, 0.13); cabG.add(stalk);
   { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.065, 0, 0), C.face); stalk.add(arm);
     const tip = new THREE.Group(); tip.position.set(-0.14, 0, 0); stalk.add(tip); stalk.userData.tip = tip;
     tip.add(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 12).rotateZ(Math.PI / 2), C.hide));
@@ -4426,18 +4429,18 @@ export function buildR85Body(car, addPanel) {
   cab(new THREE.BoxGeometry(0.2, 0.2, 0.18).rotateX(0.5).translate(0, 0.2, 0.33), C.dash);
   // the doors' cards: maroon, a pull pocket each
   for (const s of [1, -1]) {
-    cab(new THREE.BoxGeometry(0.04, 0.45, 1.1).translate(s * 0.75, 0.3, -0.05), C.trim);
-    cab(new THREE.BoxGeometry(0.06, 0.05, 0.3).translate(s * 0.72, 0.33, 0.1), C.hide);
+    cab(new THREE.BoxGeometry(0.025, 0.3, 0.9).translate(s * 0.685, 0.25, 0.1), C.trim);   // (inside the door's skin, not through it)
+    cab(new THREE.BoxGeometry(0.04, 0.04, 0.26).translate(s * 0.665, 0.3, 0.2), C.hide);
   }
   // two seats, maroon velour
-  for (const x of [DX, -DX]) { const st = bucketSeat(0x4a1e22); st.position.set(x, 0.12, -0.38); st.traverse((o) => o.layers.set(2)); car.add(st); }
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x4a1e22); st.position.set(x, 0.12, -0.2); st.traverse((o) => o.layers.set(2)); cabG.add(st); }
   // the handbrake: on the console between the seats, behind the lever
-  const hbrake = new THREE.Group(); hbrake.position.set(0, 0.15, -0.35); car.add(hbrake);
+  const hbrake = new THREE.Group(); hbrake.position.set(0, 0.15, -0.2); cabG.add(hbrake);
   { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
   // A CUP OF WATER, on the dash ahead of the passenger, in a little holder: its water level, and its surface
   // tilting and slopping with every brake, turn and gear; drive roughly and it spills
-  const cup = new THREE.Group(); cup.position.set(0.21, 0.42, 0.34); car.add(cup);   // (in the holder folded out of the dash's face, under the centre vents)
+  const cup = new THREE.Group(); cup.position.set(0.21, 0.42, 0.34); cabG.add(cup);   // (in the holder folded out of the dash's face, under the centre vents)
   cab(new THREE.BoxGeometry(0.03, 0.012, 0.06).translate(0.21, 0.44, 0.38), C.face);                // (the holder's arm, out of the dash)
   { const glassM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
     cup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.1, 24, 1, true).translate(0, 0.05, 0), glassM));
@@ -4451,20 +4454,20 @@ export function buildR85Body(car, addPanel) {
   const cupState = { g: cup, body: waterBody, surface, level: 0.085, tx: 0, tz: 0, vx: 0, vz: 0 };
   // HIM: from outside just his helmet
   const driver = new THREE.Group(); car.add(driver);
-  const HA = [DX, 0.74, -0.45];
+  const HA = [DX, 1.037, -0.27];
   const helmet = add(new THREE.SphereGeometry(0.135, 20, 16).scale(1, 1.05, 1.1).translate(...HA), MAT.helmet);
   const visor = add(new THREE.SphereGeometry(0.137, 20, 10, -0.9 + Math.PI / 2, 1.8, 1.1, 0.5).scale(1, 1.05, 1.1).translate(...HA), MAT.visor);
   const hstripe = add(new THREE.TorusGeometry(0.135, 0.012, 6, 24, Math.PI).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.05, 1.1).translate(...HA), new THREE.MeshStandardMaterial({ color: 0xc81d25 }));
   const mirrors = {};
-  for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.655, 0.43] }; }
+  for (const s of [1, -1]) { const pod = new THREE.Group(); car.add(pod); mirrors[s > 0 ? 'l' : 'r'] = { stalk: new THREE.Object3D(), pod, at: [s * 0.88, 0.952, 0.43] }; }
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
   for (const g of Object.values(wings)) car.add(g);
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.48, 1.95], lampX: 0.52, engine, lamps, popups, cup: cupState,
-    mirrorFaces: [{ at: [0.884, 0.655, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.655, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
-      { at: [-0.02, 0.93, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.624, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.0, y1: 0.83, z0: -0.6, z1: 0.68, hinge: 'front' }) };
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
+    mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
+      { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.6, z1: 0.68, hinge: 'front' }) };
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.
@@ -5084,7 +5087,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const V = { a: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3() };
   const seg = (m, a, b, len) => { V.dir.subVectors(b, a); const l = V.dir.length(); m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V.up, V.dir.divideScalar(l || 1)); m.scale.set(1, l / len, 1); };
   const reach = (i, target, pole) => {
-    const U = 0.26, F = 0.25, sh = SH[i];
+    const U = 0.29, F = 0.28, sh = SH[i];   // (shoulder to elbow, elbow to the middle of his palm: a man's reach, so his elbows stay bent at the wheel)
     V.d.subVectors(target, sh);
     let len = V.d.length();
     if (len > U + F - 0.005) { V.d.multiplyScalar((U + F - 0.005) / len); len = U + F - 0.005; }
@@ -5093,11 +5096,13 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     V.p.copy(pole).addScaledVector(V.dir, -pole.dot(V.dir)).normalize();
     const elbow = V.e.copy(sh).addScaledVector(V.dir, along).addScaledVector(V.p, lift).clone();
     const hand = sh.clone().add(V.d);
-    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, hand, F);
+    // (the sleeve stops at his wrist, where the glove's cuff takes over: not on through into the glove)
+    seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.085 : 0), F);
     arms[i].elbow.position.copy(elbow);
     arms[i].hand.position.copy(hand);
     arms[i].hand.quaternion.copy(arms[i].fore.quaternion);
   };
+  const _wr = new THREE.Vector3();
   const POLE = [new THREE.Vector3(-1, -0.6, -0.3), new THREE.Vector3(1, -0.6, -0.3)];
   const head = new THREE.Vector3();
   const pedalPress = { throttle: 0, brake: 0, clutch: 0, across: 0 };
@@ -5110,6 +5115,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // stab the throttle while the left dips the clutch, the revs matched for the lower gear
   let blip = 1;
   let t = 0, shift = 1, shiftDir = 0, fight = 0, panelClock = 0, wheelAngle = 0, bumpS = 0;
+  const gA = [Math.PI, 0], regrip = [null, null];   // (each hand's hold on the rim, as an angle round it; a hand changing its hold)
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
   let hbReach = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
@@ -5166,7 +5172,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       fight += (want - fight) * Math.min(1, dt * 4);
       const jitter = fight * (Math.sin(t * 11.3) * 0.05 + Math.sin(t * 17.9 + 1) * 0.035 + Math.sin(t * 5.1 + 2) * 0.06);
       // the wheel: his steering (about a quarter turn either way at full lock) and the fight
-      const target = (steer / maxSteer) * (Math.PI * 0.5) + jitter + slip * 0.04;
+      const target = (steer / maxSteer) * (Math.PI * (wheelStyle === 'oem' ? 2.4 : 0.5)) + jitter + slip * 0.04;   // (a road car's wheel: about one and a quarter turns each way)
       wheelAngle += (target - wheelAngle) * Math.min(1, dt * 25);
       wheel.rotation.z = -wheelAngle;
       // his head moved about with it: on a neck with some weight to it (a
@@ -5194,7 +5200,14 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         lever.rotation.x = -r * 0.3; lever.rotation.z = -c * 0.2;
       }
       for (let i = 0; i < 2; i++) {
-        wheel.localToWorld(gripPt.set(i === 0 ? -GRIPX : GRIPX, 0, -0.03));
+        // HIS HANDS ON THE RIM: each holds its own place on it and turns with it; turned too far round (past
+        // about 70 degrees from where it sits), it lets go, comes back over and takes a new hold nearer
+        // home, the other hand holding meanwhile: hand over hand, one at a time
+        { const home = i === 0 ? Math.PI : 0, w = gA[i] - wheelAngle, dev = Math.atan2(Math.sin(w - home), Math.cos(w - home));
+          if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.2 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
+          let lift = 0;
+          if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.26); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
+          wheel.localToWorld(gripPt.set(Math.cos(gA[i]) * GRIPX, Math.sin(gA[i]) * GRIPX, -0.03 - lift)); }
         group.worldToLocal(gripPt);
         if (paddles) {
           // (the hand on the side being pulled closes a little, toward the paddle)
@@ -5224,6 +5237,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         else if (i === LH && handbrakeAt && hbReach > 0.3) { setCurl(i, [1.0, 1.25, 1.3, 1.3, 1.3]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === LH && shift < 1 && !paddles) { setCurl(i, [0.8, 0.95, 1.0, 1.05, 1.1]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
+        else if (regrip[i]) setCurl(i, [0.3, 0.35, 0.35, 0.4, 0.45]);   // (letting go and taking a new hold: open)
         else setCurl(i, [0.85, 1.05, 1.1, 1.12, 1.15]);
         poseHand(i, _aim, dt);
       }

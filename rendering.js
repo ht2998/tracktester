@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 231;
+const BUILD = 232;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1242,10 +1242,10 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.65) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.32) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.82), stalk: new THREE.Vector3(-0.19, 0.4, 0.58) } : null, ...(IS_R91 ? { wheelZ: 0.53, wheelY: 0.4, wheelTilt: 0 } : IS_R85 ? { wheelZ: 0.55, wheelY: 0.4, wheelTilt: 0.15 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.47) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.56), stalk: new THREE.Vector3(-0.19, 0.4, 0.4) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.4, wheelTilt: 0 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.4, wheelTilt: 0.15 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
-if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.02 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.45 : IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
+if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.317 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.27 : IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
 // (his helmet on his neck: wherever his body sits in the seat, the head goes on top of the neck, not
 // at a spot of its own)
@@ -4411,8 +4411,8 @@ function repairAll() {
 // the cameras on the TT-88 (car's own frame: +z forward)
 const F1_VIEWS = CLOSED_RHD ? {
   // (the TTP-70: low over the long nose, and him on the right, under the roof)
-  bonnet: { spot: new THREE.Vector3(0, IS_R85 ? 0.68 : IS_R90 ? 0.82 : IS_R99 ? 0.85 : IS_R91 ? 0.8 : 0.66, IS_R99 ? 1.3 : IS_R91 ? 1.25 : IS_R85 ? 0.95 : 1.5), pitch: -0.05 },
-  cockpit: { spot: new THREE.Vector3(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.75 : IS_R91 ? 0.93 : IS_R99 ? 1.02 : IS_R90 ? 0.98 : IS_P91 ? 0.86 : 0.8, IS_R85 ? -0.42 : IS_R91 ? -0.17 : IS_R99 ? -0.4 : IS_R90 ? -0.16 : IS_P91 ? 0.06 : -0.22 + P70_DRIVER_DZ), pitch: IS_R90 || IS_R91 || IS_R85 ? -0.06 : -0.12 },
+  bonnet: { spot: new THREE.Vector3(0, IS_R85 ? 0.977 : IS_R90 ? 0.82 : IS_R99 ? 0.85 : IS_R91 ? 0.8 : 0.66, IS_R99 ? 1.3 : IS_R91 ? 1.25 : IS_R85 ? 0.95 : 1.5), pitch: -0.05 },
+  cockpit: { spot: new THREE.Vector3(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 1.047 : IS_R91 ? 0.93 : IS_R99 ? 1.02 : IS_R90 ? 0.98 : IS_P91 ? 0.86 : 0.8, IS_R85 ? -0.24 : IS_R91 ? -0.17 : IS_R99 ? -0.4 : IS_R90 ? -0.16 : IS_P91 ? 0.06 : -0.22 + P70_DRIVER_DZ), pitch: IS_R90 || IS_R91 || IS_R85 ? -0.06 : -0.12 },
   tcam: { spot: new THREE.Vector3(0, 1.02, -0.6), pitch: -0.08 },
 } : CAR_KIND === 'e20' ? {
   bonnet: { spot: new THREE.Vector3(0, 0.72, 1.8), pitch: -0.07 },
@@ -6509,7 +6509,7 @@ function helmetLoad() { return (helmetLoad.p ??= typeof fetch !== 'undefined' ? 
 function fitHelmet(H) {
   helmetLoad().then((G) => {
     if (!G || !H[0]?.geometry) return;
-    H[0].geometry.computeBoundingBox(); const b = H[0].geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), k = (b.max.x - b.min.x) / 0.27;
+    H[0].geometry.computeBoundingBox(); const b = H[0].geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), k = (b.max.x - b.min.x) / 0.3;   // (a tenth smaller than it was)
     const put = (m, g) => { if (!m || !g) return; m.geometry = g.clone().scale(k, k, k).translate(c.x, c.y, c.z); m.visible = m.visible; };
     put(H[0], G.shell); if (H[0].material?.color) H[0].material.color.set(0xf4f4f0); if (H[0].material) H[0].material.side = THREE.DoubleSide;   // (seen from either side of each sheet: its faces weren't all turned outwards, so the dark insides showed through)
     for (const m of H) if (m) { m.receiveShadow = false; m.castShadow = false; }
