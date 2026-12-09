@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 224;
+export const BUILD = 226;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4306,6 +4306,10 @@ export function buildR85Body(car, addPanel) {
   for (const s of [1, -1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.697, 1.78); pivot.userData.up = 0; pivot.userData.ang = 1.0; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
+    // (ITS BACK: smooth and white, a curve round the hinge itself, so wherever the pod is it stays against the
+    // bonnet's edge, the lid's line running on into it; shaped here as the pod sits closed)
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.285, 28, 1, true, 0.66, 1.66).rotateZ(Math.PI / 2), MAT.yellow);
+    back.position.x = 0; back.castShadow = true; back.receiveShadow = true; back.userData.carOffset = pivot.position.clone(); pivot.add(back); addPanel(back);
   }
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r85.bin').then((r) => r.arrayBuffer()).then((buf) => {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
