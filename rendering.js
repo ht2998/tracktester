@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 261;
+const BUILD = 262;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3619,6 +3619,7 @@ const touchMode = isTouchDevice();
 const touchUI = touchMode ? new TouchControls() : null;
 if (touchMode) info.style.display = 'none';
 
+window.addEventListener('handbrakestyle', (e) => { physics.handbrakeStyle = e.detail; });   // (classic drift or full spin: see the side panel)
 // Dashboard: rev counter, speedometer with shift lights, side panel
 const hud = new Hud({
   redline: CATERHAM.redline,
