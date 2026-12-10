@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 248;
+export const BUILD = 249;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5285,9 +5285,10 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       arms[i].hand.add(root); gloves[i] = { root, hinge };
     }); });
   const _gq = new THREE.Quaternion(), _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gz = new THREE.Vector3(), _gm = new THREE.Matrix4();
+  const handAxis = [null, null];   // (a hand's own line, wrist to fingers, when it has to follow something other than the forearm)
   const poseHand = (i, aim, dt) => {   // (turn the hand so its palm faces 'aim', and ease each finger toward its curl)
     const G = gloves[i]; if (!G) return;
-    const h = arms[i].hand; _gy.set(0, 1, 0).applyQuaternion(arms[i].fore.quaternion);
+    const h = arms[i].hand; _gy.set(0, 1, 0).applyQuaternion(arms[i].fore.quaternion); if (handAxis[i]) { _gy.lerp(handAxis[i], handAxis[i].k).normalize(); handAxis[i] = null; }
     _gz.subVectors(aim, h.position); _gz.addScaledVector(_gy, -_gz.dot(_gy));
     if (_gz.lengthSq() > 1e-8) { _gz.normalize(); _gx.crossVectors(_gy, _gz); h.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gz)); }
     for (let f = 0; f < 5; f++) { curlNow[i][f] += (curlWant[i][f] - curlNow[i][f]) * Math.min(1, dt * 12);
@@ -5365,7 +5366,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     const F = new Uint32Array(buf.slice(o, o + h.nf * 12));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(J), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from(Wt, (v) => v / 255), 4));
-    const cols = [new THREE.Color(suit), new THREE.Color(0xf2f2f2), new THREE.Color(0x141416)], ca = new Float32Array(h.nv * 3);
+    const cols = [new THREE.Color(suit), new THREE.Color(0xf2f2f2), new THREE.Color(0x141416), new THREE.Color(suit).multiplyScalar(0.55)], ca = new Float32Array(h.nv * 3);
     for (let k = 0; k < h.nv; k++) { const c = cols[C[k]] || cols[0]; ca[k * 3] = c.r; ca[k * 3 + 1] = c.g; ca[k * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setIndex(new THREE.BufferAttribute(F, 1)); g.computeVertexNormals();
     const R0 = {}; for (const [k, v] of Object.entries(h.rest)) R0[k] = new THREE.Vector3(...v);
@@ -5563,7 +5564,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once
         // it's right at what it's going for, the knob, the handbrake, or the rim again)
-        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(-0.2, -0.02, 0)); }   /* (held as he holds the wheel's rim: palm against its side, fingers round it, turned a quarter from palm-down) */   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
+        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(-0.2, -0.02, 0)); { const th = 0.55 * hbPull; handAxis[i] = Object.assign(new THREE.Vector3(0, -Math.cos(th), Math.sin(th)), { k: Math.min(1, hbReach) }); } }   /* (the hand square across the lever, tipped with it as it comes up, so it wraps the grip and pulls along it) */   /* (held as he holds the wheel's rim: palm against its side, fingers round it, turned a quarter from palm-down) */   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
         else if (i === LH && shift < 1 && !paddles && shiftOut > 0.12) { setCurl(i, shiftOut > 0.85 ? [0.8, 0.95, 1.0, 1.05, 1.1] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === LH && (shift < 1 && !paddles || handbrakeAt && hbReach > 0.01)) setCurl(i, OPEN);
         else if (regrip[i]) setCurl(i, regrip[i].t > 0.85 ? [0.85, 1.05, 1.1, 1.12, 1.15] : OPEN);   // (letting go and taking a new hold: open till it's there)
