@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 253;
+export const BUILD = 254;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5285,6 +5285,9 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       arms[i].hand.add(root); gloves[i] = { root, hinge };
     }); });
   const _gq = new THREE.Quaternion(), _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gz = new THREE.Vector3(), _gm = new THREE.Matrix4();
+  const _hbPole = new THREE.Vector3();
+  /* (for the handbrake his elbow goes up and out, so the forearm comes down onto the grip from above and the wrist stays straight) */
+  const armPole = (i) => (i === LH && handbrakeAt && hbReach > 0.01 ? _hbPole.set(Math.sign(POLE[i].x) * 0.7, 1.0, -0.5).normalize().lerp(POLE[i], 1 - hbReach).normalize() : POLE[i]);
   const handAxis = [null, null], _hp = new THREE.Vector3(), _hy = new THREE.Vector3(0, 1, 0);   // (a hand's own line, wrist to fingers, when it has to follow something other than the forearm)
   const poseHand = (i, aim, dt) => {   // (turn the hand so its palm faces 'aim', and ease each finger toward its curl)
     const G = gloves[i]; if (!G) return;
@@ -5561,8 +5564,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
           if (o) { _sep.subVectors(gripPt, o); const d = _sep.length();
             if (d < MIN) { if (d < 1e-4 || Math.sign(_sep.x) !== Math.sign(SH[i].x - SH[1 - i].x)) _sep.set(Math.sign(SH[i].x - SH[1 - i].x) || 1, 0.6, 0).normalize(); else _sep.normalize();
               gripPt.copy(o).addScaledVector(_sep, MIN); } } }
-        if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); /* (the glove stays on his wrist: if the arm couldn't reach all the way, the hand stops short with it) */ arms[i].hand.position.add(_sep.subVectors(gripPt, _wt)); }
-        else reach(i, gripPt, POLE[i]);
+        if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, armPole(i)); /* (the glove stays on his wrist: if the arm couldn't reach all the way, the hand stops short with it) */ arms[i].hand.position.add(_sep.subVectors(gripPt, _wt)); }
+        else reach(i, gripPt, armPole(i));
         (handAt[i] ??= new THREE.Vector3()).copy(gripPt);
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
         wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
@@ -5572,7 +5575,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once
         // it's right at what it's going for, the knob, the handbrake, or the rim again)
-        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(-0.2, -0.02, 0)); { const th = 0.55 * hbPull; handAxis[i] = Object.assign(new THREE.Vector3(0, -Math.cos(th), Math.sin(th)), { k: Math.min(1, hbReach) }); } }   /* (the hand square across the lever, tipped with it as it comes up, so it wraps the grip and pulls along it) */   /* (held as he holds the wheel's rim: palm against its side, fingers round it, turned a quarter from palm-down) */   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
+        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(-0.2, -0.02, 0)); { const th = 0.55 * hbPull; handAxis[i] = Object.assign(new THREE.Vector3(0, -Math.cos(th), Math.sin(th)), { k: Math.min(1, hbReach) * 0.6 }); } }   /* (the hand square across the lever, tipped with it as it comes up, so it wraps the grip and pulls along it) */   /* (held as he holds the wheel's rim: palm against its side, fingers round it, turned a quarter from palm-down) */   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
         else if (i === LH && shift < 1 && !paddles && shiftOut > 0.12) { setCurl(i, shiftOut > 0.85 ? [0.8, 0.95, 1.0, 1.05, 1.1] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === LH && (shift < 1 && !paddles || handbrakeAt && hbReach > 0.01)) setCurl(i, OPEN);
         else if (regrip[i]) setCurl(i, regrip[i].t > 0.85 ? [0.85, 1.05, 1.1, 1.12, 1.15] : OPEN);   // (letting go and taking a new hold: open till it's there)
