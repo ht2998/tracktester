@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 260;
+const BUILD = 261;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1260,7 +1260,7 @@ if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.upd
 // (his helmet on his neck: wherever his body sits in the seat, the head goes on top of the neck, not
 // at a spot of its own)
 if (IS_ROAD && f1Cockpit) { const b = carModel.car.userData.f1, g = f1Cockpit.group.position, at = b.helmetAt;
-  if (at) { const want = new THREE.Vector3(g.x, g.y + 0.615 + 0.115, g.z + 0.08 - 0.075 + 0.01); for (const h of b.helmet) h.position.set(want.x - at[0], want.y - at[1], want.z - at[2]); } }   // (the model's own gear knob, moved by his hand through the gears)
+  if (at) { const want = new THREE.Vector3(g.x, g.y + 0.615 + 0.115, g.z + 0.08 - 0.075 + 0.01 + 0.1);   /* (10 cm further forward: on his neck) */ for (const h of b.helmet) h.position.set(want.x - at[0], want.y - at[1], want.z - at[2]); } }   // (the model's own gear knob, moved by his hand through the gears)
 if (IS_F94 && f1Cockpit) f1Cockpit.group.position.z = F94_DRIVER_DZ;
 if (CAR_KIND === 'e20' && f1Cockpit) f1Cockpit.group.position.set(0, -0.04, 0.36);   // (the TTF-12's driver further forward and lying lower, clear of the tub's sides)
 if (IS_F72 && f1Cockpit) f1Cockpit.group.position.set(0, 0.06, F72_DRIVER_DZ);
@@ -6461,10 +6461,10 @@ renderer.setAnimationLoop(() => {
       if (driverDead) W.p = W.r = 0;
       // (his whole upper body goes with it, turned about his hips, a part of the swing; his head on his neck the rest)
       W.body = { p: Math.max(-0.12, Math.min(0.15, W.p * 0.45)), r: Math.max(-0.1, Math.min(0.1, W.r * 0.45)) };
-      const g = f1Cockpit.group.position, N = _whipN.set(g.x, g.y + 0.6, g.z - 0.05), Hc = _whipH.copy(f1Cockpit.hip).add(g);
+      const g = f1Cockpit.group.position, N = _whipN.set(g.x, g.y + 0.6, g.z + 0.05), Hc = _whipH.copy(f1Cockpit.hip).add(g);
       _whipQb.setFromEuler(_whipE.set(W.body.p, 0, W.body.r)); N.sub(Hc).applyQuaternion(_whipQb).add(Hc);
       _whipQ.setFromEuler(_whipE.set(W.p - W.body.p, 0, W.r - W.body.r)).premultiply(_whipQb);
-      const N0 = _whipN0.set(g.x, g.y + 0.6, g.z - 0.05);
+      const N0 = _whipN0.set(g.x, g.y + 0.6, g.z + 0.05);
       F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;

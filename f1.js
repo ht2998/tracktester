@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 254;
+export const BUILD = 255;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5257,6 +5257,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
   });
   const SH = [new THREE.Vector3(-0.15, 0.5 + TY, -0.08 + TZ), new THREE.Vector3(0.15, 0.5 + TY, -0.08 + TZ)];   // right, left shoulder
   /* (his upper body thrown about with the car, the one torso turned about his hips; his shoulders, so his arms, with it) */
+  if (ROAD) for (const v of SH) { v.y += 0.06; v.x *= 1.1; }   /* (in the overalls: the shoulders where the suit's are, up at the top of the torso, a little wider) */
   const SH0 = SH.map((v) => v.clone()), HIP = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
   // THE GLOVES: one glove skinned over a hand's own bones (wrist, palm, three to each finger and the
   // thumb), the glove a single skin over them all, so it bends and creases with the joints and never parts;
