@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 232;
+export const BUILD = 233;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4155,7 +4155,7 @@ export function buildR91Body(car, addPanel) {
   ];
   const needles = [];
   const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 });
-  [[-0.056, 0.05], [0.056, 0.05], [-0.134, 0.024], [0.134, 0.024]].forEach(([x, r], k) => {   // (close together, as the real binnacle's)
+  [[-0.07, 0.064], [0.07, 0.064], [-0.168, 0.031], [0.168, 0.031]].forEach(([x, r], k) => {   // (close together, as the real binnacle's)
     const face = new THREE.Mesh(new THREE.CircleGeometry(r, 40), FACES[k]); face.rotation.set(TILT, Math.PI, 0); face.position.set(DX + x, DY, DZ); car.add(face);
     cab(new THREE.TorusGeometry(r, 0.004, 4, 24).rotateX(TILT).translate(DX + x, DY, DZ - 0.002), C.bezel);
     // (the needle: on a pivot at the dial's middle, in the face's own tilt, just in front of it)
@@ -4437,12 +4437,12 @@ export function buildR85Body(car, addPanel) {
     lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
   };
   const add = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; car.add(m); addPanel(m); return m; };
-  // THE POP-UPS: each pod's lid a wedge, its back tip in the bonnet's line; hinged about 5 cm ahead of that tip and
-  // a little below it: down, the front tips down about 57 degrees until the lid lies in the bonnet's line; up, as the
+  // THE POP-UPS: each pod's lid a wedge, its back tip in the bonnet's line; hinged (as measured off a model with the real car's own
+  // open and close) about 6 cm under the lid's top, halfway along the pod: down, the front tips a full quarter turn until the lid lies in the bonnet's line; up, as the
   // model has it, the lamp ahead, the back tip dipping just under the bonnet's edge
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.697, 1.78); pivot.userData.up = 0; pivot.userData.ang = 1.0; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.49, 0.708, 1.78); pivot.userData.up = 0; pivot.userData.ang = Math.PI / 2; pivot.userData.stock = { time: 0.75, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.025 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
     // (ITS BACK: smooth and white, a curve round the hinge itself, so wherever the pod is it stays against the
     // bonnet's edge, the lid's line running on into it; shaped here as the pod sits closed)
@@ -4467,7 +4467,7 @@ export function buildR85Body(car, addPanel) {
       const [kind, pop] = p.k.split('|'), mat = byKind[kind] || MAT.carbon;
       if (pop === 'hood' || pop === 'bumper') { const m = add(g, mat); m.userData.crushStyle = pop; continue; }
       if (pop) { const side = pop === 'popL' ? 0 : 1, pv = popups[side];
-        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(1.0);   // (stored down: the model has them up)
+        g.translate(-pv.position.x, -pv.position.y, -pv.position.z).rotateX(Math.PI / 2);   // (stored down: the model has them up; a quarter turn, as the real car's own open and close)
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
         m.userData.carOffset = pv.position.clone(); addPanel(m);
@@ -5438,7 +5438,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once
         // it's right at what it's going for, the knob, the handbrake, or the rim again)
-        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0.2, -0.05, 0)); }   // (palm to the lever's side, fingers round under it; the thumb out straight onto the button to let it off)
+        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0.03, -0.2, 0.02)); }   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
         else if (i === LH && shift < 1 && !paddles && shiftOut > 0.12) { setCurl(i, shiftOut > 0.85 ? [0.8, 0.95, 1.0, 1.05, 1.1] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === LH && (shift < 1 && !paddles || handbrakeAt && hbReach > 0.01)) setCurl(i, OPEN);
         else if (regrip[i]) setCurl(i, regrip[i].t > 0.85 ? [0.85, 1.05, 1.1, 1.12, 1.15] : OPEN);   // (letting go and taking a new hold: open till it's there)

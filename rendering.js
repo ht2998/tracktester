@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 244;
+const BUILD = 245;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6701,7 +6701,7 @@ function screenRain(dt) {
   // (the drops the wipers' blades pass over, as they cross his view of the glass, wiped off)
   const W3 = carModel.car.userData.f1?.wipers;
   if (W3 && wiperState?.on) for (const w of W3) {
-    const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang);
+    const pa = _wpA.copy(w.dir).applyAxisAngle(w.n, wiperState.ang * (w.k ?? 1));
     const p0 = _wpB.copy(pa).multiplyScalar(w.len * 0.25), p1 = _wpC.copy(pa).multiplyScalar(w.len);
     w.g.localToWorld(p0); w.g.localToWorld(p1); p0.project(camera); p1.project(camera);
     if (p0.z > 1 || p1.z > 1) continue;
@@ -6729,7 +6729,7 @@ function updateWipers(dt) {
   if (!wiperState.on) { wiperState.wait -= dt; if (wiperState.wait <= 0 && pause < Infinity) { wiperState.on = true; wiperState.t = 0; } }
   if (wiperState.on) { wiperState.t += dt; const u = Math.min(1, wiperState.t / period); wiperState.ang = Math.sin(Math.PI * u) * 1.65;
     if (u >= 1) { wiperState.on = false; wiperState.ang = 0; wiperState.wait = pause; } }
-  for (const w of W3) w.g.quaternion.copy(_wpQ.setFromAxisAngle(w.n, wiperState.ang));
+  for (const w of W3) w.g.quaternion.copy(_wpQ.setFromAxisAngle(w.n, wiperState.ang * (w.k ?? 1)));
 }
 
 // RAIN ON THE WINDSCREEN (the cars with one): the drops are on the glass itself, a layer laid over the
