@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 247;
+export const BUILD = 248;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5534,8 +5534,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
           else hbThumb = 0;
           if (hbReach > 0.01) { /* (as in the photos: his palm ON TOP of the grip, fingers round under it, carried up the lever's own arc
             about its pivot 18 cm behind the grip, pulled up about 32 degrees) */
-            const th = 0.55 * hbPull, oy = 0.028, oz = 0.18;
-            gripPt.lerp(_hbAt.copy(handbrakeAt).add(_hbUp.set(0, oy * Math.cos(th) + oz * Math.sin(th), -oy * Math.sin(th) + oz * Math.cos(th) - oz)), hbReach); } }
+            const th = 0.55 * hbPull, oy = 0.008, oz = 0.18;
+            gripPt.lerp(_hbAt.copy(handbrakeAt).add(_hbUp.set(0.028, oy * Math.cos(th) + oz * Math.sin(th), -oy * Math.sin(th) + oz * Math.cos(th) - oz)), hbReach); } }
         if (i === 1 - LH && wheelStyle === 'oem') { hornK += ((horn ? 1 : 0) - hornK) * Math.min(1, dt * 14);   // (the horn: his palm on the wheel's middle)
           if (hornK > 0.01) { wheel.localToWorld(knobPt.set(0, 0.01, -0.06 + 0.012 * hornK)); group.worldToLocal(knobPt); gripPt.lerp(knobPt, hornK); } }
         if (pressAt && i === 1 - LH && pressT < 1) { pressT = Math.min(1, pressT + dt / 0.75);
@@ -5563,7 +5563,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once
         // it's right at what it's going for, the knob, the handbrake, or the rim again)
-        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0.06, -0.2, 0.05 - 0.09 * hbPull)); }   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
+        else if (i === LH && handbrakeAt && hbReach > 0.12) { setCurl(i, hbReach > 0.85 ? [hbThumb > 0 ? 0.0 : 1.0, 1.3, 1.35, 1.35, 1.35] : OPEN); _aim.copy(gripPt).add(_hbUp.set(-0.2, -0.02, 0)); }   /* (held as he holds the wheel's rim: palm against its side, fingers round it, turned a quarter from palm-down) */   // (as a hand really takes it: palm down on top of the grip, fingers wrapped under it, the thumb along it to the button on its end, out straight to press it)
         else if (i === LH && shift < 1 && !paddles && shiftOut > 0.12) { setCurl(i, shiftOut > 0.85 ? [0.8, 0.95, 1.0, 1.05, 1.1] : OPEN); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === LH && (shift < 1 && !paddles || handbrakeAt && hbReach > 0.01)) setCurl(i, OPEN);
         else if (regrip[i]) setCurl(i, regrip[i].t > 0.85 ? [0.85, 1.05, 1.1, 1.12, 1.15] : OPEN);   // (letting go and taking a new hold: open till it's there)
