@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 246;
+export const BUILD = 247;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4987,7 +4987,7 @@ export function loadGlove() {
   return glovePromise;
 }
 
-export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelModel = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
+export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelModel = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -5025,7 +5025,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt 
   column.add(wheel);
   const paddleMeshes = [];                         // (right: up, left: down)
   const leds = [];                                 // (the shift lights: lit by the revs in update)
-  const GRIPX = wheelModel ? 0.155 : wheelStyle === 'oem' ? 0.185 : 0.125;
+  const GRIPX = rimR || (wheelModel ? 0.155 : wheelStyle === 'oem' ? 0.185 : 0.125);   // (rimR: a car's own wheel, measured)
   const RIM_R = GRIPX, RIM_Z = -0.03;   // (the rim's centre line: the three-spoke's 15.5 cm (35 cm across its outside), the road four-spoke's 18.5, the others' grips)   // (where his hands hold it: at a quarter to three)
   const ledMat = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0, roughness: 0.3 });
   const ledRow = (n, w, y, z, parent) => { for (let k = 0; k < n; k++) { const c = k < n * 0.4 ? 0x20ff40 : k < n * 0.8 ? 0xff2020 : 0x3060ff; const m = add(new THREE.BoxGeometry(w / n * 0.7, 0.007, 0.006).translate(-w / 2 + (k + 0.5) * w / n, y, z), ledMat(c), parent); leds.push(m); } };
@@ -5352,7 +5352,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt 
     _sa.copy(x).normalize(); _sb.copy(ref).addScaledVector(_sa, -ref.dot(_sa)); if (_sb.lengthSq() < 1e-8) _sb.set(0, 0, 1).addScaledVector(_sa, -_sa.z); _sb.normalize(); _sc.crossVectors(_sa, _sb);
     return out.makeBasis(_sa, _sb, _sc).setPosition(o); };
   const front = (a, j, b, sign) => { const d = new THREE.Vector3().subVectors(b, a), t = Math.max(0, Math.min(1, new THREE.Vector3().subVectors(j, a).dot(d) / Math.max(1e-6, d.lengthSq()))); return new THREE.Vector3().copy(a).addScaledVector(d, t).sub(j).multiplyScalar(sign); };
-  const setBone = (k, o0, x0, r0, o1, x1, r1, girth = 0.74) => {   // (rest o0 along x0 with front r0, to now o1 along x1 with front r1, stretched to fit; the model's loose suit taken in to his size)
+  const setBone = (k, o0, x0, r0, o1, x1, r1, girth = 1) => {   // (rest o0 along x0 with front r0, to now o1 along x1 with front r1, stretched to fit; the model's loose suit taken in to his size)
     const s = x1.length() / Math.max(1e-6, x0.length());
     frameOf(o0, x0, r0, _m1).invert(); frameOf(o1, x1, r1, _m2).multiply(_ms.makeScale(s, girth, girth)).multiply(_m1);
     suitBones[k].matrix.copy(_m2); suitBones[k].matrixWorldNeedsUpdate = true; };
@@ -5370,7 +5370,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt 
     g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setIndex(new THREE.BufferAttribute(F, 1)); g.computeVertexNormals();
     const R0 = {}; for (const [k, v] of Object.entries(h.rest)) R0[k] = new THREE.Vector3(...v);
     for (let k = 0; k < h.bones.length; k++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.userData.suitBone = k; group.add(b); suitBones.push(b); SR[h.bones[k]] = k; }
-    const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.layers.mask = chest.layers.mask; group.add(mesh);
     mesh.bind(new THREE.Skeleton(suitBones, suitBones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     // (the old shapes he was made of: kept, unseen)
@@ -5398,7 +5398,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt 
       setBone(SR['thigh' + S], R0['hip' + S], _v3.subVectors(R0['knee' + S], R0['hip' + S]), fr0, L.hip, _v4.subVectors(kn, L.hip), fr1);
       setBone(SR['shin' + S], R0['knee' + S], _v3.subVectors(R0['ankle' + S], R0['knee' + S]), fr0, kn, _v4.subVectors(L.ank, kn), fr1);
       const a = (L.footA ?? 0.35) - 0.7, rest = _v3.subVectors(R0['toe' + S], R0['ankle' + S]), toe = _v4.set(0, -Math.sin(a), Math.cos(a)).multiplyScalar(rest.length());
-      setBone(SR['foot' + S], R0['ankle' + S], rest, YV, L.ank, toe, YV, 0.9); }
+      setBone(SR['foot' + S], R0['ankle' + S], rest, YV, L.ank, toe, YV, 0.92); }
   };
   const driverPartsList = [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])];
   const api = {
