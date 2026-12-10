@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 264;
+const BUILD = 265;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1684,7 +1684,7 @@ function setLights(mode) {
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
     b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;
-    if (b === beam2) b.visible = beam.visible;   // (always there, dark when off: switching a light on or off costs every surface a rebuild, so it never switches)   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
+    if (b === beam2) b.visible = mode > 0 && beam.visible;   // (the second beam only while the lights are on: always there, it made every surface in the game cost more, all the time)   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
     b.angle = l.angle;
     b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
