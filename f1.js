@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 241;
+export const BUILD = 242;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5169,7 +5169,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const a = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), h = Math.sqrt(Math.max(0, THIGH * THIGH - a * a));
     _u.copy(UPV).addScaledVector(_d, -UPV.dot(_d)).normalize();          // (the knee bends up)
     _k.copy(L.hip).addScaledVector(_d, a).addScaledVector(_u, h);
-    bone(L.thigh, L.hip, _k, 0.065); bone(L.shin, _k, ankle, 0.048); L.knee.position.copy(_k);
+    bone(L.thigh, L.hip, _k, 0.065); bone(L.shin, _k, ankle, 0.048); L.knee.position.copy(_k); (L.ank ??= new THREE.Vector3()).copy(ankle);
   };
   legs.forEach((L, i) => placeLeg(L, new THREE.Vector3(i === 0 ? pedalAt.throttle : (paddles ? pedalAt.brake : pedalAt.clutch), pedalY + 0.06, pedalZ - 0.03)));   // (where they start)
   // the driver: shoulders and chest just under the rim, arms to the wheel
@@ -5268,7 +5268,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const hand = sh.clone().add(V.d);
     // (the sleeve stops at his wrist, where the glove's cuff takes over: not on through into the glove)
     seg(arms[i].upper, sh, elbow, U); seg(arms[i].fore, elbow, _wr.copy(hand).addScaledVector(V.dir.copy(hand).sub(elbow).normalize(), gloves[i] ? -0.015 : 0), F);
-    arms[i].elbow.position.copy(elbow);
+    arms[i].elbow.position.copy(elbow); (arms[i].pts ??= { sh: new THREE.Vector3(), el: new THREE.Vector3(), wr: new THREE.Vector3() }); arms[i].pts.sh.copy(sh); arms[i].pts.el.copy(elbow); arms[i].pts.wr.copy(hand);
     arms[i].hand.position.copy(hand);
     arms[i].hand.quaternion.copy(arms[i].fore.quaternion);
   };
@@ -5295,6 +5295,66 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
   if (hideWheel) { lever.traverse((o) => { if (o.isMesh) o.visible = false; }); for (const o of [gate, screen]) o.visible = false; }
   if (wheelStyle === 'oem') screen.visible = false;   // (a road car: its own dials, no racing screen floating under them)   // (the lever itself stays, unseen, to carry the model's knob)
+  // HIS OVERALLS (the road cars): one skinned suit (CC-BY, see CREDITS), plain red with white trims, black boots,
+  // over the same joints the game moves him by: his torso turned about his hips, shoulders, elbows and wrists where
+  // his arms reach, hips, knees and ankles where his legs go to the pedals, the boots rigid on them. Each part of the
+  // suit is carried by its bone from where it hangs on the model to where his joint is, so the cloth bends at the
+  // joints and never parts; his helmet and gloves the game's own, over it
+  const suitBones = [], SR = {}, _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3(), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _ms = new THREE.Matrix4();
+  let suitRest = null;
+  const suitRig = { mesh: null };
+  const frameOf = (o, x, ref, out) => {   // (a joint's frame: x along the limb, y its front, z across)
+    _sa.copy(x).normalize(); _sb.copy(ref).addScaledVector(_sa, -ref.dot(_sa)); if (_sb.lengthSq() < 1e-8) _sb.set(0, 0, 1).addScaledVector(_sa, -_sa.z); _sb.normalize(); _sc.crossVectors(_sa, _sb);
+    return out.makeBasis(_sa, _sb, _sc).setPosition(o); };
+  const front = (a, j, b, sign) => { const d = new THREE.Vector3().subVectors(b, a), t = Math.max(0, Math.min(1, new THREE.Vector3().subVectors(j, a).dot(d) / Math.max(1e-6, d.lengthSq()))); return new THREE.Vector3().copy(a).addScaledVector(d, t).sub(j).multiplyScalar(sign); };
+  const setBone = (k, o0, x0, r0, o1, x1, r1) => {   // (rest o0 along x0 with front r0, to now o1 along x1 with front r1, stretched to fit)
+    const s = x1.length() / Math.max(1e-6, x0.length());
+    frameOf(o0, x0, r0, _m1).invert(); frameOf(o1, x1, r1, _m2).multiply(_ms.makeScale(s, 1, 1)).multiply(_m1);
+    suitBones[k].matrix.copy(_m2); suitBones[k].matrixWorldNeedsUpdate = true; };
+  if (ROAD && typeof fetch !== 'undefined') fetch('suit.bin').then((r) => r.arrayBuffer()).then((buf) => {
+    const hl = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))); let o = 4 + hl;
+    const P = new Float32Array(buf.slice(o, o + h.nv * 12)); o += h.nv * 12;
+    const J = new Uint8Array(buf.slice(o, o + h.nv * 4)); o += h.nv * 4;
+    const Wt = new Uint8Array(buf.slice(o, o + h.nv * 4)); o += h.nv * 4;
+    const C = new Uint8Array(buf.slice(o, o + h.nv)); o += h.nv + ((4 - h.nv % 4) % 4);
+    const F = new Uint32Array(buf.slice(o, o + h.nf * 12));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from(J), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from(Wt, (v) => v / 255), 4));
+    const cols = [new THREE.Color(suit), new THREE.Color(0xf2f2f2), new THREE.Color(0x141416)], ca = new Float32Array(h.nv * 3);
+    for (let k = 0; k < h.nv; k++) { const c = cols[C[k]] || cols[0]; ca[k * 3] = c.r; ca[k * 3 + 1] = c.g; ca[k * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.setIndex(new THREE.BufferAttribute(F, 1)); g.computeVertexNormals();
+    const R0 = {}; for (const [k, v] of Object.entries(h.rest)) R0[k] = new THREE.Vector3(...v);
+    for (let k = 0; k < h.bones.length; k++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; group.add(b); suitBones.push(b); SR[h.bones[k]] = k; }
+    const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.layers.mask = chest.layers.mask; group.add(mesh);
+    mesh.bind(new THREE.Skeleton(suitBones, suitBones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+    // (the old shapes he was made of: kept, unseen)
+    const none = new THREE.MeshBasicMaterial({ visible: false });
+    for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow])]) m.material = none;
+    driverPartsList.push(mesh); mesh.visible = chest.visible; suitRest = R0; suitRig.mesh = mesh;
+  }).catch(() => { /* (no suit file: he keeps the shapes he had) */ });
+  const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), ZV = new THREE.Vector3(0, 0, 1), YV = new THREE.Vector3(0, 1, 0), _zq = new THREE.Vector3();
+  const poseSuit = () => {
+    if (!suitRig.mesh || !suitRest) return; const R0 = suitRest;
+    // (the torso: from his hips up to his collar, turned with the rest of him)
+    const hc = _v1.set(0, hipY, hipZ), col = _v2.set(0, 0.61 + TY, -0.11 + TZ).sub(HIP).applyQuaternion(_bq).add(HIP);
+    setBone(SR.torso, R0.hips, _v3.subVectors(R0.neck, R0.hips), ZV, hc, _v4.subVectors(col, hc), _zq.copy(ZV).applyQuaternion(_bq));
+    // (the arms: shoulder to elbow, elbow to wrist; the front of the arm the side away from the elbow's point)
+    for (const [i, S] of [[0, 'R'], [1, 'L']]) { const p = arms[i].pts; if (!p) continue;
+      const fr0 = front(R0['arm' + S], R0['elbow' + S], R0['wrist' + S], 1), fr1 = front(p.sh, p.el, p.wr, 1);
+      if (fr1.lengthSq() < 1e-6) fr1.copy(POLE[i]).negate();
+      setBone(SR['arm' + S], R0['arm' + S], _v3.subVectors(R0['elbow' + S], R0['arm' + S]), fr0, p.sh, _v4.subVectors(p.el, p.sh), fr1);
+      setBone(SR['fore' + S], R0['elbow' + S], _v3.subVectors(R0['wrist' + S], R0['elbow' + S]), fr0, p.el, _v4.subVectors(p.wr, p.el), fr1); }
+    // (the legs: hip to knee, knee to ankle, the front of the leg the way the knee points; the boot rigid along the pedal)
+    for (const [i, S] of [[0, 'R'], [1, 'L']]) { const L = legs[i]; if (!L.ank) continue;
+      const kn = L.knee.position, fr0 = front(R0['hip' + S], R0['knee' + S], R0['ankle' + S], -1), fr1 = front(L.hip, kn, L.ank, -1);
+      if (fr1.lengthSq() < 1e-6) fr1.set(0, 1, 0);
+      setBone(SR['thigh' + S], R0['hip' + S], _v3.subVectors(R0['knee' + S], R0['hip' + S]), fr0, L.hip, _v4.subVectors(kn, L.hip), fr1);
+      setBone(SR['shin' + S], R0['knee' + S], _v3.subVectors(R0['ankle' + S], R0['knee' + S]), fr0, kn, _v4.subVectors(L.ank, kn), fr1);
+      const a = (L.footA ?? 0.35) - 0.7, rest = _v3.subVectors(R0['toe' + S], R0['ankle' + S]), toe = _v4.set(0, -Math.sin(a), Math.cos(a)).multiplyScalar(rest.length());
+      setBone(SR['foot' + S], R0['ankle' + S], rest, YV, L.ank, toe, YV); }
+  };
+  const driverPartsList = [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])];
   return {
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
@@ -5303,7 +5363,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     hip: HIP,
     handbrakePull: () => (handbrakeAt ? hbPull : null),   // (how far up he's pulled the lever: the car's lever follows his hand)
     lever,                  // (how far it's turned: a car using its model's own wheel turns that by it)
-    driverParts: [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
+    driverParts: driverPartsList,   // (him, without the wheel: for climbing out)
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = shift < 1 ? Math.min(shift, 0.3) : 0;   // (another change while his hand's still on the lever: it stays there and carries on)
@@ -5340,7 +5400,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { x += (pedalAt.throttle - x) * 0.45 * stab; press = Math.max(press, 0.5 + 0.3 * stab); }   // (heel and toe: rolled across onto the throttle)
         const a = 0.35 + 0.45 * press;
         footPt.set(x, pedalY - 0.04 + Math.cos(a) * 0.1, pedalZ + Math.sin(a) * 0.1 - 0.06);
-        feet[i].position.copy(footPt); feet[i].rotation.x = a - 0.35;
+        feet[i].position.copy(footPt); feet[i].rotation.x = a - 0.35; legs[i].footA = a;
         placeLeg(legs[i], footPt);
       }
       if (limp) { steer = 0; speed = 0; slip = 0; bump = 0; shift = 1; }
@@ -5493,6 +5553,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         });
         tex.needsUpdate = true;
       }
+      poseSuit();   /* (his overalls on the joints just placed) */
     },
   };
 }

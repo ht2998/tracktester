@@ -29,3 +29,4 @@ cropped, resized and in places recoloured for the game.
 - Driver's helmet (helmet.bin): a racing helmet model by ramyouny (Sketchfab, Sketchfab Standard licence), the scoop over its visor and the visor's printed logo removed, thinned, painted white.
 - Driver's gloves (glove.bin): a glove model by Deep_art (Sketchfab, CC-BY-4.0), its colours flattened, skinned over a hand skeleton added here.
 - TTJ-90 steering wheel (r91wheel.bin): a three-spoke racing wheel model supplied by the player, simplified, its texture (with its printed name) not used, plain colours. Author and licence to be confirmed.
+- Driver's overalls and boots (suit.bin): a race driver model by BELAZ (Sketchfab, CC-BY-4.0), only its suit and boots kept (its head, hands and headwear left out), its textures not used: plain red with white trims, black boots; its skin weights folded onto the game's own joints.
