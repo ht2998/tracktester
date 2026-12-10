@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 251;
+export const BUILD = 252;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5285,7 +5285,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       arms[i].hand.add(root); gloves[i] = { root, hinge };
     }); });
   const _gq = new THREE.Quaternion(), _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gz = new THREE.Vector3(), _gm = new THREE.Matrix4();
-  const handAxis = [null, null];   // (a hand's own line, wrist to fingers, when it has to follow something other than the forearm)
+  const handAxis = [null, null], _hp = new THREE.Vector3(), _hy = new THREE.Vector3(0, 1, 0);   // (a hand's own line, wrist to fingers, when it has to follow something other than the forearm)
   const poseHand = (i, aim, dt) => {   // (turn the hand so its palm faces 'aim', and ease each finger toward its curl)
     const G = gloves[i]; if (!G) return;
     const h = arms[i].hand; _gy.set(0, 1, 0).applyQuaternion(arms[i].fore.quaternion); if (handAxis[i]) { _gy.lerp(handAxis[i], handAxis[i].k).normalize(); handAxis[i] = null; }
@@ -5445,11 +5445,17 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         const k = i === 1 ? (paddles ? 'brake' : 'clutch') : 'throttle';
         let x = pedalAt[k], press = pedalPress[k];
         if (i === 0 && !paddles) { x += (pedalAt.brake - pedalAt.throttle) * pedalPress.across; press = press * (1 - pedalPress.across) + pedalPress.brake * pedalPress.across; }
-        let yaw = 0;
-        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { const to = pedalAt.throttle - x; x += Math.sign(to) * Math.min(Math.abs(to), 0.2 * Math.sin(0.4)) * stab; yaw = -Math.sign(to) * 0.4 * stab;   /* (the heel swung across as far as the toes' pivot allows: the toes stay put on the brake) */ press = Math.max(press, pedalPress.brake); }   // (HEEL AND TOE: the ball of his foot stays on the brake, still pressing; his heel swings across to stab the throttle, the foot pivoting about its toes, his ankle and knee going a little with it)
-        legs[i].footYaw = yaw;
+        // HEEL AND TOE: the ball of his right foot stays on the brake, still pressing, and is the pivot: his heel swings
+        // across on an arc round it onto the throttle and back, and his leg, on the heel, swings with it off that pivot
+        let yaw = 0, ht = 0;
+        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { ht = stab; press = Math.max(press, pedalPress.brake); }
         const a = 0.35 + 0.45 * press;
         footPt.set(x, pedalY - 0.04 + Math.cos(a) * 0.1, pedalZ + Math.sin(a) * 0.1 - 0.06);
+        if (ht > 0) { const to = pedalAt.throttle - x, FL = 0.15;   // (heel to the ball of the foot, along the ground)
+          const piv = _hp.set(0, -Math.sin(a - 0.7), Math.cos(a - 0.7)).multiplyScalar(FL).add(footPt);
+          yaw = -Math.sign(to) * Math.asin(Math.min(0.95, Math.abs(to) / FL)) * ht;
+          footPt.sub(piv).applyAxisAngle(_hy, yaw).add(piv); }
+        legs[i].footYaw = yaw;
         feet[i].position.copy(footPt); feet[i].rotation.x = a - 0.35; legs[i].footA = a;
         placeLeg(legs[i], footPt);
       }
