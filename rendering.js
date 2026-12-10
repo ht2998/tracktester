@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 251;
+const BUILD = 252;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1675,10 +1675,11 @@ function setLights(mode) {
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
     b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;
-    if (b === beam2) b.visible = mode > 0 && beam.visible;   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
+    if (b === beam2) b.visible = false;   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
     b.angle = l.angle;
     b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
+  if (beam && beam2) { beam.position.x = 0; beam.target.position.x = 0; if (!beam.userData.dead) beam.intensity = l.intensity * (beam2.userData.dead ? 0.55 : 1.1); beam.angle = Math.min(1.0, l.angle * 1.25); }   // (the one beam from the middle, wide enough for both lamps)
   headLens.emissive.setHex(mode ? 0xfff1c8 : 0x332a10);
   headLens.emissiveIntensity = mode ? l.glow : 1;
 }
@@ -4939,18 +4940,20 @@ function updateExplosion(dt) {
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
+    let beamSum = 0;   /* (ONE beam for both lamps: each lamp adds its share; a second light costs every surface in the game) */
     if (pu) pu.forEach((g, i) => { const want = lightsMode > 0 || popsRaised ? 1 : 0, st = g.userData.stock;
       if (st && !g.userData.stuck) { if (want !== g.userData.want) { g.userData.want = want; g.userData.wait = st.lag; }   // (the stock motors: a steady swing, one side a few ms behind)
         if ((g.userData.wait -= dt) <= 0) g.userData.up = Math.max(0, Math.min(1, g.userData.up + Math.sign(want - g.userData.up) * dt / st.time)); }
       else if (!g.userData.stuck) g.userData.up += (want - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
-      const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
+      const lamp = carModel.car.userData.f1.lamps?.[i], beam = carModel.beam;
       // (one flicker per lamp per frame, shared by its glass and its beam on the road, so they go together)
       const fl = lamp?.userData.cracked && !lamp.userData.broken ? (Math.random() < 0.08 ? 0.12 : 0.6 + Math.random() * 0.4) : 1;
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? fl : 0.2; });
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
-      if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); }); }
+      beamSum += lamp?.userData.broken ? 0 : 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); });
+    if (pu && carModel.beam && lightsMode > 0) carModel.beam.intensity = carModel.beam.userData.dead ? 0 : LIGHTS[lightsMode].intensity * beamSum; }
   if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
@@ -6212,6 +6215,15 @@ renderer.setAnimationLoop(() => {
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
+  // (KEEPING IT SMOOTH: the picture's sharpness eased down while the game runs under about 30 frames a second, and
+  // back up when there's room, never above the chosen quality's own)
+  { const A = (window.__adapt ??= { t: performance.now(), n: 0, pr: renderer.getPixelRatio() }); A.n++;
+    const el = performance.now() - A.t;
+    if (el > 1000) { const fps = A.n * 1000 / el; A.t = performance.now(); A.n = 0;
+      const top = QUALITY.pixelRatio, was = A.pr;
+      if (fps < 28 && A.pr > 0.5) A.pr = Math.max(0.5, A.pr - (fps < 18 ? 0.25 : 0.12));
+      else if (fps > 45 && A.pr < top) A.pr = Math.min(top, A.pr + 0.08);
+      if (A.pr !== was && !document.hidden) { renderer.setPixelRatio(A.pr); renderer.setSize(window.innerWidth, window.innerHeight); ultraFx?.composer?.setPixelRatio?.(A.pr); } } }
   fixedDt = dt;
   // paused (a menu open on a phone): nothing moves; the last picture stays
   if (gamePaused) { pausedMenus(); if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
@@ -6872,7 +6884,8 @@ function updateMirrors() {
     carModel.car.traverse((o) => { const k = o.material?.userData?.cabin; if (o.isMesh && k) o.layers.set(2); });
     for (const h of b.helmet || []) h.layers.set(2);
     b.mirrorSet = b.mirrorFaces.map((f) => {
-      const rt = new THREE.WebGLRenderTarget(320, 320, { type: THREE.HalfFloatType });
+      const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
+      rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
       let n = new THREE.Vector3(...f.n).normalize();
       // (the rear-view mirror: aimed as a driver sets one, halfway between his eyes and the middle of the
       // rear window, so it shows straight back through the car)
@@ -6885,13 +6898,13 @@ function updateMirrors() {
       // built, rounded at its corners; the picture laid across it square to the way it faces)
       const own = ownMirrorGlass(f, n);
       let face;
-      if (own) { face = new THREE.Mesh(own, mirrorMat(rt)); carModel.car.add(face); }
+      if (own) { face = new THREE.Mesh(own, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 })); carModel.car.add(face); }
       else { const sh = new THREE.Shape(), W2 = f.w / 2, H2 = f.h / 2, R = Math.min(W2, H2) * 0.45;
         sh.moveTo(-W2 + R, -H2); sh.lineTo(W2 - R, -H2); sh.quadraticCurveTo(W2, -H2, W2, -H2 + R); sh.lineTo(W2, H2 - R); sh.quadraticCurveTo(W2, H2, W2 - R, H2);
         sh.lineTo(-W2 + R, H2); sh.quadraticCurveTo(-W2, H2, -W2, H2 - R); sh.lineTo(-W2, -H2 + R); sh.quadraticCurveTo(-W2, -H2, -W2 + R, -H2);
         const geo = new THREE.ShapeGeometry(sh, 8), uv = geo.attributes.uv, P = geo.attributes.position;
         for (let k = 0; k < P.count; k++) uv.setXY(k, (P.getX(k) + W2) / f.w, (P.getY(k) + H2) / f.h);
-        face = new THREE.Mesh(geo, mirrorMat(rt));
+        face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
         face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face); }
       if (f.rear && !f.own) {   // (the rear-view mirror's housing and its stem to the roof)
         const dk = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6 });
@@ -6905,41 +6918,18 @@ function updateMirrors() {
     b.mirrorTurn = 0;
     carModel.car.traverse((o) => { if (o.userData?.mirrorCovered) o.visible = false; });   // (the car's own shiny glass under the pictures: hidden, so there's no second surface)
   }
-  // (A REAL MIRROR: what it shows depends on where you look at it from. Each frame, from wherever the camera is
-  // (in his seat or outside the car), a camera mirrored through the glass's plane draws the world, clipped at
-  // the glass; the glass shows the part of that picture lying behind it, as seen from the camera)
-  if (driverOut && cameraMode === 'cockpit') return;
-  const camW = camera.getWorldPosition(_mrA), car = carModel.car;
-  if (camW.distanceTo(car.position) > 8) return;
-  _mrRot.extractRotation(camera.matrixWorld);
-  { const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];   /* (one mirror a frame, in turn: cheap) */
-    M.face.updateMatrixWorld();
-    const P = car.localToWorld(_mrP.copy(M.at)), N = _mrN.copy(M.n).transformDirection(car.matrixWorld);
-    const view = _mrV.subVectors(P, camW); if (view.dot(N) > 0) return;            // (from behind the glass: nothing to see)
-    view.reflect(N).negate().add(P);
-    const look = _mrL.set(0, 0, -1).applyMatrix4(_mrRot).add(camW), tgt = _mrT.subVectors(P, look).reflect(N).negate().add(P);
-    const vc = M.cam; vc.position.copy(view); vc.up.set(0, 1, 0).applyMatrix4(_mrRot).reflect(N); vc.lookAt(tgt);
-    vc.near = camera.near; vc.far = camera.far; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
-    const tm = M.face.material.uniforms.textureMatrix.value;
-    tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse).multiply(M.face.matrixWorld);
-    // (the near plane laid on the glass itself, so nothing on this side of it gets in the way)
-    _mrPl.setFromNormalAndCoplanarPoint(N, P).applyMatrix4(vc.matrixWorldInverse);
-    const cp = _mrC.set(_mrPl.normal.x, _mrPl.normal.y, _mrPl.normal.z, _mrPl.constant), pm = vc.projectionMatrix, e = pm.elements;
-    _mrQ.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
-    cp.multiplyScalar(2 / cp.dot(_mrQ)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w;
-    M.face.visible = false;
-    const prev = renderer.getRenderTarget(), xr = renderer.xr.enabled, sm = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(M.rt); renderer.state.buffers.depth.setMask(true); renderer.clear(); renderer.render(scene, vc);
-    renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sm; renderer.setRenderTarget(prev);
-    M.face.visible = true;
-  }
-}
-const _mrA = new THREE.Vector3(), _mrP = new THREE.Vector3(), _mrN = new THREE.Vector3(), _mrV = new THREE.Vector3(), _mrL = new THREE.Vector3(), _mrT = new THREE.Vector3();
-const _mrRot = new THREE.Matrix4(), _mrPl = new THREE.Plane(), _mrC = new THREE.Vector4(), _mrQ = new THREE.Vector4();
-function mirrorMat(rt) {
-  return new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: rt.texture }, textureMatrix: { value: new THREE.Matrix4() }, tint: { value: new THREE.Color(0xd8dde2) } },
-    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv;\n#include <common>\n#include <logdepthbuf_pars_vertex>\nvoid main(){ vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
-    fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 tint; varying vec4 vUv;\n#include <logdepthbuf_pars_fragment>\nvoid main(){\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(tint * texture2DProj(tDiffuse, vUv).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  if (cameraMode !== 'cockpit' || driverOut) return;
+  const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];
+  // where his eyes are, in the car's frame; the line from them to the mirror, bounced off it
+  const eye = carModel.car.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
+  const d = M.at.clone().sub(eye), dist = d.length(); d.normalize();
+  const r = d.clone().addScaledVector(M.n, -2 * d.dot(M.n));
+  const wp = carModel.car.localToWorld(M.at.clone()), wl = carModel.car.localToWorld(M.at.clone().add(r));
+  M.cam.position.copy(wp); M.cam.up.copy(carModel.car.localToWorld(new THREE.Vector3(0, 1, 0)).sub(carModel.car.localToWorld(new THREE.Vector3())).normalize()); M.cam.lookAt(wl);
+  M.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(M.f.h / 2 / Math.max(0.3, dist))) * 1.6; M.cam.updateProjectionMatrix();
+  M.face.visible = false;
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(prev);
+  M.face.visible = true;
 }
 
 // THE RAIN STOPS ON THE CAR: a map of the car's top surface (its highest point over every 8 cm square,
