@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 68;
+export const BUILD = 69;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -389,6 +389,9 @@ export class Garage {
     m.traverse((o) => { if (o.isLight) o.visible = false; });
     // (its own paint, so turning it clear here leaves the car you drive alone)
     m.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((x) => x.clone()) : o.material.clone(); });
+    // (his skinned overalls: the copy's suit put on the copy's own bones, so he sits in it here as in the car)
+    m.traverse((o) => { if (!o.isSkinnedMesh || !o.userData.suit) return; const bones = []; o.parent.traverse((b) => { if (b.isBone && b.userData.suitBone != null) bones[b.userData.suitBone] = b; });
+      if (bones.length) o.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); });
     this.carSpot.add(m);
     this.model = m;
     // the clear / solid box: only for a car whose insides are built

@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 253;
+const BUILD = 254;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6215,15 +6215,6 @@ renderer.setAnimationLoop(() => {
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
-  // (KEEPING IT SMOOTH: the picture's sharpness eased down while the game runs under about 30 frames a second, and
-  // back up when there's room, never above the chosen quality's own)
-  { const A = (window.__adapt ??= { t: performance.now(), n: 0, pr: renderer.getPixelRatio() }); A.n++;
-    const el = performance.now() - A.t;
-    if (el > 1000) { const fps = A.n * 1000 / el; A.t = performance.now(); A.n = 0;
-      const top = QUALITY.pixelRatio, was = A.pr;
-      if (fps < 28 && A.pr > 0.5) A.pr = Math.max(0.5, A.pr - (fps < 18 ? 0.25 : 0.12));
-      else if (fps > 45 && A.pr < top) A.pr = Math.min(top, A.pr + 0.08);
-      if (A.pr !== was && !document.hidden) { renderer.setPixelRatio(A.pr); renderer.setSize(window.innerWidth, window.innerHeight); ultraFx?.composer?.setPixelRatio?.(A.pr); } } }
   fixedDt = dt;
   // paused (a menu open on a phone): nothing moves; the last picture stays
   if (gamePaused) { pausedMenus(); if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
