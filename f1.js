@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 250;
+export const BUILD = 251;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5446,7 +5446,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         let x = pedalAt[k], press = pedalPress[k];
         if (i === 0 && !paddles) { x += (pedalAt.brake - pedalAt.throttle) * pedalPress.across; press = press * (1 - pedalPress.across) + pedalPress.brake * pedalPress.across; }
         let yaw = 0;
-        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { const to = pedalAt.throttle - x; x += to * 0.12 * stab; yaw = -Math.sign(to) * 0.7 * stab; press = Math.max(press, pedalPress.brake); }   // (HEEL AND TOE: the ball of his foot stays on the brake, still pressing; his heel swings across to stab the throttle, the foot pivoting about its toes, his ankle and knee going a little with it)
+        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { const to = pedalAt.throttle - x; x += Math.sign(to) * Math.min(Math.abs(to), 0.2 * Math.sin(0.4)) * stab; yaw = -Math.sign(to) * 0.4 * stab;   /* (the heel swung across as far as the toes' pivot allows: the toes stay put on the brake) */ press = Math.max(press, pedalPress.brake); }   // (HEEL AND TOE: the ball of his foot stays on the brake, still pressing; his heel swings across to stab the throttle, the foot pivoting about its toes, his ankle and knee going a little with it)
         legs[i].footYaw = yaw;
         const a = 0.35 + 0.45 * press;
         footPt.set(x, pedalY - 0.04 + Math.cos(a) * 0.1, pedalZ + Math.sin(a) * 0.1 - 0.06);
