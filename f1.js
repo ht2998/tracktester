@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 244;
+export const BUILD = 245;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5284,7 +5284,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   let hFrom = [0, 0], hTo = [0, 0], hT = 1, lastGear = null; const hCur = [0, 0];
   // CHANGING DOWN, HEEL AND TOE: still on the brake, the right foot rolls across to
   // stab the throttle while the left dips the clutch, the revs matched for the lower gear
-  let blip = 1;
+  let blip = 1, dip = 1;
   let t = 0, shift = 1, shiftDir = 0, fight = 0, panelClock = 0, wheelAngle = 0, bumpS = 0;
   const gA = [Math.PI, 0], regrip = [null, null]; let shiftOut = 0;   // (each hand's hold on the rim, as an angle round it; a hand changing its hold)
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
@@ -5368,7 +5368,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = shift < 1 ? Math.min(shift, 0.3) : 0;   // (another change while his hand's still on the lever: it stays there and carries on)
-      shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
+      shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; dip = 0; },   // (every change: the clutch dipped, even for a moment)
     // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
     press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
     update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false, away = false, whip = null }) {
@@ -5382,7 +5382,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       // (the right foot across to the brake in the TT-88, back to the throttle after)
       if (limp) { throttle = 0; brake = 0; clutch = 0; }
       // (the heel-and-toe on a change down: the clutch dipped, the throttle stabbed)
-      blip = Math.min(1, blip + dt / 0.4);
+      blip = Math.min(1, blip + dt / 0.4); dip = Math.min(1, dip + dt / 0.3);
+      if (dip < 1 && !paddles && !limp) clutch = Math.max(clutch, Math.sin(Math.PI * dip) * 1.4);   /* (his left foot down on the clutch through the change, and up again) */
       const stab = blip < 1 && !limp ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (blip - 0.15) / 0.45)))) : 0;
       if (blip < 0.8 && !paddles && !limp) clutch = Math.max(clutch, 1);
       throttle = Math.max(throttle, stab * 0.7);
