@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 250;
+const BUILD = 251;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1349,7 +1349,7 @@ function aimPoint() {
 let heavyPhys = null;
 let heavyMode = false;
 let teleportGrace = 0;     // (just moved by the game, not driven: no crash counts for a moment)
-const _whipN = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipE = new THREE.Euler();
+const _whipN = new THREE.Vector3(), _whipN0 = new THREE.Vector3(), _whipH = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipQb = new THREE.Quaternion(), _whipE = new THREE.Euler();
 let driverOut = null, driverDead = false, burnStill = 0, bigHit = 0, bigHitT = 0;   // (the driver: out of the car, or killed in it: see THE DRIVER GETS OUT)
 let typedKeys = '';
 const toast = document.createElement('div');
@@ -6415,9 +6415,13 @@ renderer.setAnimationLoop(() => {
       W.pv += (-K * W.p - C * W.pv - W.ax * 0.9) * dt; W.p += W.pv * dt; W.p = Math.max(-0.35, Math.min(0.5, W.p));
       W.rv += (-K * W.r - C * W.rv + ay * 0.5) * dt; W.r += W.rv * dt; W.r = Math.max(-0.3, Math.min(0.3, W.r));
       if (driverDead) W.p = W.r = 0;
-      const g = f1Cockpit.group.position, N = _whipN.set(g.x, g.y + 0.6, g.z - 0.05);   // (the base of his neck)
-      _whipQ.setFromEuler(_whipE.set(W.p, 0, W.r));
-      F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(W.base[k]).sub(N).applyQuaternion(_whipQ).add(N); }); }
+      // (his whole upper body goes with it, turned about his hips, a part of the swing; his head on his neck the rest)
+      W.body = { p: Math.max(-0.12, Math.min(0.15, W.p * 0.45)), r: Math.max(-0.1, Math.min(0.1, W.r * 0.45)) };
+      const g = f1Cockpit.group.position, N = _whipN.set(g.x, g.y + 0.6, g.z - 0.05), Hc = _whipH.copy(f1Cockpit.hip).add(g);
+      _whipQb.setFromEuler(_whipE.set(W.body.p, 0, W.body.r)); N.sub(Hc).applyQuaternion(_whipQb).add(Hc);
+      _whipQ.setFromEuler(_whipE.set(W.p - W.body.p, 0, W.r - W.body.r)).premultiply(_whipQb);
+      const N0 = _whipN0.set(g.x, g.y + 0.6, g.z - 0.05);
+      F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;
     if (F.tcamPod) F.tcamPod.visible = cameraMode !== 'tcam';
@@ -6441,7 +6445,7 @@ renderer.setAnimationLoop(() => {
       das: dasT,
       steer: physics.steer, maxSteer: physics.spec.maxSteer, speed: physics.vx, slip: physics.vy,
       bump: Math.abs(physics.ground.rate || 0) * 0.02 + Math.abs(bodyLean.heave) * 2,
-      gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead, away: !!driverOut,
+      gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead, away: !!driverOut, whip: carModel.car.userData.f1?.whip?.body || null,
       throttle: input.throttle || 0, brake: input.brake || 0, clutch: input.clutch ? 1 : 0,
       wear: physics.tyres.map((t) => t.wear || 0), handbrake: !!input.handbrake, horn: !!input.horn && HAS_HORN,
     });

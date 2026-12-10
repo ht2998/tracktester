@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 240;
+export const BUILD = 241;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5211,6 +5211,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     };
   });
   const SH = [new THREE.Vector3(-0.15, 0.5 + TY, -0.08 + TZ), new THREE.Vector3(0.15, 0.5 + TY, -0.08 + TZ)];   // right, left shoulder
+  /* (his upper body thrown about with the car, the one torso turned about his hips; his shoulders, so his arms, with it) */
+  const SH0 = SH.map((v) => v.clone()), HIP = new THREE.Vector3(0, hipY + 0.04, hipZ - 0.1), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
   // THE GLOVES: one glove skinned over a hand's own bones (wrist, palm, three to each finger and the
   // thumb), the glove a single skin over them all, so it bends and creases with the joints and never parts;
   // the left one its mirror. Each finger curls on its own (curl[]: thumb, index, middle, ring, little)
@@ -5298,6 +5300,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
     wheelAngle: () => wheelAngle,
     wave: (on) => { waving = on; },   // (his right hand up, waving: the drive in after a win)
+    hip: HIP,
     handbrakePull: () => (handbrakeAt ? hbPull : null),   // (how far up he's pulled the lever: the car's lever follows his hand)
     lever,                  // (how far it's turned: a car using its model's own wheel turns that by it)
     driverParts: [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
@@ -5307,7 +5310,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
     // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
     press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
-    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false, away = false }) {
+    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false, away = false, whip = null }) {
+      _bq.setFromEuler(_be.set(whip ? whip.p : 0, 0, whip ? whip.r : 0)); chest.quaternion.copy(_bq); chest.position.copy(HIP).sub(V.a.copy(HIP).applyQuaternion(_bq));
+      for (let k = 0; k < 2; k++) SH[k].copy(SH0[k]).sub(HIP).applyQuaternion(_bq).add(HIP);
       column.position.z = 0.45 - 0.04 * das;
       { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
         leds.forEach((m, k) => { m.material.emissiveIntensity = flash ? 2.5 : k < lit ? 2.2 : 0; }); }          // (dual-axis steering: the wheel pulled back toward him on the straights)
