@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 252;
+export const BUILD = 253;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5212,7 +5212,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     const ankle = foot;
     _d.subVectors(ankle, L.hip); const d = Math.min(_d.length(), (THIGH + SHIN) * 0.995); _d.normalize();
     const a = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), h = Math.sqrt(Math.max(0, THIGH * THIGH - a * a));
-    _u.copy(UPV).addScaledVector(_d, -UPV.dot(_d)).normalize();          // (the knee bends up)
+    _u.copy(UPV).addScaledVector(_k.set(1, 0, 0), L.kneeOut || 0).addScaledVector(_d, -UPV.dot(_d)).normalize();          // (the knee bends up; swung out to the side when his heel goes across)
     _k.copy(L.hip).addScaledVector(_d, a).addScaledVector(_u, h);
     bone(L.thigh, L.hip, _k, 0.065); bone(L.shin, _k, ankle, 0.048); L.knee.position.copy(_k); (L.ank ??= new THREE.Vector3()).copy(ankle);
   };
@@ -5428,7 +5428,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       // (the right foot across to the brake in the TT-88, back to the throttle after)
       if (limp) { throttle = 0; brake = 0; clutch = 0; }
       // (the heel-and-toe on a change down: the clutch dipped, the throttle stabbed)
-      blip = Math.min(1, blip + dt / 0.4); dip = Math.min(1, dip + dt / 0.3);
+      blip = Math.min(1, blip + dt / 0.7);   /* (long enough to see: the heel across and back) */ dip = Math.min(1, dip + dt / 0.3);
       if (dip < 1 && !paddles && !limp) clutch = Math.max(clutch, Math.sin(Math.PI * dip) * 1.4);   /* (his left foot down on the clutch through the change, and up again) */
       const stab = blip < 1 && !limp ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (blip - 0.15) / 0.45)))) : 0;
       if (blip < 0.8 && !paddles && !limp) clutch = Math.max(clutch, 1);
@@ -5455,7 +5455,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
           const piv = _hp.set(0, -Math.sin(a - 0.7), Math.cos(a - 0.7)).multiplyScalar(FL).add(footPt);
           yaw = -Math.sign(to) * Math.asin(Math.min(0.95, Math.abs(to) / FL)) * ht;
           footPt.sub(piv).applyAxisAngle(_hy, yaw).add(piv); }
-        legs[i].footYaw = yaw;
+        legs[i].footYaw = yaw; legs[i].kneeOut = ht > 0 ? Math.sign(pedalAt.throttle - pedalAt.brake) * 0.9 * ht : 0;   /* (the knee falling out with the heel: what shows over the dash) */
         feet[i].position.copy(footPt); feet[i].rotation.x = a - 0.35; legs[i].footA = a;
         placeLeg(legs[i], footPt);
       }
