@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 262;
+const BUILD = 263;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1713,7 +1713,8 @@ const ONE = new THREE.Vector3(1, 1, 1);
 
 // Which physics tyre (FL, FR, RL, RR) each drawn wheel is (+x is the car's left)
 const physicsWheel = (x, isFront) => (isFront ? 0 : 2) + (x > 0 ? 0 : 1);
-const tyreSquash = [1, 1, 1, 1];   // per physics tyre: 1 = round, lower = squashed flat
+const tyreSquash = [1, 1, 1, 1];
+const _dragAx = { v: 0, vx: 0, dt: 0.016 };   // (the car's own pull forward, smoothed: drag slicks squat with it)   // per physics tyre: 1 = round, lower = squashed flat
 const tyreHub = [...WR];   // how high each hub is off the road
 const squashMatrix = new THREE.Matrix4();
 const spinMatrix = new THREE.Matrix4();
@@ -1806,13 +1807,16 @@ function updateWheels(steer, spin) {
   });
   updateLinks(L.arms, L.armMesh, steer);
   updateLinks(L.dampers, L.damperMesh, steer);
+  { const ax = (physics.vx - _dragAx.vx) / Math.max(1e-3, fixedDt || 0.016); _dragAx.vx = physics.vx; _dragAx.v += (Math.max(-20, Math.min(20, ax)) - _dragAx.v) * 0.15; }
   WHEELS.forEach(([x, y, z, isFront], i) => {
     wheelPos.set(x, y + wheelLift[physicsWheel(x, isFront)], z);
     // A deflated tyre: the top keeps its shape while the bottom squashes flat
     // and bulges out where it meets the road. The rim stays round.
     const tyre = physics.tyres[physicsWheel(x, isFront)];
     const sy = tyreSquash[physicsWheel(x, isFront)];
-    const bulge = 1 - sy;
+    // (DRAG SLICKS: run soft, their walls bulging even at rest; pulling away hard the driven ones squat and wrinkle up)
+    const dragT = TYRES[physics.tyreCompound]?.kind === 'drag', dragSquat = dragT && !isFront ? Math.min(1, Math.max(0, (_dragAx.v - 1) / 7)) : 0;
+    const bulge = 1 - sy + (dragT ? 0.07 + 0.16 * dragSquat : 0);
     // A blown tyre shrinks as it sheds rubber, and wobbles as the loose
     // strips flap. Once it's all gone, only the rim is left.
     const shrink = tyre.rim ? 0 : tyre.blown
@@ -1879,7 +1883,7 @@ function updateWheels(steer, spin) {
         // shredding tyre gets smaller all round, and the hub drops with it
         const outer = WR[pi] * shrink;
         const hubUp = Math.max(WR[pi] * 0.64, Math.min(outer, tyreHub[pi]));
-        const tall = (hubUp + outer) / (2 * WHEEL_RADIUS);
+        const tall = (hubUp + outer) / (2 * WHEEL_RADIUS) * (1 - 0.07 * dragSquat - (dragT ? 0.015 : 0));
         squashMatrix.makeScale(WHEEL_WIDTHS[i] * (1 + bulge * 0.35) * (tyre.blown ? 1 + (Math.random() - 0.5) * 0.06 : 1),
           tall, (1 + bulge * 0.6) * shrink * sizeK).multiply(spinMatrix);
         squashMatrix.setPosition(x, wheelPos.y + (outer - hubUp) / 2, z);
