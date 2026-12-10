@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 const COLORS = {
   face: '#15181c',
@@ -835,7 +835,7 @@ export class Hud {
     const hbGroup = document.createElement('div'); hbGroup.style.cssText = 'display:flex;flex-direction:column;gap:6px';
     this.hbOptions = {};
     let hbNow = 'drift'; try { hbNow = localStorage.getItem('tracktester-handbrake') === 'spin' ? 'spin' : 'drift'; } catch (e) { /* storage blocked */ }
-    const hbPick = (id) => { hbNow = id; for (const [k, b] of Object.entries(this.hbOptions)) b.setAttribute('aria-checked', String(k === id)); try { localStorage.setItem('tracktester-handbrake', id); } catch (e) { /* storage blocked */ } window.dispatchEvent(new CustomEvent('handbrakestyle', { detail: id })); };
+    const hbPick = (id) => { hbNow = id; for (const [k, b] of Object.entries(this.hbOptions)) { b.setAttribute('aria-checked', String(k === id)); b.classList.toggle('active', k === id); } try { localStorage.setItem('tracktester-handbrake', id); } catch (e) { /* storage blocked */ } window.dispatchEvent(new CustomEvent('handbrakestyle', { detail: id })); };
     for (const [id, name, note] of [['drift', 'Classic drift', 'The tail swings out to about 90° and holds there'], ['spin', 'Full spin', 'Keeps turning while you hold it, up to all the way round']]) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'gb-option'; b.setAttribute('role', 'radio');
       b.innerHTML = `<span class="gb-name">${name}</span><span class="gb-note">${note}</span>`;

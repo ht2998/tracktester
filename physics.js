@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 36;
+export const BUILD = 37;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1474,7 +1474,7 @@ export class CarPhysics {
     // W is always the accelerator and S always the brake, in any gear
     // HANDBRAKE STYLE: 'drift' (classic): the tail swings out to about 90 degrees and no further, the rears let go of
     // their lock once it's that far round and the spin checked, so it holds a drift; 'spin': it keeps turning while held
-    if (c.handbrake && this.handbrakeStyle !== 'spin' && Math.hypot(this.vx, this.vy) > 2) {
+    if (c.handbrake && (globalThis.__hbStyle || this.handbrakeStyle) !== 'spin' && Math.hypot(this.vx, this.vy) > 2) {
       const beta = Math.abs(Math.atan2(this.vy, Math.abs(this.vx)));
       if (beta > 1.25) { c = { ...c, handbrake: false }; const turningOut = Math.sign(this.yawRate) === Math.sign(-this.vy * Math.sign(this.vx || 1)); this.yawRate *= Math.exp(-(beta > 1.5 ? 9 : 4) * h); }
     }
