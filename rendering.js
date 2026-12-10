@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 249;
+const BUILD = 250;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6868,7 +6868,7 @@ function updateMirrors() {
     carModel.car.traverse((o) => { const k = o.material?.userData?.cabin; if (o.isMesh && k) o.layers.set(2); });
     for (const h of b.helmet || []) h.layers.set(2);
     b.mirrorSet = b.mirrorFaces.map((f) => {
-      const rt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType });
+      const rt = new THREE.WebGLRenderTarget(320, 320, { type: THREE.HalfFloatType });
       let n = new THREE.Vector3(...f.n).normalize();
       // (the rear-view mirror: aimed as a driver sets one, halfway between his eyes and the middle of the
       // rear window, so it shows straight back through the car)
@@ -6906,12 +6906,12 @@ function updateMirrors() {
   // the glass; the glass shows the part of that picture lying behind it, as seen from the camera)
   if (driverOut && cameraMode === 'cockpit') return;
   const camW = camera.getWorldPosition(_mrA), car = carModel.car;
-  if (camW.distanceTo(car.position) > 14) return;
+  if (camW.distanceTo(car.position) > 8) return;
   _mrRot.extractRotation(camera.matrixWorld);
-  for (const M of b.mirrorSet) {
+  { const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];   /* (one mirror a frame, in turn: cheap) */
     M.face.updateMatrixWorld();
     const P = car.localToWorld(_mrP.copy(M.at)), N = _mrN.copy(M.n).transformDirection(car.matrixWorld);
-    const view = _mrV.subVectors(P, camW); if (view.dot(N) > 0) continue;            // (from behind the glass: nothing to see)
+    const view = _mrV.subVectors(P, camW); if (view.dot(N) > 0) return;            // (from behind the glass: nothing to see)
     view.reflect(N).negate().add(P);
     const look = _mrL.set(0, 0, -1).applyMatrix4(_mrRot).add(camW), tgt = _mrT.subVectors(P, look).reflect(N).negate().add(P);
     const vc = M.cam; vc.position.copy(view); vc.up.set(0, 1, 0).applyMatrix4(_mrRot).reflect(N); vc.lookAt(tgt);
