@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 252;
+const BUILD = 253;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1882,7 +1882,7 @@ function updateWheels(steer, spin) {
         const disc = carModel.discs[i];
         disc.visible = true;
         disc.matrix.compose(wheelPos, wheelRot, ONE);
-        const hot = Math.min(1, Math.max(0, ((physics.brakeTemp?.[pi] ?? 0) - 420) / 450));
+        const hot = Math.min(1, Math.max(0, ((physics.brakeTemp?.[pi] ?? 0) - 300) / 450));   /* (from a dull red at about 300 C after a hard stop, fading as the disc cools, not at once) */
         disc.material.emissiveIntensity = Math.pow(hot, 1.5) * 2.4;
         disc.material.emissive.setRGB(1, 0.12 + 0.35 * hot, 0.02 * hot);   // dull red, then orange
       }
