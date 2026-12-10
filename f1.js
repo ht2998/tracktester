@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 249;
+export const BUILD = 250;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5398,7 +5398,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       if (fr1.lengthSq() < 1e-6) fr1.set(0, 1, 0);
       setBone(SR['thigh' + S], R0['hip' + S], _v3.subVectors(R0['knee' + S], R0['hip' + S]), fr0, L.hip, _v4.subVectors(kn, L.hip), fr1);
       setBone(SR['shin' + S], R0['knee' + S], _v3.subVectors(R0['ankle' + S], R0['knee' + S]), fr0, kn, _v4.subVectors(L.ank, kn), fr1);
-      const a = (L.footA ?? 0.35) - 0.7, rest = _v3.subVectors(R0['toe' + S], R0['ankle' + S]), toe = _v4.set(0, -Math.sin(a), Math.cos(a)).multiplyScalar(rest.length());
+      const a = (L.footA ?? 0.35) - 0.7, rest = _v3.subVectors(R0['toe' + S], R0['ankle' + S]), toe = _v4.set(0, -Math.sin(a), Math.cos(a)).applyAxisAngle(YV, L.footYaw || 0).multiplyScalar(rest.length());
       setBone(SR['foot' + S], R0['ankle' + S], rest, YV, L.ank, toe, YV, 0.92); }
   };
   const driverPartsList = [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])];
@@ -5445,7 +5445,9 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         const k = i === 1 ? (paddles ? 'brake' : 'clutch') : 'throttle';
         let x = pedalAt[k], press = pedalPress[k];
         if (i === 0 && !paddles) { x += (pedalAt.brake - pedalAt.throttle) * pedalPress.across; press = press * (1 - pedalPress.across) + pedalPress.brake * pedalPress.across; }
-        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { x += (pedalAt.throttle - x) * 0.45 * stab; press = Math.max(press, 0.5 + 0.3 * stab); }   // (heel and toe: rolled across onto the throttle)
+        let yaw = 0;
+        if (i === 0 && !paddles && stab > 0 && pedalPress.across > 0.3) { const to = pedalAt.throttle - x; x += to * 0.12 * stab; yaw = -Math.sign(to) * 0.7 * stab; press = Math.max(press, pedalPress.brake); }   // (HEEL AND TOE: the ball of his foot stays on the brake, still pressing; his heel swings across to stab the throttle, the foot pivoting about its toes, his ankle and knee going a little with it)
+        legs[i].footYaw = yaw;
         const a = 0.35 + 0.45 * press;
         footPt.set(x, pedalY - 0.04 + Math.cos(a) * 0.1, pedalZ + Math.sin(a) * 0.1 - 0.06);
         feet[i].position.copy(footPt); feet[i].rotation.x = a - 0.35; legs[i].footA = a;
