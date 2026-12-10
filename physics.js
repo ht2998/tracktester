@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 35;
+export const BUILD = 36;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -161,6 +161,8 @@ export const TYRES = {
   W: { name: 'Wet', group: 'Wet weather', kind: 'wet', grip: 0.9, wear: 3.4 },
   DIRT: { name: 'Dirt', group: 'Off-road', kind: 'dirt', grip: 0.72, wear: 1.4 },
   SNOW: { name: 'Snow', group: 'Off-road', kind: 'snow', grip: 0.6, wear: 2.2 },
+  DR: { name: 'Drift', group: 'Special', kind: 'drift', grip: 0.92, wear: 1.2 },     // (hard, a gentle edge: lets go early and progressively, holds a slide, smokes)
+  DG: { name: 'Drag', group: 'Special', kind: 'drag', grip: 1.12, wear: 2.6 },       // (soft wide slicks: huge grip pulling away, little for turning)
 };
 
 // Surfaces off the tarmac. grip: how much of a tyre's tarmac grip is left,
@@ -178,19 +180,21 @@ export const TYRE_SHAPE = {
   wet: { alpha: 0.12, kappa: 0.12, cx: 1.5, cy: 1.3, loadSens: 0.12 },
   dirt: { alpha: 0.16, kappa: 0.16, cx: 1.4, cy: 1.25, loadSens: 0.1 },
   snow: { alpha: 0.18, kappa: 0.18, cx: 1.35, cy: 1.2, loadSens: 0.08 },
+  drift: { alpha: 0.13, kappa: 0.12, cx: 1.3, cy: 1.12, loadSens: 0.1, latK: 0.9, longK: 0.92 },   // (sliding, most of its grip stays: easy to hold a drift)
+  drag: { alpha: 0.1, kappa: 0.15, cx: 1.25, cy: 1.6, loadSens: 0.06, latK: 0.6, longK: 1.5 },     // (straight-line traction, poor side grip)
 };
 
 export const SURFACES = {
   gravel: {
-    grip: { road: 0.55, slick: 0.42, wet: 0.6, dirt: 0.95, snow: 0.75 },
+    grip: { road: 0.55, slick: 0.42, wet: 0.6, dirt: 0.95, snow: 0.75, drift: 0.5, drag: 0.35 },
     drag: 0.38, dirtTyreDrag: 0.26,
   },
   grass: {
-    grip: { road: 0.5, slick: 0.38, wet: 0.56, dirt: 1.0, snow: 0.8 },
+    grip: { road: 0.5, slick: 0.38, wet: 0.56, dirt: 1.0, snow: 0.8, drift: 0.46, drag: 0.32 },
     drag: 0.12, dirtTyreDrag: 0.08,
   },
   soil: {
-    grip: { road: 0.6, slick: 0.45, wet: 0.65, dirt: 1.15, snow: 0.82 },
+    grip: { road: 0.6, slick: 0.45, wet: 0.65, dirt: 1.15, snow: 0.82, drift: 0.55, drag: 0.38 },
     drag: 0.22, dirtTyreDrag: 0.14,
   },
 };
@@ -1833,6 +1837,7 @@ export class CarPhysics {
         let fLat = -Fmax * per * sy;
         // (camber: tilted in, more grip turning and a little less braking and driving)
         if (s.camberLat) { const ax = i < 2 ? 0 : 1; fLat *= s.camberLat[ax]; fLong *= s.camberLong[ax]; }
+        if (shape.latK) fLat *= shape.latK; if (shape.longK) fLong *= shape.longK;   // (drift and drag tyres: their side and straight-line grip apart)
         if (gone) { fLong = -Math.sign(vLong) * Math.min(Math.abs(vLong) * 2000, Fz[i] * s.frameGrip); fLat = -Math.sign(vLat) * Math.min(Math.abs(vLat) * 2000, Fz[i] * s.frameGrip); }
         // -- this wheel's spin: driven by the engine (rears, through the
         // limited-slip differential), slowed by the road and the brakes --

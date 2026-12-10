@@ -16,19 +16,19 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 // Sidewall band colour by compound (null = plain black sidewall)
 const BAND = {
   RS: '#e8262b', RM: '#f4d21f', RH: '#f2f2ee',
   IM: '#2fae49', W: '#2a6fe0',
-  SS: null, SM: null, SH: null, CS: null, CM: null, CH: null, DIRT: null, SNOW: null,
+  SS: null, SM: null, SH: null, CS: null, CM: null, CH: null, DIRT: null, SNOW: null, DR: '#9b5de5', DG: null,
 };
 // Which tread pattern each compound uses
 const TREAD = {
   RS: 'slick', RM: 'slick', RH: 'slick', IM: 'inter', W: 'wet',
   SS: 'sport', SM: 'sport', SH: 'sport', CS: 'comfort', CM: 'comfort', CH: 'comfort',
-  DIRT: 'dirt', SNOW: 'snow',
+  DIRT: 'dirt', SNOW: 'snow', DR: 'sport', DG: 'slick',
 };
 
 const TW = 1024, TH = 128;      // tread canvas: across = round the tyre, down = across the tread
