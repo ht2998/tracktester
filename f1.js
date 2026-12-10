@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 243;
+export const BUILD = 244;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3088,7 +3088,7 @@ function makeDoors(car, paint, glass, D) {
     pivot.add(panel, win);
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.96, H * 0.94).rotateY(s * Math.PI / 2).translate(s * (D.x + 0.004), (D.y0 + D.y1) / 2, (D.z0 + D.z1) / 2), new THREE.MeshBasicMaterial({ color: 0x08090a, side: THREE.DoubleSide }));
     car.add(hole);
-    const side = { pivot, hole, open: 0, set(k) { this.open = k; const on = k > 0.01; pivot.visible = hole.visible = on;
+    const side = { pivot, hole, open: 0, set(k) { this.open = k; const on = k > 0.01; pivot.visible = on; hole.visible = false;   /* (no black sheet over the door: the cabin itself is seen through the opening) */
       if (D.hinge === 'up') pivot.rotation.set(0, 0, -s * k * 1.25); else pivot.rotation.set(0, s * k * 1.15, 0); } };
     side.set(0);
     out[s > 0 ? 'l' : 'r'] = side;
@@ -5307,7 +5307,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     _sa.copy(x).normalize(); _sb.copy(ref).addScaledVector(_sa, -ref.dot(_sa)); if (_sb.lengthSq() < 1e-8) _sb.set(0, 0, 1).addScaledVector(_sa, -_sa.z); _sb.normalize(); _sc.crossVectors(_sa, _sb);
     return out.makeBasis(_sa, _sb, _sc).setPosition(o); };
   const front = (a, j, b, sign) => { const d = new THREE.Vector3().subVectors(b, a), t = Math.max(0, Math.min(1, new THREE.Vector3().subVectors(j, a).dot(d) / Math.max(1e-6, d.lengthSq()))); return new THREE.Vector3().copy(a).addScaledVector(d, t).sub(j).multiplyScalar(sign); };
-  const setBone = (k, o0, x0, r0, o1, x1, r1, girth = 0.68) => {   // (rest o0 along x0 with front r0, to now o1 along x1 with front r1, stretched to fit; the model's loose suit taken in to his size)
+  const setBone = (k, o0, x0, r0, o1, x1, r1, girth = 0.74) => {   // (rest o0 along x0 with front r0, to now o1 along x1 with front r1, stretched to fit; the model's loose suit taken in to his size)
     const s = x1.length() / Math.max(1e-6, x0.length());
     frameOf(o0, x0, r0, _m1).invert(); frameOf(o1, x1, r1, _m2).multiply(_ms.makeScale(s, girth, girth)).multiply(_m1);
     suitBones[k].matrix.copy(_m2); suitBones[k].matrixWorldNeedsUpdate = true; };
