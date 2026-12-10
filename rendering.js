@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 247;
+const BUILD = 248;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1243,10 +1243,10 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.64) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.47) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.89), stalk: new THREE.Vector3(-0.19, 0.4, 0.57) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.56), stalk: new THREE.Vector3(-0.19, 0.4, 0.4) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, handbrakeAt: IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : {}), gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
-if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.317 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.27 : IS_R91 ? -0.2 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
+if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.317 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.17 : IS_R91 ? -0.1 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
 if (IS_ROAD && f1Cockpit && carModel.car.userData.f1.shifter) { carModel.car.updateMatrixWorld(true); f1Cockpit.lever.attach(carModel.car.userData.f1.shifter); }
 // (his helmet on his neck: wherever his body sits in the seat, the head goes on top of the neck, not
 // at a spot of its own)
@@ -1349,6 +1349,7 @@ function aimPoint() {
 let heavyPhys = null;
 let heavyMode = false;
 let teleportGrace = 0;     // (just moved by the game, not driven: no crash counts for a moment)
+const _whipN = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipE = new THREE.Euler();
 let driverOut = null, driverDead = false, burnStill = 0, bigHit = 0, bigHitT = 0;   // (the driver: out of the car, or killed in it: see THE DRIVER GETS OUT)
 let typedKeys = '';
 const toast = document.createElement('div');
@@ -6406,6 +6407,17 @@ renderer.setAnimationLoop(() => {
     // the TT-88: the driver's helmet hidden in his own view; exhausts glowing with the revs and boost
     const F = carModel.car.userData.f1;
     for (const m of F.helmet) m.visible = cameraMode !== 'cockpit' && !driverOut && !WASHER;     // (and not there at all once he's out)
+    // (WHIPLASH: his head on his neck, a weight on a spring: thrown forward under braking and in a crash, back under
+    // acceleration, over to the outside in a corner, and swinging back; tipped about the base of his neck)
+    if (IS_ROAD && f1Cockpit && F.helmet?.length && !driverOut) { const W = (F.whip ??= { vx: physics.vx, ax: 0, p: 0, pv: 0, r: 0, rv: 0, base: F.helmet.map((h) => h.position.clone()) });
+      const ax = (physics.vx - W.vx) / Math.max(dt, 1e-3); W.vx = physics.vx; W.ax += (Math.max(-60, Math.min(60, ax)) - W.ax) * Math.min(1, dt * 20);
+      const ay = (physics.yawRate || 0) * physics.vx, K = 90, C = 9;
+      W.pv += (-K * W.p - C * W.pv - W.ax * 0.9) * dt; W.p += W.pv * dt; W.p = Math.max(-0.35, Math.min(0.5, W.p));
+      W.rv += (-K * W.r - C * W.rv + ay * 0.5) * dt; W.r += W.rv * dt; W.r = Math.max(-0.3, Math.min(0.3, W.r));
+      if (driverDead) W.p = W.r = 0;
+      const g = f1Cockpit.group.position, N = _whipN.set(g.x, g.y + 0.6, g.z - 0.05);   // (the base of his neck)
+      _whipQ.setFromEuler(_whipE.set(W.p, 0, W.r));
+      F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(W.base[k]).sub(N).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;
     if (F.tcamPod) F.tcamPod.visible = cameraMode !== 'tcam';

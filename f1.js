@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 238;
+export const BUILD = 239;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4240,9 +4240,9 @@ export function buildR91Body(car, addPanel) {
     cab(new THREE.BoxGeometry(0.06, 0.04, 0.45).translate(s * 0.73, 0.5, 0.15), C.hide);
   }
   // two bucket seats, black hide
-  for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, -0.1); st.traverse((o) => o.layers.set(2)); car.add(st); }
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, 0.0); st.traverse((o) => o.layers.set(2)); car.add(st); }
   // the handbrake: a short lever on the console beside his left hip, pulled up from its foot
-  const hbrake = new THREE.Group(); hbrake.position.set(0.07, 0.445, -0.2); car.add(hbrake);   // (behind the lever, toward the passenger, lying almost flat)
+  const hbrake = new THREE.Group(); hbrake.position.set(0.07, 0.445, -0.1); car.add(hbrake);   // (behind the lever, toward the passenger, lying almost flat)
   { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
   // HIM: from outside just his helmet
@@ -4591,9 +4591,9 @@ export function buildR85Body(car, addPanel) {
     cab(new THREE.BoxGeometry(0.04, 0.04, 0.26).translate(s * 0.665, 0.3, 0.2), C.hide);
   }
   // two seats, maroon velour
-  for (const x of [DX, -DX]) { const st = bucketSeat(0x4a1e22); st.position.set(x, 0.12, -0.2); st.traverse((o) => o.layers.set(2)); cabG.add(st); }
+  for (const x of [DX, -DX]) { const st = bucketSeat(0x4a1e22); st.position.set(x, 0.12, -0.1); st.traverse((o) => o.layers.set(2)); cabG.add(st); }
   // the handbrake: on the console between the seats, behind the lever
-  const hbrake = new THREE.Group(); hbrake.position.set(0, 0.15, -0.2); cabG.add(hbrake);
+  const hbrake = new THREE.Group(); hbrake.position.set(0, 0.15, -0.1); cabG.add(hbrake);
   { const lev = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), C.hide); hbrake.add(lev);
     const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), C.bezel); hbrake.add(btn); }
   // A CUP OF WATER, on the dash ahead of the passenger, in a little holder: its water level, and its surface
@@ -5255,7 +5255,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     const U = 0.29, F = 0.28;   // (shoulder to elbow, elbow to the middle of his palm: a man's reach, so his elbows stay bent at the wheel)
     // (his shoulder isn't fixed: reaching further, it comes forward and round toward the hand, up to 9 cm, as a
     // real one does; so the whole arm moves, not just the forearm swinging about a locked elbow)
-    const sh = _sh.copy(SH[i]); if (i === LH && hbPull > 0) sh.add(_hbUp.set(0, 0.03 * hbPull, -0.035 * hbPull)); { const far = target.distanceTo(sh) - (U + F) * 0.8; if (far > 0) sh.addScaledVector(V.a.subVectors(target, sh).normalize(), Math.min(0.09, far * 0.8)); }
+    const sh = _sh.copy(SH[i]); if (i === LH && hbPull > 0) sh.add(_hbUp.set(0, 0.03 * hbPull, -0.035 * hbPull)); { const far = target.distanceTo(sh) - (U + F) * 0.8; if (far > 0) sh.addScaledVector(V.a.subVectors(target, sh).normalize(), Math.min(0.05, far * 0.8)); }
     V.d.subVectors(target, sh);
     let len = V.d.length();
     if (len > U + F - 0.005) { V.d.multiplyScalar((U + F - 0.005) / len); len = U + F - 0.005; }
