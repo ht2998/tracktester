@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 233;
+export const BUILD = 234;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3932,7 +3932,7 @@ export function buildR90Body(car, addPanel) {
     return { g, n: new THREE.Vector3(0, 0.84, 0.54).normalize(), dir: new THREE.Vector3(1, 0, 0), len: 0.6 }; });
   const lamps = [], popups = [];
   for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.54, 1.63); pivot.userData.up = 0; pivot.userData.ang = 0.62; car.add(pivot); popups.push(pivot);   // (hinged under the unit's back, not at the lid's back edge; swung only until the lamp faces ahead)
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.56, 0.66, 1.575); pivot.userData.up = 0; pivot.userData.ang = 0.62; car.add(pivot); popups.push(pivot);   // (hinged under the unit's back, not at the lid's back edge; swung only until the lamp faces ahead)
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
   // THE BODY, loaded (in the browser) from the packed model
