@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 231;
+export const BUILD = 232;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5286,6 +5286,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
   const gA = [Math.PI, 0], regrip = [null, null]; let shiftOut = 0;   // (each hand's hold on the rim, as an angle round it; a hand changing its hold)
   const headV = new THREE.Vector3(), headAim = new THREE.Vector3();
   const gripPt = new THREE.Vector3(), knobPt = new THREE.Vector3();
+  let waving = false, waveK = 0;
   let hbReach = 0, hbPull = 0, hbThumb = 0; const _hbAt = new THREE.Vector3(), _hbUp = new THREE.Vector3();
   let pressT = 1, pressAt = null, hornK = 0;   // (a button or switch being worked by his outer hand: 0 to 1 through the reach, the press, the return)
   // (a road car using its model's own cabin: its own gear lever in the middle and its own gauges, not ours)
@@ -5295,6 +5296,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
     wheelAngle: () => wheelAngle,
+    wave: (on) => { waving = on; },   // (his right hand up, waving: the drive in after a win)
     handbrakePull: () => (handbrakeAt ? hbPull : null),   // (how far up he's pulled the lever: the car's lever follows his hand)
     lever,                  // (how far it's turned: a car using its model's own wheel turns that by it)
     driverParts: [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])],   // (him, without the wheel: for climbing out)
@@ -5421,13 +5423,17 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           const k = pressT < 0.35 ? Math.sin(Math.PI / 2 * pressT / 0.35) : pressT < 0.55 ? 1 : Math.cos(Math.PI / 2 * (pressT - 0.55) / 0.45);
           gripPt.lerp(_hbAt.copy(pressAt).add(_hbUp.set(0, 0, pressT > 0.35 && pressT < 0.55 ? 0.012 : 0)), k); }
         if (limp) gripPt.set(i === 0 ? -0.1 : 0.1, 0.36, 0.12);          // (hands fallen off the wheel, into his lap)
+        // (WAVING: his right hand up out of the cockpit, high over his helmet, open, waving to the crowd and his crew)
+        waveK += ((waving ? 1 : 0) - waveK) * Math.min(1, dt * 4);
+        if (i === 0 && waveK > 0.01) gripPt.lerp(_hbAt.set(SH[0].x - 0.12 + Math.sin(t * 7) * 0.09, SH[0].y + 0.48, SH[0].z + 0.18), waveK);
         // (the arm reaches for his WRIST: where the glove's wrist is when its palm point's on the target, from the
         // hand's turn last frame; then the hand's set on the target itself. So sleeve and glove meet)
         if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); arms[i].hand.position.copy(gripPt); }
         else reach(i, gripPt, POLE[i]);
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
         wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
-        if (limp) setCurl(i, [0.3, 0.35, 0.4, 0.45, 0.5]);
+        if (i === 0 && waveK > 0.5) { setCurl(i, OPEN); _aim.copy(gripPt).add(_hbUp.set(0, 0, 0.3)); }
+        else if (limp) setCurl(i, [0.3, 0.35, 0.4, 0.45, 0.5]);
         else if (pressAt && i === 1 - LH && pressT < 1) { setCurl(i, pressT < 0.1 || pressT > 0.9 ? OPEN : [0.9, 0.05, 1.3, 1.35, 1.35]); _aim.copy(gripPt).add(_hbUp.set(0, -0.2, 0)); }
         else if (i === 1 - LH && hornK > 0.3) setCurl(i, [0.2, 0.15, 0.15, 0.2, 0.25]);
         // (away from the wheel and back: the hand opens as it leaves the rim, travels open, and closes only once

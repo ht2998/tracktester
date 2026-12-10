@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 242;
+const BUILD = 244;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5331,7 +5331,8 @@ function startCrane() {
   // (only a car that's on its wheels and in one piece celebrates: over, in the air, wrecked, or
   // with him out of it, there's no weave and no parc ferme show)
   if (physics.air || physics.wrecked || physics.engineDead || driverOut || driverDead || carModel.car.matrixWorld.elements[5] < 0.6) return;
-  crane = { phase: 'drive', t: 0, trans: physics.transmission, cam: cameraMode };
+  crane = { phase: 'drive', t: 0, trans: physics.transmission, cam: cameraMode, extras: [], scenery: new THREE.Group() };
+  scene.add(crane.scenery); craneLineScene(crane);
   if (physics.transmission !== 'auto') physics.setTransmission('auto');
   if (cameraMode !== 'chase') { cameraMode = 'chase'; applyCamera(); }
   document.body.classList.add('cutscene'); craneBars.style.display = 'block';
@@ -5359,19 +5360,25 @@ function craneInput(input) {
 function updateCrane(dt) {
   const C = crane; if (!C) return;
   C.t += dt;
+  for (const x of C.extras) x.update(dt, groundAt);   // (the crew, the marshal, the press)
   if (C.phase === 'drive') {
     if (physics.air || driverOut || carModel.car.matrixWorld.elements[5] < 0.6) { endCrane(); return; }   // (crashed during the weave: no show)
     if (C.t > 4.2) craneStage(); return;
   }
   C.st += dt;
-  // rolling into parc ferme: the car eased to a stop behind the marker
+  // THE DRIVE IN: down the pit lane at a walking pace, waving, easing to a stop behind the marker
   if (C.roll < 1) {
-    C.roll = Math.min(1, C.st / 2.6); const e = 1 - (1 - C.roll) ** 3;
+    C.roll = Math.min(1, C.st / C.rollT); const e = 1 - (1 - C.roll) ** 2;
+    f1Cockpit?.wave?.(C.roll > 0.08 && C.roll < 0.82);
     physics.x = C.from[0] + (C.stop[0] - C.from[0]) * e; physics.z = C.from[1] + (C.stop[1] - C.from[1]) * e;
   } else { physics.x = C.stop[0]; physics.z = C.stop[1]; }
   physics.heading = C.h; physics.vx = physics.vy = 0; physics.yawRate = 0;
   // (sat on the pit lane's own surface there, not at the height of where it last was on track)
   if (physics.ground) { physics.ground.y = groundAt(physics.x, physics.z) + (physics.roadHeight ? physics.roadHeight(physics.x, physics.z) : 0); physics.ground.slopeF = physics.ground.slopeL = 0; }
+  // (the runner-up rolling in after him, stopping behind)
+  if (C.second) { const u = Math.max(0, Math.min(1, (C.st - 3.5) / 8)), e = 1 - (1 - u) ** 2, g = C.second;
+    const x = g.userData.from[0] + (g.userData.to[0] - g.userData.from[0]) * e, z = g.userData.from[1] + (g.userData.to[1] - g.userData.from[1]) * e;
+    g.position.set(x, groundAt(x, z) + (physics.roadHeight ? physics.roadHeight(x, z) : 0), z); g.visible = u > 0; }
   if (C.person) { C.person.update(dt, groundAt); driverInCar(false); }   // (kept out of the seat while he's out: a camera change mustn't put him back in it)
   if (C.st > C.endAt) endCrane();
 }
@@ -5380,7 +5387,7 @@ function craneStage() {
   C.phase = 'show'; C.st = 0; C.roll = 0;
   // PARC FERME: in the pit lane, behind the "1" board
   const h = Math.PI, laneX = 21, stopZ = -20;
-  C.h = h; C.stop = [laneX, stopZ]; C.from = [laneX, stopZ + 16];
+  C.h = h; C.stop = [laneX, stopZ]; C.from = [laneX, stopZ + 55]; C.rollT = 9;   // (55 m of pit lane, about 9 s at a walking pace, slowing)
   physics.x = C.from[0]; physics.z = C.from[1]; physics.heading = h; physics.vx = physics.vy = 0;
   physics.air = false; physics.yawRate = 0;   // (rolled into the lane on its wheels, whatever it was doing)
   if (physics.ground) physics.ground.synced = false;
@@ -5400,11 +5407,22 @@ function craneStage() {
     board.position.set(bx, gy + 1.75, bz); board.rotation.y = h; C.props.add(board);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.06, 14), postM.material); base.position.set(bx, gy + 0.03, bz); C.props.add(base); }
   scene.add(C.props);
-  // the shot: off the car's right, level with its front wing, 7 m out
-  const camAt = W(FRONT_AXLE + 0.6, -7), aim = W(0.6, 0);
-  C.shot = (cam) => { cam.position.set(camAt[0], groundAt(camAt[0], camAt[1]) + 1.25, camAt[1]); cam.lookAt(aim[0], groundAt(aim[0], aim[1]) + 0.95, aim[1]); };
+  // the shot: off the car's right, level with its front wing, 7 m out; while he drives in, from ahead of the
+  // stop, panning with him as he comes
+  const camAt = W(FRONT_AXLE + 0.6, -7), aim = W(0.6, 0), inAt = W(FRONT_AXLE + 9, -4.5);
+  C.shot = (cam) => {
+    if (C.roll < 1) { cam.position.set(inAt[0], groundAt(inAt[0], inAt[1]) + 1.4, inAt[1]); cam.lookAt(physics.x, groundAt(physics.x, physics.z) + 0.8, physics.z); return; }
+    if (C.follow) { C.follow(cam); return; }
+    cam.position.set(camAt[0], groundAt(camAt[0], camAt[1]) + 1.25, camAt[1]); cam.lookAt(aim[0], groundAt(aim[0], aim[1]) + 0.95, aim[1]); };
+  // THE RUNNER-UP: a second car (his own car's shape in another team's red) rolling in after him, stopping behind
+  { const g = carModel.car.clone(true); const red = new Map();
+    g.traverse((o) => { if (o.isSkinnedMesh || o.isLight) o.visible = false; });   // (not his gloves, bound to his own bones; no second set of lamps)
+    g.traverse((o) => { if (o.isMesh && o.material?.userData?.shell && o.material.color) { if (!red.has(o.material)) { const m = o.material.clone(); m.color.set(0xc4161c); red.set(o.material, m); } o.material = red.get(o.material); } });
+    g.userData.from = W(-7 - 40, 0); g.userData.to = W(-7, 0); g.rotation.set(0, h, 0); g.visible = false; scene.add(g); C.second = g; }
+  // HIS CREW at the barrier on the far side of the lane, waiting, flags ready
+  craneCrew(C, W, h);
   // once it's stopped: him
-  C.after = setTimeout(() => { if (crane === C) craneDriver(W, h); }, 2700);
+  C.after = setTimeout(() => { if (crane === C) { f1Cockpit?.wave?.(false); craneDriver(W, h); } }, C.rollT * 1000 + 600);
   C.endAt = 60;
 }
 function craneDriver(W, h) {
@@ -5447,6 +5465,8 @@ function craneDriver(W, h) {
   const STEP = { thR: 0.9, knR: 1.1, shL: 0.4, shR: 0.4, outL: 0.6, outR: 0.6, lean: 0.15 };
   const CROUCH = { drop: 0.3, lean: 0.4, thL: 0.95, knL: 1.5, thR: 0.95, knR: 1.5, shL: -0.4, shR: -0.4, elL: 0.2, elR: 0.2 };
   const TUCK = { lean: 0.25, thL: 1.75, knL: 2.35, thR: 1.75, knR: 2.35, shL: 1.0, shR: 1.0, elL: 1.4, elR: 1.4, outL: 0.25, outR: 0.25, head: 0.2 };
+  const ARMSUP = { outL: 2.75, outR: 2.75, elL: 0.15, elR: 0.15, head: -0.25 }, HUG = { lean: 0.4, shL: 1.6, shR: 1.6, outL: 0.7, outR: 0.7, elL: 1.25, elR: 1.25, head: 0.2 };
+  const l = [Math.cos(h), -Math.sin(h)];
   const nose = W(noseZ, 0), tyre = W(FRONT_AXLE, -TRACK_HALF), land = W(FRONT_AXLE, -TRACK_HALF - 1.4), mid = [(tyre[0] + land[0]) / 2, (tyre[1] + land[1]) / 2];
   const at = (z) => W(z, 0);
   const K = (list) => ({ keys: list, face2: h, after: list[list.length - 1].pose });
@@ -5484,8 +5504,88 @@ function craneDriver(W, h) {
       // to the ground in half a second, the knees tucked at the top, 1.4 m out to the side)
       ...jumpArc(1.1, tyre, land, tyreH, 0.5, (u) => (u < 0.2 ? {} : u < 0.75 ? TUCK : CROUCH)),
       { t: 2.15, pose: CROUCH, at: land, lift: 0 }, { t: 2.5, pose: 'C_STAND', at: land, lift: 0 }]),
-    { fn: () => { C.endAt = C.st + 2.5; } },
+    // OFF TO HIS CREW: running round the nose to the barrier, a jump with both arms up, then in among them
+    ...craneRun(land, [W(FRONT_AXLE + 1.4, -2.2), W(FRONT_AXLE + 1.4, 2.6), W(2.2, 4.6)], 2.8),
+    K2(W(2.2, 4.6), Math.atan2(l[0], l[1]), [{ t: 0, pose: 'C_STAND' }, { t: 0.25, pose: CROUCH }, ...jumpArc(0.45, W(2.2, 4.6), W(2.2, 4.6), 0, 0.45, () => ARMSUP),
+      { t: 1.4, pose: ARMSUP }, { t: 1.7, pose: HUG }, { t: 4.2, pose: HUG }, { t: 4.6, pose: 'C_STAND' }]),
+    // THE WALK-OFF: away down the lane past the photographers, his helmet still on, the camera ahead of him
+    { fn: () => { C.walk = true; C.follow = (cam) => { const p = C.person, f = [Math.sin(C.walkH), Math.cos(C.walkH)];
+      const cx = p.x + f[0] * 4.5 - f[1] * 1.2, cz = p.z + f[1] * 4.5 + f[0] * 1.2; cam.position.set(cx, groundAt(cx, cz) + 1.6, cz); cam.lookAt(p.x, groundAt(p.x, p.z) + 1.4, p.z); }; } },
+    ...craneWalk(W(2.2, 4.6), W(-34, 3.4), 8.5),
+    { fn: () => { C.endAt = C.st + 1.0; } },
   ]);
+  C.walkH = Math.atan2(W(-34, 3.4)[0] - W(2.2, 4.6)[0], W(-34, 3.4)[1] - W(2.2, 4.6)[1]);
+  pressAlong(C, W);
+  function K2(pt, face, list) { return { keys: list.map((k) => ({ ...k, at: k.at || pt, lift: k.lift ?? 0 })), face2: face, after: list[list.length - 1].pose }; }
+}
+
+// THE CELEBRATION'S PEOPLE AND PLACES (after the win): the marshal with the chequered flag and his crew on the
+// pit wall at the line; his crew at the barrier in parc ferme with their flags; the photographers along the lane
+const crewMatsWin = { look: 'crew', suits: [new THREE.MeshStandardMaterial({ color: DRIVER_SUITS[CAR_KIND]?.suit ?? 0x1e4fbf, roughness: 0.85 })],
+  helmet: new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.5 }), visor: new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.6, roughness: 0.1 }),
+  glove: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 }), boot: driverMats.boot };
+const pressMatsWin = { look: 'camera', suits: [new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x5a6070, roughness: 0.9 })],
+  helmet: crewMatsWin.helmet, visor: crewMatsWin.visor, glove: crewMatsWin.glove, boot: driverMats.boot };
+const WAVE_A = { outL: 2.45, outR: 2.45, elL: 0.45, elR: 0.45, head: -0.2 }, WAVE_B = { outL: 2.95, outR: 2.95, elL: 0.1, elR: 0.1, head: -0.3 };
+// (a figure doing the same thing over and over: two poses in turn, each `per` seconds, standing at a point)
+function loopFigure(C, mats, at, face, A, B, per, { lift = 0, n = 60, phase = 0 } = {}) {
+  const P = new PersonFigure(mats, Math.floor(Math.random() * 2)); C.scenery.add(P.root); P.place(at[0], at[1], face);
+  const keys = [{ t: 0, pose: A, at, lift }]; for (let k = 1; k < n; k++) keys.push({ t: k * per + phase, pose: k % 2 ? B : A, at, lift });
+  P.run([{ keys, face2: face, after: A }]); C.extras.push(P); return P;
+}
+function flagProp(chequer, colour = 0xffffff) {
+  const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.5, roughness: 0.4 }));
+  pole.position.y = 0.45; g.add(pole);
+  let mat;
+  if (chequer) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 64; const x = cv.getContext('2d');
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f0'; x.fillRect(i * 16, j * 16, 16, 16); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; mat = new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.8 }); }
+  else mat = new THREE.MeshStandardMaterial({ color: colour, side: THREE.DoubleSide, roughness: 0.85 });
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5, 6, 1), mat); cloth.position.set(0.38, 0.8, 0); g.add(cloth); g.userData.cloth = cloth;
+  return g;
+}
+function craneLineScene(C) {
+  const L = craneLine(); if (!L.p) return;
+  const p = L.p, toLane = Math.sign((21 - p.x) * p.lx + (-20 - p.z) * p.lz) || 1;
+  const along = (u, side) => [p.x + p.ux * u + p.lx * toLane * side, p.z + p.uz * u + p.lz * toLane * side];
+  const faceTrack = Math.atan2(-p.lx * toLane, -p.lz * toLane), wall = L.half + 1.4;
+  // (the pit wall itself, where they lean: a low concrete wall with a fence on it, along the line)
+  { const a = along(0, wall + 0.25), len = 30, wm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.0, len), new THREE.MeshStandardMaterial({ color: 0xc9c9c4, roughness: 0.9 }));
+    wm.position.set(a[0], groundAt(a[0], a[1]) + 0.5, a[1]); wm.rotation.y = Math.atan2(p.ux, p.uz); C.scenery.add(wm); }
+  // the marshal, up on the wall at the line, waving the chequered flag over the car
+  const m = loopFigure(C, marshalMats, along(0.5, wall + 0.25), faceTrack, { shR: 2.3, outR: 0.6, elR: 0.2, shL: 0.2 }, { shR: 2.9, outR: 1.4, elR: 0.1, shL: 0.2 }, 0.22, { lift: 1.0 });
+  const fl = flagProp(true); fl.rotation.set(0, 0, -Math.PI / 2); fl.position.set(0, -0.05, 0.05); m.hold(fl, 'hand');
+  // his crew leaning over the wall just before the line, arms up, waving
+  for (let k = 0; k < 7; k++) loopFigure(C, crewMatsWin, along(-2 - k * 1.1, wall + 0.75), faceTrack, { ...WAVE_A, lean: 0.35 }, { ...WAVE_B, lean: 0.3 }, 0.28 + 0.05 * (k % 3), { phase: k * 0.07 });
+}
+function craneCrew(C, W, h) {
+  const face = Math.atan2(-Math.cos(h), Math.sin(h));   // (facing across the lane, toward the cars)
+  // (the barrier: a run of grey crowd fencing on the lane's far side)
+  for (let k = 0; k < 8; k++) { const a = W(-3 + k * 1.2, 5.3), f = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x9da3a8, metalness: 0.4, roughness: 0.5, wireframe: false }));
+    f.position.set(a[0], groundAt(a[0], a[1]) + 0.55, a[1]); f.rotation.y = h; C.scenery.add(f); }
+  // the crew behind it, jumping and waving, some with flags in the team's colours
+  for (let k = 0; k < 10; k++) { const P = loopFigure(C, crewMatsWin, W(-3 + k * 0.95, 6.0 + (k % 2) * 0.5), face, WAVE_A, { ...WAVE_B, drop: -0.08 }, 0.3 + 0.04 * (k % 3), { phase: k * 0.05 });
+    if (k % 3 === 0) { const f = flagProp(false, k % 2 ? 0xf5c518 : DRIVER_SUITS[CAR_KIND]?.suit ?? 0x1e4fbf); f.rotation.set(0, 0, -Math.PI / 2); P.hold(f, 'hand'); } }
+}
+// the photographers along the lane where he'll walk, turned his way
+function pressAlong(C, W) {
+  for (let k = 0; k < 6; k++) { const a = W(-10 - k * 3.6, k % 2 ? 6.2 : 0.8);
+    loopFigure(C, pressMatsWin, a, Math.atan2(W(-6, 3.4)[0] - a[0], W(-6, 3.4)[1] - a[1]), { shL: 1.5, shR: 1.5, elL: 1.8, elR: 1.8 }, { shL: 1.55, shR: 1.45, elL: 1.75, elR: 1.85, head: 0.05 }, 0.5); }
+}
+// a run along a path: strides of about 1.3 m at a jogger's pace, arms pumping, facing where he's going
+function craneRun(from, pts, T) {
+  const RUN1 = { thL: 0.75, knL: 0.55, thR: -0.45, knR: 0.95, shL: -0.55, shR: 0.65, elL: 1.4, elR: 1.4, lean: 0.22 }, RUN2 = { thR: 0.75, knR: 0.55, thL: -0.45, knL: 0.95, shR: -0.55, shL: 0.65, elL: 1.4, elR: 1.4, lean: 0.22 };
+  const out = []; let a = from, total = 0; const segs = pts.map((b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); const s = { a, b, d }; a = b; total += d; return s; });
+  for (const s of segs) { const tt = T * s.d / total, n = Math.max(2, Math.round(s.d / 1.3)), face = Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]), keys = [];
+    for (let k = 1; k <= n; k++) { const u = k / n; keys.push({ t: tt * u, pose: k === n ? 'C_STAND' : k % 2 ? RUN1 : RUN2, at: [s.a[0] + (s.b[0] - s.a[0]) * u, s.a[1] + (s.b[1] - s.a[1]) * u], lift: 0 }); }
+    out.push({ keys: [{ t: 0, pose: RUN1, at: s.a, lift: 0 }, ...keys], face2: face, after: 'C_STAND' }); }
+  return out;
+}
+function craneWalk(a, b, T) {
+  const W1 = { thL: 0.4, knL: 0.25, thR: -0.25, knR: 0.35, shL: -0.25, shR: 0.25, outL: 0.15, outR: 0.15 }, W2 = { thR: 0.4, knR: 0.25, thL: -0.25, knL: 0.35, shR: -0.25, shL: 0.25, outL: 0.15, outR: 0.15 };
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(d / 0.75), face = Math.atan2(b[0] - a[0], b[1] - a[1]), keys = [{ t: 0, pose: 'C_STAND', at: a, lift: 0 }];
+  for (let k = 1; k <= n; k++) { const u = k / n; keys.push({ t: T * u, pose: k === n ? 'C_STAND' : k % 2 ? W1 : W2, at: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], lift: 0 }); }
+  return [{ keys, face2: face, after: 'C_STAND' }];
 }
 // a jump as it really flies: off from (a, height h0) to (b, the ground), rising `up` above the
 // start; the keys follow the true arc (gravity), sampled finely so it's a curve, not straight lines
@@ -5514,6 +5614,8 @@ function endCrane() {
   clearTimeout(C.after);
   if (C.person) scene.remove(C.person.root);
   if (C.props) scene.remove(C.props);
+  if (C.scenery) scene.remove(C.scenery); for (const x of C.extras || []) PersonFigure.all.delete?.(x);
+  if (C.second) scene.remove(C.second); f1Cockpit?.wave?.(false);
   if (C.wheelProp) scene.remove(C.wheelProp);
   if (f1Cockpit?.wheel) f1Cockpit.wheel.visible = true;
   if (!driverOut && !driverDead) driverInCar(true);
