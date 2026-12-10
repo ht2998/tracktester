@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 255;
+const BUILD = 256;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1675,11 +1675,10 @@ function setLights(mode) {
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
     b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;
-    if (b === beam2) b.visible = false;   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
+    if (b === beam2) b.visible = beam.visible;   // (always there, dark when off: switching a light on or off costs every surface a rebuild, so it never switches)   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
     b.angle = l.angle;
     b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
-  if (beam && beam2) { beam.position.x = 0; beam.target.position.x = 0; if (!beam.userData.dead) beam.intensity = l.intensity * (beam2.userData.dead ? 0.55 : 1.1); beam.angle = Math.min(1.0, l.angle * 1.25); }   // (the one beam from the middle, wide enough for both lamps)
   headLens.emissive.setHex(mode ? 0xfff1c8 : 0x332a10);
   headLens.emissiveIntensity = mode ? l.glow : 1;
 }
@@ -2435,8 +2434,19 @@ function dentOffset(x, y, z, out) {
       out.x += x * 0.12 * ex * Math.sin(Math.PI * k2);
     }
   }
+  // A ROAD CAR HIT FROM BEHIND: the bumper pushed in and bowed, the tail folding up behind it in wrinkles, the boot
+  // lid or hatch buckling up into a peak, the back panels bulging out a little, fading out about 70 cm in
+  if (IS_ROAD && tailCrush > 0) {
+    const TT = tailTip(), TB = TT + 0.75;
+    if (z < TB) { const k = Math.min(1, (TB - z) / (TB - TT)), c = tailCrush, crumple = Math.min(1, c / 0.2) * Math.sin(Math.PI * k);
+      out.z += c * k * k * (3 - 2 * k) * 0.6 + c * k * 0.4;
+      out.y += Math.sin(z * 16 + 0.7) * 0.012 * crumple + (y > 0.6 ? c * 0.3 * Math.sin(Math.PI * k) * Math.min(1, (y - 0.6) / 0.3) : 0);
+      out.x += x * 0.22 * crumple * Math.min(1, c * 2); }
+  }
   return out;
 }
+let tailCrush = 0, tailLamps = 0, _tailTip = null;   // (m the tail's been pushed in; its lamps: 0 whole, 1 cracked and flickering, 2 broken)
+function tailTip() { if (_tailTip != null) return _tailTip; let m = 0; for (const p of carModel.crush?.panels || []) { const o = bodyOriginals.get(p); const co = p.userData.carOffset; if (!o) continue; for (let i = 2; i < o.length; i += 3) m = Math.min(m, p.position.z + (co ? co.z : 0) + o[i] * (p.scale.z || 1)); } return (_tailTip = m < -1 ? m : -2.0); }
 let noseCrush = 0;                                     // (m the F1 nose has been pushed back)
 // THE CRUSH FRAME (softbody.js): the full soft-body crush, a fine lattice of
 // points (about every 17 cm) through the whole car, its metal creasing and
@@ -2596,6 +2606,7 @@ function flushDents() {
   if (!dentBatch) return;
   const reach = dentBatch === 'all' ? undefined : dentBatch.slice();
   // (an F1 nose pushed back: the whole nose moves)
+  if (reach && tailCrush > 0) reach[2] = -9, reach[5] = Math.max(reach[5], tailTip() + 1.2), reach[0] = -1.2, reach[3] = 1.2, reach[1] = -1, reach[4] = Math.max(reach[4], 2);
   if (reach && noseCrush > 0) reach[5] = Math.max(reach[5], 4), reach[2] = Math.min(reach[2], NOSE_BASE - (IS_ROAD ? 1.1 : 0.1)), reach[0] = Math.min(reach[0], -1.2), reach[3] = Math.max(reach[3], 1.2), reach[1] = -1, reach[4] = Math.max(reach[4], 2);
   dentBatch = null;
   reshapeBody(reach);
@@ -2705,7 +2716,7 @@ function clearDents() {
   { const bay = carModel.car.getObjectByName('bay'); if (bay) bay.visible = false; }   // (and the engine out of sight under it again)
   dents.length = 0;
   crushFrame?.reset();
-  noseCrush = 0;
+  noseCrush = 0; tailCrush = 0; tailLamps = 0;
   scratchList.length = 0;
   reshapeBody();
   mendLamps();
@@ -3480,6 +3491,7 @@ function collide(now) {
           const f = 1 - k * 0.3, back = k * (IS_F1 ? 0.6 : 0.45);
           // (a car with a crush frame: the wall driven into it, once, and the body follows)
           if (crushFrame) { if (k === 0 && hitSpeed > 4.5) { const lp = carModel.car.worldToLocal(_cfp.set(k0px, vehicleGroundY() + 0.4, k0pz)); if (crushFrame.impact(lp.x, 0.4, lp.z, nl, nf, hitSpeed) > 0) { reshapeBody(crushFrame.reach); crushBreaks(); tearChunks(); } } continue; }
+          if (zone === 'rear' && IS_ROAD && k === 0) { tailCrush = Math.min(0.6, tailCrush + (hitSpeed - 3) * 0.02 * Math.min(1, Math.abs(nf) + 0.2)); if (hitSpeed > 5) tailLamps = Math.max(tailLamps, hitSpeed > 13 ? 2 : 1); }
           if (zone === 'front' && IS_F1 && k === 0) noseCrush = Math.min(1.2, noseCrush + (hitSpeed - 3) * 0.022 * Math.max(0, -nf));
           if (zone === 'front') dentBody(Math.max(-0.28, Math.min(0.28, across)) * f, 0.4, NOSE - back, nl, nf, depth * f, radius);
           else if (zone === 'rear') dentBody(Math.max(-0.7, Math.min(0.7, across)) * f, 0.52, TAIL + back, nl, nf, depth * 0.9 * f, radius);
@@ -4957,20 +4969,18 @@ function updateExplosion(dt) {
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
-    let beamSum = 0;   /* (ONE beam for both lamps: each lamp adds its share; a second light costs every surface in the game) */
     if (pu) pu.forEach((g, i) => { const want = lightsMode > 0 || popsRaised ? 1 : 0, st = g.userData.stock;
       if (st && !g.userData.stuck) { if (want !== g.userData.want) { g.userData.want = want; g.userData.wait = st.lag; }   // (the stock motors: a steady swing, one side a few ms behind)
         if ((g.userData.wait -= dt) <= 0) g.userData.up = Math.max(0, Math.min(1, g.userData.up + Math.sign(want - g.userData.up) * dt / st.time)); }
       else if (!g.userData.stuck) g.userData.up += (want - g.userData.up) * Math.min(1, dt * 3); g.rotation.x = -g.userData.up * (g.userData.ang ?? 0.95);
       // (a cracked lamp flickers and runs dim; one that's down, or broken, gives no light)
-      const lamp = carModel.car.userData.f1.lamps?.[i], beam = carModel.beam;
+      const lamp = carModel.car.userData.f1.lamps?.[i], beam = (lamp?.userData.side ?? (i === 0 ? 1 : -1)) > 0 ? carModel.beam : carModel.beam2;   // (each pop-up's own beam)
       // (one flicker per lamp per frame, shared by its glass and its beam on the road, so they go together)
       const fl = lamp?.userData.cracked && !lamp.userData.broken ? (Math.random() < 0.08 ? 0.12 : 0.6 + Math.random() * 0.4) : 1;
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? fl : 0.2; });
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
-      beamSum += lamp?.userData.broken ? 0 : 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); });
-    if (pu && carModel.beam && lightsMode > 0) carModel.beam.intensity = carModel.beam.userData.dead ? 0 : LIGHTS[lightsMode].intensity * beamSum; }
+      if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); }); }
   if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
@@ -6232,6 +6242,10 @@ renderer.setAnimationLoop(() => {
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
+  // (THE LOADING SCREEN: lifted once a few frames are drawn and the car's body has arrived, or after 15 s at most)
+  { const L = (window.__ld ??= { n: 0, t: performance.now(), el: document.getElementById('loading') }); if (L.el) { L.n++;
+      const body = carModel.car.userData.bodyLoading, ready = !body || carModel.car.userData.bodyShown2 || carModel.car.userData.bodyShown;
+      if ((L.n > 8 && ready) || performance.now() - L.t > 15000) { const el = L.el; L.el = null; el.style.opacity = '0'; setTimeout(() => el.remove(), 600); } } }
   fixedDt = dt;
   // paused (a menu open on a phone): nothing moves; the last picture stays
   if (gamePaused) { pausedMenus(); if (pauseDraw) { pauseDraw = false; renderer.render(scene, camera); } return; }
@@ -6341,7 +6355,7 @@ renderer.setAnimationLoop(() => {
   pits?.update(dt, camera);
   engineSound.setHorn(input.horn && (HAS_HORN || heavyMode));
   // Brake lights: bright while braking, dim red with the lights on
-  carModel.tailLens.emissiveIntensity = input.brake > 0.05 ? 2.2 : lightsMode ? 0.6 : 0;
+  carModel.tailLens.emissiveIntensity = (input.brake > 0.05 ? 2.2 : lightsMode ? 0.6 : 0) * (tailLamps === 2 ? 0 : tailLamps === 1 ? (Math.random() < 0.08 ? 0.1 : 0.55 + Math.random() * 0.45) : 1);   // (cracked in a hit from behind: flickering; smashed: dark)
   { const b = carModel.car.userData.f1;   // (the parking lamps lit with the lights; the reverse lamps in reverse)
     if (b?.parkMat) b.parkMat.emissiveIntensity = lightsMode ? 0.9 : 0;
     if (b?.rainMat2) b.rainMat2.emissiveIntensity = carModel.tailLens.emissiveIntensity;
