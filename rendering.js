@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 248;
+const BUILD = 249;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6868,8 +6868,7 @@ function updateMirrors() {
     carModel.car.traverse((o) => { const k = o.material?.userData?.cabin; if (o.isMesh && k) o.layers.set(2); });
     for (const h of b.helmet || []) h.layers.set(2);
     b.mirrorSet = b.mirrorFaces.map((f) => {
-      const rt = new THREE.WebGLRenderTarget(256, Math.max(32, Math.round(256 * f.h / f.w)));
-      rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1; rt.texture.offset.x = 1;   // (mirrored)
+      const rt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType });
       let n = new THREE.Vector3(...f.n).normalize();
       // (the rear-view mirror: aimed as a driver sets one, halfway between his eyes and the middle of the
       // rear window, so it shows straight back through the car)
@@ -6882,13 +6881,13 @@ function updateMirrors() {
       // built, rounded at its corners; the picture laid across it square to the way it faces)
       const own = ownMirrorGlass(f, n);
       let face;
-      if (own) { face = new THREE.Mesh(own, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 })); carModel.car.add(face); }
+      if (own) { face = new THREE.Mesh(own, mirrorMat(rt)); carModel.car.add(face); }
       else { const sh = new THREE.Shape(), W2 = f.w / 2, H2 = f.h / 2, R = Math.min(W2, H2) * 0.45;
         sh.moveTo(-W2 + R, -H2); sh.lineTo(W2 - R, -H2); sh.quadraticCurveTo(W2, -H2, W2, -H2 + R); sh.lineTo(W2, H2 - R); sh.quadraticCurveTo(W2, H2, W2 - R, H2);
         sh.lineTo(-W2 + R, H2); sh.quadraticCurveTo(-W2, H2, -W2, H2 - R); sh.lineTo(-W2, -H2 + R); sh.quadraticCurveTo(-W2, -H2, -W2 + R, -H2);
         const geo = new THREE.ShapeGeometry(sh, 8), uv = geo.attributes.uv, P = geo.attributes.position;
         for (let k = 0; k < P.count; k++) uv.setXY(k, (P.getX(k) + W2) / f.w, (P.getY(k) + H2) / f.h);
-        face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xd8dde2 }));
+        face = new THREE.Mesh(geo, mirrorMat(rt));
         face.position.copy(at); face.lookAt(at.clone().add(n)); carModel.car.add(face); }
       if (f.rear && !f.own) {   // (the rear-view mirror's housing and its stem to the roof)
         const dk = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6 });
@@ -6902,18 +6901,41 @@ function updateMirrors() {
     b.mirrorTurn = 0;
     carModel.car.traverse((o) => { if (o.userData?.mirrorCovered) o.visible = false; });   // (the car's own shiny glass under the pictures: hidden, so there's no second surface)
   }
-  if (cameraMode !== 'cockpit' || driverOut) return;
-  const M = b.mirrorSet[b.mirrorTurn++ % b.mirrorSet.length];
-  // where his eyes are, in the car's frame; the line from them to the mirror, bounced off it
-  const eye = carModel.car.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
-  const d = M.at.clone().sub(eye), dist = d.length(); d.normalize();
-  const r = d.clone().addScaledVector(M.n, -2 * d.dot(M.n));
-  const wp = carModel.car.localToWorld(M.at.clone()), wl = carModel.car.localToWorld(M.at.clone().add(r));
-  M.cam.position.copy(wp); M.cam.up.copy(carModel.car.localToWorld(new THREE.Vector3(0, 1, 0)).sub(carModel.car.localToWorld(new THREE.Vector3())).normalize()); M.cam.lookAt(wl);
-  M.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(M.f.h / 2 / Math.max(0.3, dist))) * 1.6; M.cam.updateProjectionMatrix();
-  M.face.visible = false;
-  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(prev);
-  M.face.visible = true;
+  // (A REAL MIRROR: what it shows depends on where you look at it from. Each frame, from wherever the camera is
+  // (in his seat or outside the car), a camera mirrored through the glass's plane draws the world, clipped at
+  // the glass; the glass shows the part of that picture lying behind it, as seen from the camera)
+  if (driverOut && cameraMode === 'cockpit') return;
+  const camW = camera.getWorldPosition(_mrA), car = carModel.car;
+  if (camW.distanceTo(car.position) > 14) return;
+  _mrRot.extractRotation(camera.matrixWorld);
+  for (const M of b.mirrorSet) {
+    M.face.updateMatrixWorld();
+    const P = car.localToWorld(_mrP.copy(M.at)), N = _mrN.copy(M.n).transformDirection(car.matrixWorld);
+    const view = _mrV.subVectors(P, camW); if (view.dot(N) > 0) continue;            // (from behind the glass: nothing to see)
+    view.reflect(N).negate().add(P);
+    const look = _mrL.set(0, 0, -1).applyMatrix4(_mrRot).add(camW), tgt = _mrT.subVectors(P, look).reflect(N).negate().add(P);
+    const vc = M.cam; vc.position.copy(view); vc.up.set(0, 1, 0).applyMatrix4(_mrRot).reflect(N); vc.lookAt(tgt);
+    vc.near = camera.near; vc.far = camera.far; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
+    const tm = M.face.material.uniforms.textureMatrix.value;
+    tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse).multiply(M.face.matrixWorld);
+    // (the near plane laid on the glass itself, so nothing on this side of it gets in the way)
+    _mrPl.setFromNormalAndCoplanarPoint(N, P).applyMatrix4(vc.matrixWorldInverse);
+    const cp = _mrC.set(_mrPl.normal.x, _mrPl.normal.y, _mrPl.normal.z, _mrPl.constant), pm = vc.projectionMatrix, e = pm.elements;
+    _mrQ.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    cp.multiplyScalar(2 / cp.dot(_mrQ)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w;
+    M.face.visible = false;
+    const prev = renderer.getRenderTarget(), xr = renderer.xr.enabled, sm = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(M.rt); renderer.state.buffers.depth.setMask(true); renderer.clear(); renderer.render(scene, vc);
+    renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sm; renderer.setRenderTarget(prev);
+    M.face.visible = true;
+  }
+}
+const _mrA = new THREE.Vector3(), _mrP = new THREE.Vector3(), _mrN = new THREE.Vector3(), _mrV = new THREE.Vector3(), _mrL = new THREE.Vector3(), _mrT = new THREE.Vector3();
+const _mrRot = new THREE.Matrix4(), _mrPl = new THREE.Plane(), _mrC = new THREE.Vector4(), _mrQ = new THREE.Vector4();
+function mirrorMat(rt) {
+  return new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: rt.texture }, textureMatrix: { value: new THREE.Matrix4() }, tint: { value: new THREE.Color(0xd8dde2) } },
+    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv;\n#include <common>\n#include <logdepthbuf_pars_vertex>\nvoid main(){ vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 tint; varying vec4 vUv;\n#include <logdepthbuf_pars_fragment>\nvoid main(){\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(tint * texture2DProj(tDiffuse, vUv).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
 }
 
 // THE RAIN STOPS ON THE CAR: a map of the car's top surface (its highest point over every 8 cm square,

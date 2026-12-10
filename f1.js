@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 239;
+export const BUILD = 240;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4624,7 +4624,7 @@ export function buildR85Body(car, addPanel) {
   const engine = new THREE.Group(); car.add(engine);
   for (const k of ['blue', 'yellow', 'black', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, rainMat2: MAT.rain2, parkMat: MAT.amber, revMat: MAT.rev, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.777, 1.95], lampX: 0.49, engine, lamps, popups, cup: cupState,
-    mirrorFaces: [{ at: [0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [-0.25, 0, -0.97] }, { at: [-0.884, 0.952, 0.43], w: 0.13, h: 0.08, n: [0.25, 0, -0.97] },
+    mirrorFaces: [{ at: [0.8, 0.945, 0.411], w: 0.15, h: 0.095, n: [-0.17, 0, -0.985] }, { at: [-0.8, 0.945, 0.411], w: 0.15, h: 0.095, n: [0.17, 0, -0.985] },   /* (in the opening of each housing, measured off the shell) */
       { at: [-0.02, 1.227, 0.2], w: 0.2, h: 0.055, n: [-0.55, -0.15, -0.82], rear: true }],
     handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.921, 0.716], up: [0.355, -0.578], pivots: [-0.04, -0.6], len: 0.56 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.86, y0: 0.297, y1: 1.127, z0: -0.38, z1: 0.68, hinge: 'front' }) };
 }
