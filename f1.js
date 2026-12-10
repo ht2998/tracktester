@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 245;
+export const BUILD = 246;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3977,7 +3977,18 @@ export function buildR90Body(car, addPanel) {
   for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.035, 0.04, 0.02, 12, 1, true).rotateX(Math.PI / 2).translate(s * 0.3, 0.24, -2.1), MAT.exhaust);
   const engine = new THREE.Group(); car.add(engine);   // (no see-through Clear for this one: its body is the model's, solid)
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
-  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, helmetAt: [DX, 0.92, -0.22], wipers,
+  // ITS INSTRUMENTS, working, laid over the model's own printed dials where they sit in its binnacle (found off the
+  // model: the faces at 58 cm ahead of the axle line, the rev counter in the middle in front of him, the speedo to
+  // its left, the small fuel and heat dials either side)
+  const gauges = makeRoadDials(car, { z: 0.574, tilt: 0.06, redline: 7, top: 8, maxKmh: 260, dials: [
+    ['rpm', -0.37, 0.818, 0.058], ['kmh', -0.205, 0.80, 0.052], ['fuel', -0.30, 0.778, 0.026], ['temp', -0.44, 0.778, 0.026]] });
+  // ITS HANDBRAKE: on the console between the seats, beside his left hip, pulled up from its foot
+  const hbrakeG = new THREE.Group(); hbrakeG.position.set(-0.06, 0.53, -0.33); car.add(hbrakeG);
+  { const hm = new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.7 });
+    hbrakeG.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.24).translate(0, 0.02, 0.12), hm));
+    hbrakeG.add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 8).rotateX(Math.PI / 2).translate(0, 0.02, 0.245), new THREE.MeshStandardMaterial({ color: 0x8d9096, metalness: 0.8, roughness: 0.35 }))); }
+  hbrakeG.traverse((o) => o.layers.set(2));
+  return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.75, 1.8], lampX: 0.56, engine, lamps, popups, steerWheel: { g: steer, axis: steerAxis }, shifter, boot, gauges, handbrake: hbrakeG, helmetAt: [DX, 0.92, -0.22], wipers,
     mirrorFaces: [{ at: [0.897, 0.874, 0.415], w: 0.145, h: 0.07, n: [-0.15, 0, -0.99] }, { at: [-0.897, 0.874, 0.415], w: 0.145, h: 0.07, n: [0.15, 0, -0.99] }, { at: [-0.005, 1.08, 0.218], w: 0.19, h: 0.055, n: [-0.39, -0.35, -0.85], rear: true, own: true }],
     door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.87, y0: 0.3, y1: 1.05, z0: -0.4, z1: 0.75, hinge: 'front' }) };
 }
@@ -4630,6 +4641,40 @@ export function buildR85Body(car, addPanel) {
 }
 // WINDSCREEN WIPERS (the road cars): each an arm and its rubber blade lying on the glass, parked along its
 // foot, swept up about its spindle (square to the glass) by rendering's automatic control.
+// WORKING DIALS for a road car whose model has its own printed ones: each a face (scale, numbers, red zone) and a
+// needle, at the model's own dial centres. dials: [kind ('rpm', 'kmh', 'fuel', 'temp'), x, y, radius]; z: the faces'
+// depth, tilt: leaning back toward him; redline/top: the rev counter's red and full scale (thousands)
+export function makeRoadDials(car, { z, tilt = 0, redline = 7, top = 8, maxKmh = 260, dials }) {
+  const A0 = -Math.PI * 0.75, A1 = Math.PI * 0.75;
+  const face = (draw) => { if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: 0x111111 });
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.scale(2, 2);
+    g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, 256, 256); g.translate(128, 128); draw(g);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 }); };
+  const scale = (g, n, label, red) => { g.lineCap = 'butt';
+    if (red != null) { g.strokeStyle = '#d4231b'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 104, A0 + (A1 - A0) * red - Math.PI / 2, A1 - Math.PI / 2); g.stroke(); }
+    for (let k = 0; k <= n * 2; k++) { const a = A0 + (A1 - A0) * k / (n * 2) - Math.PI / 2, big = k % 2 === 0;
+      g.strokeStyle = '#f2f2ea'; g.lineWidth = big ? 5 : 2.5; g.beginPath(); g.moveTo(Math.cos(a) * (big ? 86 : 94), Math.sin(a) * (big ? 86 : 94)); g.lineTo(Math.cos(a) * 110, Math.sin(a) * 110); g.stroke();
+      if (big && label) { g.fillStyle = '#f2f2ea'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label(k / 2), Math.cos(a) * 64, Math.sin(a) * 64); } } };
+  const cap = (g, t, y = 40) => { g.fillStyle = '#c9c9c0'; g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText(t, 0, y); };
+  const KIND = {
+    rpm: () => face((g) => { scale(g, top, (k) => String(k), redline / top); cap(g, 'x1000 r/min'); }),
+    kmh: () => face((g) => { const n = Math.round(maxKmh / 20); scale(g, n, (k) => (k % 2 ? '' : String(k * 20))); cap(g, 'km/h'); }),
+    fuel: () => face((g) => { scale(g, 2, (k) => ['E', '½', 'F'][k], null); cap(g, 'FUEL', 50); }),
+    temp: () => face((g) => { scale(g, 2, (k) => ['C', '', 'H'][k], 0.85); cap(g, 'TEMP', 50); }) };
+  const needleMat = new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.4 }), hub = new THREE.MeshStandardMaterial({ color: 0x8d9096, metalness: 0.8, roughness: 0.35 });
+  const needles = dials.map(([kind, x, y, r]) => {
+    const f = new THREE.Mesh(new THREE.CircleGeometry(r, 40), KIND[kind]()); f.rotation.set(tilt, Math.PI, 0); f.position.set(x, y, z); f.layers.set(2); car.add(f);
+    const piv = new THREE.Group(); piv.position.set(x, y, z - 0.002); piv.rotation.set(tilt, Math.PI, 0); car.add(piv);
+    const spin = new THREE.Group(); piv.add(spin);
+    const nd = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.0015).translate(0, r * 0.4, 0), needleMat); nd.layers.set(2); spin.add(nd);
+    const hb = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.003, 12).rotateX(Math.PI / 2), hub); hb.layers.set(2); spin.add(hb);
+    return { kind, spin, ease: 0 }; });
+  const toA = (u) => A0 + (A1 - A0) * Math.max(0, Math.min(1.02, u));
+  return { update(dt, rpm, kmh, fuel, temp) {
+    for (const n of needles) { const w = n.kind === 'rpm' ? rpm / (top * 1000) : n.kind === 'kmh' ? kmh / maxKmh : n.kind === 'fuel' ? fuel : temp;
+      n.ease += (w - n.ease) * Math.min(1, dt * (n.kind === 'rpm' || n.kind === 'kmh' ? 14 : 2)); n.spin.rotation.z = -toA(n.ease); } } };
+}
 // base: the glass's foot (y, z), up: its slope up the glass (y, z), pivots: the spindles' x, len: the blade's reach
 export function makeWipers(car, { base, up, pivots, len }) {
   const U = new THREE.Vector3(0, up[0], up[1]).normalize(), N = new THREE.Vector3(1, 0, 0).cross(U).normalize();
@@ -4942,7 +4987,7 @@ export function loadGlove() {
   return glovePromise;
 }
 
-export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelModel = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
+export function buildF1Cockpit(car, { knobH = 0.275, paddles = false, wheelTilt = -0.5, suit = 0xc81d25, hPattern = false, torso = null, wheelStyle = 'screen', gated = false, hideWheel = false, leverAt = null, handbrakeAt = null, buttons = null, boot = false, wheelModel = null, wheelZ = 0.45, wheelY = 0.47 } = {}) {
   const group = new THREE.Group();
   car.add(group);
   const M = {
@@ -5473,7 +5518,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           lever.updateMatrixWorld(true);
           // (THE KNOB'S TOP: his marked palm point 2.2 cm beyond the palm, so set at the ball's middle, his palm
           // facing down, lies on its top, fingers round it; the old hidden knob's place not used)
-          if (knobBall) lever.localToWorld(knobPt.set(0, 0.275, 0)); else knob.getWorldPosition(knobPt);
+          if (knobBall || knobH !== 0.275) lever.localToWorld(knobPt.set(0, knobH, 0));   /* (a car's own knob: its measured height on the lever) */ else knob.getWorldPosition(knobPt);
           group.worldToLocal(knobPt);
           gripPt.lerp(knobPt, Math.min(1, out));
         } else if (i === LH && !paddles && !hPattern) lever.rotation.x = 0;
