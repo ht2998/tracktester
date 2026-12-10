@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 259;
+const BUILD = 260;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1189,6 +1189,15 @@ function buildCar() {
   const rims = new THREE.InstancedMesh(rimGeo, MAT.rim, 4);
   const spokes = new THREE.InstancedMesh(spokeGeo, MAT.spoke, 8);
   spokes.visible = false;
+  // (WHEELS AT SPEED: a smeared disc over each rim, the spokes a soft blur through it, faded in with the speed, as
+  // the eye sees a fast wheel; the hub left sharp in its middle; and no spokes seen turning backwards)
+  const blurMap = (() => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.22, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.75)');
+    gr.addColorStop(0.8, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.93, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c); })();
+  const blurMat = new THREE.MeshStandardMaterial({ color: MAT.rim.color.clone().multiplyScalar(0.8), roughness: 0.45, metalness: 0.5, transparent: true, opacity: 0, alphaMap: blurMap, depthWrite: false });
+  const blurs = new THREE.InstancedMesh(new THREE.CylinderGeometry(RIM_R * 0.97, RIM_R * 0.97, WHEEL_WIDTH * 0.92, 32, 1, false).rotateZ(Math.PI / 2), blurMat, 4);
+  blurs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blurs.renderOrder = 1; car.add(blurs);
   for (const mesh of [tyres, rims]) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1234,7 +1243,7 @@ function buildCar() {
   calipers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   car.add(calipers);
 
-  return { car, tyres, rims, spokes, discs, calipers, headLens, beam, beam2, tailLens, crush, linkage, cycleWings };
+  return { car, tyres, rims, spokes, blurs, discs, calipers, headLens, beam, beam2, tailLens, crush, linkage, cycleWings };
 }
 
 const carModel = buildCar();
@@ -1812,7 +1821,7 @@ function updateWheels(steer, spin) {
     if (pits?.wheelGone[physicsWheel(x, isFront)] && !tyre.detached) {
       carModel.tyres.setMatrixAt(i, HIDDEN);
       tyreLooks.setMatrixAt(i, HIDDEN);
-      carModel.rims.setMatrixAt(i, HIDDEN);
+      carModel.rims.setMatrixAt(i, HIDDEN); carModel.blurs?.setMatrixAt(i, HIDDEN);
       carModel.spokes.setMatrixAt(i * 2, HIDDEN);
       carModel.spokes.setMatrixAt(i * 2 + 1, HIDDEN);
       return;
@@ -1823,7 +1832,7 @@ function updateWheels(steer, spin) {
       carModel.calipers.setMatrixAt(i, HIDDEN);
       carModel.tyres.setMatrixAt(i, HIDDEN);
       tyreLooks.setMatrixAt(i, HIDDEN);
-      carModel.rims.setMatrixAt(i, HIDDEN);
+      carModel.rims.setMatrixAt(i, HIDDEN); carModel.blurs?.setMatrixAt(i, HIDDEN);
       carModel.spokes.setMatrixAt(i * 2, HIDDEN);
       carModel.spokes.setMatrixAt(i * 2 + 1, HIDDEN);
       return;
@@ -1876,7 +1885,7 @@ function updateWheels(steer, spin) {
         squashMatrix.setPosition(x, wheelPos.y + (outer - hubUp) / 2, z);
         carModel.tyres.setMatrixAt(i, squashMatrix);
         tyreLooks.setMatrixAt(i, squashMatrix);
-        carModel.rims.setMatrixAt(i, wheelMatrix);
+        carModel.rims.setMatrixAt(i, wheelMatrix); carModel.blurs?.setMatrixAt(i, wheelMatrix);
         // the brake disc turns with the wheel, and glows when it's very hot
         const disc = carModel.discs[i];
         disc.visible = true;
@@ -1891,6 +1900,7 @@ function updateWheels(steer, spin) {
   carModel.tyres.instanceMatrix.needsUpdate = true;
   tyreLooks.update();
   carModel.rims.instanceMatrix.needsUpdate = true;
+  if (carModel.blurs) { carModel.blurs.instanceMatrix.needsUpdate = true; carModel.blurs.material.opacity = Math.max(0, Math.min(0.9, (Math.abs(physics.speedKmh) - 15) / 45)); carModel.blurs.visible = carModel.blurs.material.opacity > 0.01; }
   carModel.spokes.instanceMatrix.needsUpdate = true;
   carModel.calipers.instanceMatrix.needsUpdate = true;
 }
