@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 236;
+export const BUILD = 237;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5437,7 +5437,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           if (o) { _sep.subVectors(gripPt, o); const d = _sep.length();
             if (d < MIN) { if (d < 1e-4 || Math.sign(_sep.x) !== Math.sign(SH[i].x - SH[1 - i].x)) _sep.set(Math.sign(SH[i].x - SH[1 - i].x) || 1, 0.6, 0).normalize(); else _sep.normalize();
               gripPt.copy(o).addScaledVector(_sep, MIN); } } }
-        if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); arms[i].hand.position.copy(gripPt); }
+        if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); /* (the glove stays on his wrist: if the arm couldn't reach all the way, the hand stops short with it) */ arms[i].hand.position.add(_sep.subVectors(gripPt, _wt)); }
         else reach(i, gripPt, POLE[i]);
         (handAt[i] ??= new THREE.Vector3()).copy(gripPt);
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
