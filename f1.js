@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 234;
+export const BUILD = 235;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5306,7 +5306,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       shiftDir = direction > 0 ? 1 : -1; if (direction < 0) blip = 0; },
     // a switch on the dash or the column: his outer hand off the wheel to it, a press or a twist, and back
     press(name) { if (buttons?.[name]) { pressAt = buttons[name]; pressT = 0; } },
-    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false }) {
+    update(dt, { steer = 0, maxSteer = 0.36, speed = 0, slip = 0, bump = 0, gear = 'N', rpm = 0, redline = 12500, kmh = 0, limp = false, throttle = 0, brake = 0, clutch = 0, das = 0, wear = null, handbrake = false, horn = false, away = false }) {
       column.position.z = 0.45 - 0.04 * das;
       { const lit = Math.max(0, Math.min(1, (rpm / redline - 0.72) / 0.26)) * leds.length, flash = rpm / redline > 0.985 && Math.sin(t * 40) > 0;
         leds.forEach((m, k) => { m.material.emissiveIntensity = flash ? 2.5 : k < lit ? 2.2 : 0; }); }          // (dual-axis steering: the wheel pulled back toward him on the straights)
@@ -5320,7 +5320,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       if (blip < 0.8 && !paddles && !limp) clutch = Math.max(clutch, 1);
       throttle = Math.max(throttle, stab * 0.7);
       // (changes in quick succession: straight from wherever the lever is to the last gear chosen, through neutral, as he would)
-      if (hPattern && gear !== lastGear) { if (lastGear !== null) { hFrom = hT < 1 ? hCur.slice() : HPOS(lastGear); hTo = HPOS(gear); hT = 0; } else hFrom = hTo = HPOS(gear); lastGear = gear; }
+      if (hPattern && gear !== lastGear && !away) { if (lastGear !== null) { hFrom = hT < 1 ? hCur.slice() : HPOS(lastGear); hTo = HPOS(gear); hT = 0; } else hFrom = hTo = HPOS(gear); lastGear = gear; }
       pedalPress.throttle += (throttle - pedalPress.throttle) * Math.min(1, dt * 18);
       pedalPress.brake += (brake - pedalPress.brake) * Math.min(1, dt * 18);
       pedalPress.clutch += (clutch - pedalPress.clutch) * Math.min(1, dt * 18);
@@ -5368,7 +5368,7 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
       if (hPattern) {
         // the lever through the gate: back to the middle, across, then into the gear
         // (only while his hand's on the knob: it carries the lever through the gate; reaching for it and letting go, the lever waits)
-        if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
+        if (away) { /* (nobody in the seat: the lever stays where he left it) */ } else if (shift >= 0.7) hT = 1; else if (shift > 0.3) hT = Math.min(1, hT + dt / 0.2);
         const k = hT * 3, [c0, r0] = hFrom, [c1, r1] = hTo;
         const c = k < 1 ? c0 : k < 2 ? c0 + (c1 - c0) * (k - 1) : c1, r = k < 1 ? r0 * (1 - k) : k < 2 ? 0 : r1 * (k - 2); hCur[0] = c; hCur[1] = r;
         // (c: across, -1 his left; r: forward 1, back -1. 1st far left, 2nd under it, 3rd and 4th in the middle, 5th far right, reverse near right)
@@ -5383,6 +5383,9 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
           // lets go and takes a new hold back toward its side, calmly, one hand at a time; back from the lever, it takes the side)
           if (i === LH && shift < 1) gA[i] = home + wheelAngle;
           if (!regrip[i] && !regrip[1 - i] && Math.abs(dev) > 1.3 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: home + wheelAngle - Math.sign(dev) * 0.45, t: 0 };
+          /* (straight or nearly: his hands go back to a quarter to three, a hand at a time) */
+          { const off = Math.atan2(Math.sin(gA[i] - home), Math.cos(gA[i] - home));
+            if (!regrip[i] && !regrip[1 - i] && Math.abs(wheelAngle) < 0.35 && Math.abs(off) > 0.14 && !(i === LH && shift < 1)) regrip[i] = { from: gA[i], to: gA[i] - off, t: 0 }; }
           let lift = 0;
           if (regrip[i]) { const R = regrip[i]; R.t = Math.min(1, R.t + dt / 0.34); const e = R.t * R.t * (3 - 2 * R.t); gA[i] = R.from + (R.to - R.from) * e; lift = Math.sin(Math.PI * R.t) * 0.05; if (R.t >= 1) regrip[i] = null; }
           // (the palm against the rim's outside and a little toward him, the fingers round it: never through it)

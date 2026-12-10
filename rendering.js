@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 245;
+const BUILD = 246;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6335,7 +6335,7 @@ renderer.setAnimationLoop(() => {
       engineSound.playShift(physics.transmission === 'cvt' ? 'cvt' : e.style);
       engineSound.v10Shift?.(e.direction);
       cockpit.onShift(physics.transmission, e.direction);
-      f1Cockpit?.onShift(e.direction);
+      if (!driverOut) f1Cockpit?.onShift(e.direction);
     }
     if (e.type === 'grind') engineSound.playGrind();
     if (e.type === 'blown') {
@@ -6429,7 +6429,7 @@ renderer.setAnimationLoop(() => {
       das: dasT,
       steer: physics.steer, maxSteer: physics.spec.maxSteer, speed: physics.vx, slip: physics.vy,
       bump: Math.abs(physics.ground.rate || 0) * 0.02 + Math.abs(bodyLean.heave) * 2,
-      gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead,
+      gear: physics.gearLabel, rpm: physics.rpm, redline: physics.spec.redline, kmh: physics.speedKmh, limp: driverDead, away: !!driverOut,
       throttle: input.throttle || 0, brake: input.brake || 0, clutch: input.clutch ? 1 : 0,
       wear: physics.tyres.map((t) => t.wear || 0), handbrake: !!input.handbrake, horn: !!input.horn && HAS_HORN,
     });
