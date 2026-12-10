@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 235;
+export const BUILD = 236;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4126,7 +4126,7 @@ export function buildR91Body(car, addPanel) {
   // side by side, small gauges either side
   cab(new THREE.BoxGeometry(0.5, 0.03, 0.17).translate(DX, 0.79, 0.73), C.dash);
   for (const sx of [1, -1]) cab(new THREE.BoxGeometry(0.03, 0.09, 0.16).translate(DX + sx * 0.235, 0.745, 0.73), C.dash);
-  const TILT = 0.22, DY = 0.725, DZ = 0.79;   // (the dials' panel: leaning back so its face looks up at him)
+  const TILT = 0.22, DY = 0.725, DZ = 0.74;   // (the dials' panel: leaning back so its face looks up at him)
   cab(new THREE.BoxGeometry(0.46, 0.11, 0.01).rotateX(TILT).translate(DX, DY, DZ + 0.006), C.face);
   // THE INSTRUMENTS, working: each dial its printed face (scale, numbers, red zone) and a needle turned by
   // the revs, the speed, the fuel and the heat; the warning lights in a row under them, lit while the
@@ -5270,7 +5270,8 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
     arms[i].hand.position.copy(hand);
     arms[i].hand.quaternion.copy(arms[i].fore.quaternion);
   };
-  const _wr = new THREE.Vector3(), _sh = new THREE.Vector3(), _wt = new THREE.Vector3();
+  const _wr = new THREE.Vector3(), _sh = new THREE.Vector3(), _wt = new THREE.Vector3(), _sep = new THREE.Vector3();
+  const handAt = [null, null];   // (where each hand was put last: the other keeps its distance from it)
   const POLE = [new THREE.Vector3(-1, -0.6, -0.3), new THREE.Vector3(1, -0.6, -0.3)];
   const head = new THREE.Vector3();
   const pedalPress = { throttle: 0, brake: 0, clutch: 0, across: 0 };
@@ -5431,8 +5432,14 @@ export function buildF1Cockpit(car, { paddles = false, wheelTilt = -0.5, suit = 
         if (i === 0 && waveK > 0.01) gripPt.lerp(_hbAt.set(SH[0].x - 0.12 + Math.sin(t * 7) * 0.09, SH[0].y + 0.48, SH[0].z + 0.18), waveK);
         // (the arm reaches for his WRIST: where the glove's wrist is when its palm point's on the target, from the
         // hand's turn last frame; then the hand's set on the target itself. So sleeve and glove meet)
+        /* (HIS TWO HANDS NEVER IN EACH OTHER: closer than a hand's breadth, this one's kept off the other, out toward its own side and up over it) */
+        { const o = handAt[1 - i], MIN = 0.12;
+          if (o) { _sep.subVectors(gripPt, o); const d = _sep.length();
+            if (d < MIN) { if (d < 1e-4 || Math.sign(_sep.x) !== Math.sign(SH[i].x - SH[1 - i].x)) _sep.set(Math.sign(SH[i].x - SH[1 - i].x) || 1, 0.6, 0).normalize(); else _sep.normalize();
+              gripPt.copy(o).addScaledVector(_sep, MIN); } } }
         if (gloves[i]) { _wt.copy(gloves[i].root.position).applyQuaternion(arms[i].hand.quaternion).add(gripPt); reach(i, _wt, POLE[i]); arms[i].hand.position.copy(gripPt); }
         else reach(i, gripPt, POLE[i]);
+        (handAt[i] ??= new THREE.Vector3()).copy(gripPt);
         // his fingers: round the rim; a pointing finger for a switch; flat for the horn; round the knob or the handbrake; slack when limp
         wheel.localToWorld(_aim.set(0, 0, -0.03)); group.worldToLocal(_aim);
         if (i === 0 && waveK > 0.5) { setCurl(i, OPEN); _aim.copy(gripPt).add(_hbUp.set(0, 0, 0.3)); }
