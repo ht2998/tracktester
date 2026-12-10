@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 254;
+const BUILD = 255;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4376,7 +4376,24 @@ const ultraFx = GFX_ULTRA ? (() => {
   c.addPass(ssr); c.addPass(new OutputPass());
   return c;
 })() : null;
+// PICTURE RESOLUTION: a tiny picker by the fps counter (4K, 1080p, 720p, 440p, or Auto: the quality's own); the
+// game drawn at about that many lines, whatever the window's size, and stretched to fill it
+const RES_KEY = 'tracktester-res', RES_OPTS = [['auto', 'Auto'], [2160, '4K'], [1080, '1080p'], [720, '720p'], [440, '440p']];
+let resPick = (() => { try { return localStorage.getItem(RES_KEY) || 'auto'; } catch (e) { return 'auto'; } })();
+function applyRes() {
+  const h = Number(resPick), pr = h ? Math.max(0.2, Math.min(4, h / window.innerHeight)) : QUALITY.pixelRatio;
+  renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight); ultraFx?.setSize(window.innerWidth, window.innerHeight);
+}
+{ const sel = document.createElement('select'); sel.id = 'respick'; sel.title = 'Picture resolution';
+  sel.style.cssText = 'position:fixed;right:118px;top:calc(8px + env(safe-area-inset-top));z-index:40;font:10px ui-monospace,monospace;background:rgba(14,16,19,0.6);color:#e8e4da;border:1px solid rgba(255,255,255,0.2);border-radius:5px;padding:1px 2px;';
+  for (const [v, t] of RES_OPTS) { const o = document.createElement('option'); o.value = String(v); o.textContent = t; sel.appendChild(o); }
+  sel.value = String(resPick);
+  sel.addEventListener('change', () => { resPick = sel.value; try { localStorage.setItem(RES_KEY, resPick); } catch (e) { /* storage blocked */ } applyRes(); sel.blur(); });
+  sel.addEventListener('keydown', (e) => e.stopPropagation());
+  document.body.appendChild(sel); }
+applyRes();
 window.addEventListener('resize', () => {
+  if (resPick !== 'auto') { const pr = Math.max(0.2, Math.min(4, Number(resPick) / window.innerHeight)); renderer.setPixelRatio(pr); }
   ultraFx?.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
