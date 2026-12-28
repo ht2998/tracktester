@@ -2176,16 +2176,18 @@ function oilColourNow(out) {
   return out.lerp(OIL_MILKY, physics.oilMilky * 0.85);
 }
 // Rubber from skidding tyres. Oil wins if both are on the same spot.
-const skids = new SkidMarks(scene);
+const skids = new SkidMarks(scene, { tread: true });
+// (which tread this car's tyres leave: 0 slicks, 1 grooved racing tyres, 2 road tyres)
+const TREAD = IS_ROAD || !IS_F1 ? 2 : specForKind(CAR_KIND)?.grooved ? 1 : 0;
 // Tyre tracks in the gravel: the same marks, in the gravel dust's shade
 const gravelTrails = new SkidMarks(scene, {
   maxSegments: Q(800, 1600), tyreWidth: 0.17, rubberBonus: 0,
-  threshold: 0.05, height: 0.006, base: 0xa88c5f, mark: 0x8a7049,
+  threshold: 0.05, height: 0.006, base: 0xa88c5f, mark: 0x8a7049, tread: true,
 });
 // ...and in the grass: dark brown, where the tyres have pressed it into the earth
 const grassTrails = new SkidMarks(scene, {
   maxSegments: Q(800, 1600), tyreWidth: 0.18, rubberBonus: 0,
-  threshold: 0.05, height: 0.006, base: 0x4a3b28, mark: 0x33261a,
+  threshold: 0.05, height: 0.006, base: 0x4a3b28, mark: 0x33261a, tread: true,
 });
 // The heavy's track marks: the imprint of the track's cleats, two to each
 // piece, laid evenly (faint scuffs on tarmac, deep prints in the grass
@@ -3006,8 +3008,8 @@ function updateSmoke(dt) {
     // (each tyre's own width, and the way it points: the fronts turned by the steering)
     { const wi = p.axle === 'front' ? 0 : 2;
       skidDir.set(0, 0, 1).applyQuaternion(skidTilt.copy(carModel.car.quaternion).multiply(skidYaw.setFromAxisAngle(skidUp, (p.axle === 'front' ? physics.steer : 0)))).setY(0);
-      skids.update(p.id, skidWorld.x, skidWorld.z, WASHER ? 0 : marks, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z);
-      gravelTrails.update(p.id, skidWorld.x, skidWorld.z, (speed > 0.5 && inGravel(skidWorld.x, skidWorld.z)) ? 0.45 + 0.55 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z); }    // (the washing machine leaves no marks)
+      skids.update(p.id, skidWorld.x, skidWorld.z, WASHER ? 0 : marks, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z, TREAD);
+      gravelTrails.update(p.id, skidWorld.x, skidWorld.z, (speed > 0.5 && inGravel(skidWorld.x, skidWorld.z)) ? 0.45 + 0.55 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0, WHEEL_WIDTH * WHEEL_WIDTHS[wi], skidDir.x, skidDir.z, TREAD); }    // (the washing machine leaves no marks)
     // In the gravel every rolling tyre leaves a track, heavier when it slides
     // In the grass: the tyre presses the grass flat (it disappears) and
     // leaves a dark brown track in the earth
@@ -3022,7 +3024,7 @@ function updateSmoke(dt) {
       } else grass.flatten(skidWorld.x, skidWorld.z, wr);
       flatLast[p.id] = { x: skidWorld.x, z: skidWorld.z };
     } else flatLast[p.id] = null;
-    grassTrails.update(p.id, skidWorld.x, skidWorld.z, onGrass ? 0.5 + 0.5 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0);
+    grassTrails.update(p.id, skidWorld.x, skidWorld.z, onGrass ? 0.5 + 0.5 * (p.axle === 'rear' ? rearSkid : frontSkid) : 0, WHEEL_WIDTH * WHEEL_WIDTHS[p.axle === 'front' ? 0 : 2], skidDir.x, skidDir.z, TREAD);
   }
 
   // Engine smoke: pours out once blown

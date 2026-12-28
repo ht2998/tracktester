@@ -14,7 +14,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const CELL = 2;   // metres: size of each square in the lookup grid
 const cellKey = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -30,7 +30,7 @@ export class SkidMarks {
   constructor(scene, {
     maxSegments = 4000, tyreWidth = 0.19, rubberBonus = 0.05,
     threshold = MARK_THRESHOLD, height = 0.003, base = TARMAC, mark = RUBBER,
-    step = 0, pattern = null,
+    step = 0, pattern = null, tread = false,
   } = {}) {
     // step: lay the mark in pieces exactly this long (so a pattern like a
     // tracked vehicle's cleats repeats evenly); pattern: a picture laid along each piece
@@ -52,17 +52,58 @@ export class SkidMarks {
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,                // each mark's own shade comes from its instance colour
       map: pattern,
-      transparent: !!pattern,
+      transparent: !!pattern || tread,
+      depthWrite: !tread,
       roughness: 0.95,
       polygonOffset: true,            // on the tarmac without flickering (oil draws on top)
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
+    // TREAD: the mark carries the tyre's pattern, worked out on the graphics card. Rolling: a
+    // slick lays a solid band, a grooved tyre stripes along it (its grooves leave no rubber), a
+    // road tyre its grooves and the blocks between them. Slid sideways, any of them smears into
+    // fine streaks the way it slid. Where there's no rubber the ground shows through.
+    this.tread = tread;
+    this._slide = 0; this._tread = 0;
+    if (tread) {
+      this.markAttr = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);   // how sideways, which tread, how long (m)
+      this.markAttr.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aMark', this.markAttr);
+      const uBase = { value: this.base }, uMark = { value: this.mark };
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, { uBase, uMark });
+        shader.vertexShader = 'attribute vec3 aMark;\nvarying vec3 vMark;\nvarying vec2 vTreadUv;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMark = aMark; vTreadUv = uv;');
+        shader.fragmentShader = 'uniform vec3 uBase;\nuniform vec3 uMark;\nvarying vec3 vMark;\nvarying vec2 vTreadUv;\n'
+          + 'float tH(float x) { return fract(sin(x * 127.1) * 43758.5453); }\n'
+          + 'float tN(float x) { float i = floor(x), f = fract(x); return mix(tH(i), tH(i + 1.0), f * f * (3.0 - 2.0 * f)); }\n'
+          + shader.fragmentShader.replace('#include <color_fragment>', `
+            float u = vTreadUv.x, v = vTreadUv.y * vMark.z;
+            float roll = 1.0;
+            if (vMark.y > 1.5) {            // road tyre: three grooves round it, blocks between, sipes across
+              float g = min(min(abs(u - 0.3), abs(u - 0.5)), abs(u - 0.7));
+              roll = smoothstep(0.02, 0.035, g);
+              float sip = fract(v / 0.035 + (u > 0.5 ? 0.5 : 0.0) + u * 0.8);
+              roll *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.3, sip)) * step(0.12, abs(u - 0.5));
+            } else if (vMark.y > 0.5) {     // grooved racing tyre: four grooves round it
+              float g = min(min(abs(u - 0.2), abs(u - 0.4)), min(abs(u - 0.6), abs(u - 0.8)));
+              roll = smoothstep(0.012, 0.03, g);
+            }
+            roll *= 0.85 + 0.15 * tN(u * 60.0);
+            float streak = (0.55 + 0.45 * tN(u * 45.0 + 3.0)) * (0.8 + 0.2 * tN(v * 3.0 + u * 7.0));
+            float pat = mix(roll, streak, smoothstep(0.15, 0.6, vMark.x));
+            pat *= smoothstep(0.0, 0.07 + 0.05 * tN(v * 9.0), u) * smoothstep(1.0, 0.93 - 0.05 * tN(v * 7.0 + 5.0), u);   // (soft, ragged edges)
+            vec3 bm = uMark - uBase;
+            float dk = clamp(dot(vColor - uBase, bm) / max(dot(bm, bm), 1e-5), 0.0, 1.0);
+            diffuseColor = vec4(uMark, dk * pat);`);
+      };
+      mat.customProgramCacheKey = () => 'tt-skid-tread';
+    }
     this.mesh = new THREE.InstancedMesh(geo, mat, this.max);
     this.mesh.count = 0;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (tread) this.mesh.setColorAt(0, new THREE.Color(this.base));   // (the colour list made up front: the tread's shader reads it)
     scene.add(this.mesh);
 
     this._m = new THREE.Matrix4();
@@ -79,8 +120,9 @@ export class SkidMarks {
   // width (optional): this tyre's own tread width; hx, hz: the way the tyre points. A tyre
   // rolling straight leaves a mark its own width; slid sideways it smears the length of its
   // contact patch instead, and the mark lies along the way it actually moved
-  update(id, x, z, intensity, width = 0, hx = 0, hz = 0) {
-    this._w = width; this._hx = hx; this._hz = hz;
+  // tread: 0 slick, 1 grooved racing tyre, 2 road tyre (see TREAD above)
+  update(id, x, z, intensity, width = 0, hx = 0, hz = 0, tread = 0) {
+    this._w = width; this._hx = hx; this._hz = hz; this._tread = tread;
     // Only a real skid leaves rubber: the small slips of brisk cornering don't
     if (intensity < this.threshold) {
       this.last.delete(id);   // the mark ends here
@@ -132,7 +174,8 @@ export class SkidMarks {
       const ux = (bx - ax) / len, uz = (bz - az) / len, hl = Math.hypot(this._hx, this._hz) || 1;
       const c = Math.abs((ux * this._hx + uz * this._hz) / hl), s = Math.abs((ux * this._hz - uz * this._hx) / hl);
       tw = this._w * c + Math.min(this._w, 0.18) * s;   // (sideways: the contact patch's length, about 0.18 m at most)
-    }
+      this._slide = s;
+    } else this._slide = 0;
     const w = tw * (exact ? 1 : 0.92 + Math.random() * 0.1);
     // (lying on the ground: on a hill it tilts with the slope)
     const ya = groundAt(ax, az), yb = groundAt(bx, bz);
@@ -144,6 +187,7 @@ export class SkidMarks {
     this.mesh.setMatrixAt(i, this._m);
     this._c.copy(this.base).lerp(this.mark, dark * (0.88 + Math.random() * 0.12));
     this.mesh.setColorAt(i, this._c);
+    if (this.markAttr) { this.markAttr.setXYZ(i, this._crumb ? 1 : this._slide, this._tread, exact ? len : len + 0.04); this.markAttr.needsUpdate = true; }
     this.mesh.count = Math.max(this.mesh.count, i + 1);
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
@@ -155,10 +199,11 @@ export class SkidMarks {
     const a = Math.random() * Math.PI;
     const len = size * (0.6 + Math.random() * 0.8);
     const dx = Math.sin(a) * len / 2, dz = Math.cos(a) * len / 2;
-    const keepWidth = this.tyreWidth;
+    const keepWidth = this.tyreWidth, keepW = this._w;
     this.tyreWidth = size * (0.35 + Math.random() * 0.3);   // (addSegment sizes from this)
+    this._w = 0; this._crumb = true;                         // (a scrap: streaky, no tread)
     this.addSegment(x - dx, z - dz, x + dx, z + dz, dark);
-    this.tyreWidth = keepWidth;
+    this.tyreWidth = keepWidth; this._w = keepW; this._crumb = false;
   }
 
   // The rain washing rubber away: marks and crumbs fade (and lose their
