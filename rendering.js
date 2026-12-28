@@ -44,6 +44,7 @@ import { TuningSheet, withTune, loadTune, BUILD as TUNING_BUILD } from './tuning
 import { CrushFrame, tearPanel, mendPanel, BUILD as SOFTBODY_BUILD } from './softbody.js';
 import { PitStop, SEPANG_PIT, Person as PersonFigure, POSES as PERSON_POSES, climbOutKeys, makeAxe, BUILD as PITS_BUILD } from './pits.js';
 import { RaceControl, BUILD as RACECONTROL_BUILD } from './racecontrol.js';
+import { updateLods, BUILD as LOD_BUILD } from './lod.js';
 import { weldNormals, buildF1Body, buildF05Body, bodyForKind, WHEEL_LAYOUT, DRIVER_SUITS, RIM_STYLES, suitTorsoMaterial, helmetMaterial, F94_DRIVER_DZ, F72_DRIVER_DZ, F20_DRIVER_DZ, F88_DRIVER_DZ, P70_DRIVER_DZ, buildF1Cockpit, buildF1RimGeometry, tyreGeometry, F1_CAR, CATERHAM_CAR, ENGINES, withEngine, STOCK_ENGINE, specForKind, BUILD as F1_BUILD } from './f1.js';
 import * as groundFile from './ground.js';
 import * as tyresFile from './tyres.js';
@@ -76,7 +77,7 @@ const updateScreen = startUpdates({
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
   'sky.js': skyFile.BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
-  'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD,
+  'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD, 'lod.js': LOD_BUILD,
 });
 
 // ---------------------------------------------------------------------
@@ -6571,6 +6572,9 @@ renderer.setAnimationLoop(() => {
     { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
     stones.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView); perf.acc.grass += pt() - t; }
   }
+  // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
+  { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
+    const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
   physics.trackWetness = rain.wetness;
   rain.wetLook(ground.material, GROUND_DRY);

@@ -17,12 +17,13 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { LodInstances } from './lod.js';
 // (a hit redraws a barrier where it is, so it has to sit on the hills too)
 import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -659,9 +660,14 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     }
     return out;
   });
-  const tyreGeo = new THREE.TorusGeometry(R - 0.09, 0.1, 8, 18);
-  tyreGeo.rotateX(Math.PI / 2);
-  const tyres = new THREE.InstancedMesh(tyreGeo, new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.92 }), spots.length);
+  // (in the detail bubble: the full tyre close by, simpler ones further out, chunky low-poly
+  // rings far off, none once they're only dots; shadows out to the middle distance)
+  const tyreGeo = (a, b) => new THREE.TorusGeometry(R - 0.09, 0.1, a, b).rotateX(Math.PI / 2);
+  const tyres = new LodInstances(new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.92 }), spots.length, [
+    { geo: tyreGeo(8, 18), far: 25, shadow: true },
+    { geo: tyreGeo(5, 10), far: 90, shadow: true },
+    { geo: tyreGeo(3, 6), far: 350 },
+  ]);
   const shade = new THREE.Color();
   spots.forEach((s, i) => {
     q.setFromAxisAngle(UP, s.spin);
@@ -773,10 +779,21 @@ function buildTecPro(scene, runs) {
   const geo = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 10 });
   geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI / 2);      // (stood up, its length along the run)
   geo.translate(0, 0.02, 0);
-  const seamGeo = new THREE.TorusGeometry(1, 0.012, 4, 24).rotateX(Math.PI / 2);
+  const seamGeo = (a, b) => new THREE.TorusGeometry(1, 0.012, a, b).rotateX(Math.PI / 2);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
-  const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
-  const seams = new THREE.InstancedMesh(seamGeo, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.8 }), blocks.length * 3);
+  // (in the detail bubble: the full block close by, a plainer one further out, a box far off;
+  // the seams only close enough to see)
+  const plain = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: false, curveSegments: 3 });
+  plain.rotateX(-Math.PI / 2); plain.rotateY(Math.PI / 2); plain.translate(0, 0.02, 0);
+  const mesh = new LodInstances(mat, blocks.length, [
+    { geo, far: 25, shadow: true },
+    { geo: plain, far: 90, shadow: true },
+    { geo: new THREE.BoxGeometry(D, H, L).translate(0, H / 2 + 0.02, 0), far: 350 },
+  ]);
+  const seams = new LodInstances(new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.8 }), blocks.length * 3, [
+    { geo: seamGeo(4, 24), far: 25 },
+    { geo: seamGeo(3, 10), far: 70 },
+  ]);
   const RED = new THREE.Color(0xc4161c), WHITE = new THREE.Color(0xf1f1ee);
   blocks.forEach((b, i) => { mesh.setColorAt(i, b.i % 2 ? WHITE : RED); });
   let built = false;   // (the first drawing's at height 0, the track's then lifted onto the hills with it; later ones look the ground up)
