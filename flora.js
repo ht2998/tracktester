@@ -15,8 +15,9 @@
 // bushes (some flowering pink, like bougainvillea) and tall grass. The test
 // area gets broadleaf trees and conifers round its edges.
 import * as THREE from 'three';
+import { LodInstances } from './lod.js';
 
-export const BUILD = 14;
+export const BUILD = 15;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -236,6 +237,9 @@ function growTree(rand, kind, { lite = false } = {}) {
   // the leaves: at each cluster point a few cards, turned every way, each its own green; darker
   // low and inside the crown, lit on top and at its rim
   const quad = new THREE.PlaneGeometry(1, 1);
+  // (and for the middle distance: a third as many leaves, each a bigger 2-triangle diamond)
+  const midB = new Builder(), diamond = new THREE.PlaneGeometry(1, 1).rotateZ(Math.PI / 4);
+  let cardNo = 0;
   for (const c of cards) {
     const n = Math.max(1, Math.round(sp.cards * (lite ? 0.5 : 1) * (0.6 + rand() * 0.6) / 4));       // (half as many cards as at first, each bigger)
     for (let m = 0; m < n; m++) {
@@ -244,13 +248,14 @@ function growTree(rand, kind, { lite = false } = {}) {
       const tone = leafCols[Math.floor(rand() * leafCols.length)];
       const mtx = M(px, py, pz, sz, sz, sz, (rand() - 0.5) * 2.4, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
       leafB.add(quad, mtx, (x, y, z) => { const rim = Math.min(1, Math.hypot(x / R, (y - cy) / ry, z / R)); return shade(tone, y, base - 1, H, 0.45 + 0.35 * rim); });
+      if (cardNo++ % 3 === 0) midB.add(diamond, mtx.clone().multiply(new THREE.Matrix4().makeScale(1.75, 1.75, 1.75)), (x, y, z) => { const rim = Math.min(1, Math.hypot(x / R, (y - cy) / ry, z / R)); return shade(tone, y, base - 1, H, 0.45 + 0.35 * rim); });
     }
   }
   // the simple shape, for far off: the trunk and the crown as one blob, in the tree's own colours
   const far = new Builder(), lg = leafCols[0];
   far.add(new THREE.CylinderGeometry(r0 * 0.5, r0 * 1.2, base + 0.5, 5, 1), M(0, (base + 0.5) / 2, 0), () => bark);
   far.add(new THREE.IcosahedronGeometry(1, 1), M(0, cy, 0, R * 0.95, ry * 0.95, R * 0.95), (x, y) => shade(lg, y, base, H, 0.5));
-  return { trunk: trunkB.build(), leaves: leafB.build(), needles: !!sp.needles, height: H, simple: far.build() };
+  return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build() };
 }
 
 // Conifer: a straight trunk under stacked cones
@@ -306,11 +311,13 @@ function palm(rand, { height = 8, simple = false } = {}) {
   }
   // the crown: fronds round the top, the young ones up, the old ones drooping
   const nF = simple ? 9 : 16 + Math.floor(rand() * 6);
+  const midB = new Builder();          // (the middle distance: every other frond, in fewer pieces)
   for (let f = 0; f < nF; f++) {
     const a = f * 2.39996 + rand() * 0.3, age = f / nF;                    // (0: youngest, at the top; 1: oldest, lowest)
     const len = 3.2 + rand() * 1.8, rise = 0.9 - age * 1.5 + (rand() - 0.5) * 0.3;
     const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-    const N = simple ? 3 : 7, pos = [], uv = [], idx = [];
+    const frond = (N) => {
+    const pos = [], uv = [], idx = [];
     let p = new THREE.Vector3(top.x, top.y - age * 0.4, top.z), pitch = rise;
     for (let i = 0; i <= N; i++) {
       const t = i / N, w = 0.55 * Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.08)), fold = 0.25;
@@ -321,13 +328,16 @@ function palm(rand, { height = 8, simple = false } = {}) {
     }
     for (let i = 0; i < N; i++) { const a0 = i * 3, b0 = a0 + 3; idx.push(a0, b0, a0 + 2, a0 + 2, b0, b0 + 2, a0 + 2, b0 + 2, a0 + 1, a0 + 1, b0 + 2, b0 + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g; };
+    const g = frond(simple ? 3 : 7);
     const tone = greens[f % greens.length].clone().multiplyScalar(1 - age * 0.25);
     leafB.add(g, new THREE.Matrix4(), (x, y) => shade(tone, y, H - 3, H + 1, 0.6));
+    if (f % 2 === 0) midB.add(frond(2), new THREE.Matrix4(), (x, y) => shade(tone, y, H - 3, H + 1, 0.6));
   }
   const far = new Builder(), g0 = greens[0];
   far.add(new THREE.CylinderGeometry(0.22, 0.42, H, 5, 1), M(0, H / 2, 0), () => bark);
   for (let f = 0; f < 6; f++) { const a = f / 6 * Math.PI * 2; far.add(new THREE.ConeGeometry(0.5, 4, 3, 1), M(Math.cos(a) * 1.8, H - 0.3, Math.sin(a) * 1.8, 1, 1, 0.3, 0, -a, Math.PI / 2 + 0.25), () => g0); }
-  return { trunk: trunkB.build(), leaves: leafB.build(), frond: true, height: H, simple: far.build() };
+  return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), frond: true, height: H, simple: far.build() };
 }
 
 // A bush: a few lumpy blobs close to the ground
@@ -429,6 +439,14 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
   };
   // (the leaf cards' shadows: only where there are leaves on them, not their whole squares)
   const cardDepth = (map) => (map ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 }) : undefined);
+  // (the same, for the trees in the detail bubble: it picks their detail itself)
+  const bubbleMats = {
+    trunk: swayMaterial(uniforms, { sway: 0.0002, flutter: 0.0005, roughness: 0.95 }),
+    cards: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.006, side: THREE.DoubleSide, map: leafTexture(false) }),
+    needles: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: leafTexture(true) }),
+    fronds: swayMaterial(uniforms, { sway: 0.0005, flutter: 0.008, side: THREE.DoubleSide, map: frondTexture() }),
+    far: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.001 }),
+  };
   const shrubMat = swayMaterial(uniforms, { sway: 0.02, flutter: 0.01 });
   const grassMat = swayMaterial(uniforms, { sway: 0.08, flutter: 0.03, side: THREE.DoubleSide, roughness: 0.9 });
 
@@ -474,7 +492,27 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
     const grown = !!kind.model.height && !forest;
     const parts = isTree ? [[kind.model.trunk, grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]
       : [[kind.model, kind.name === 'grass' ? grassMat : shrubMat]];
+    // (trees by the track: in the detail bubble. Full leaves close by, a third as many bigger
+    // diamond cards (palms: every other frond) in the middle distance, the blob far off, blending
+    // between them; none drawn out of view)
+    const bubble = grown && kind.model.mid && kind.model.simple;
+    if (bubble) {
+      const leafMatB = kind.model.frond ? bubbleMats.fronds : kind.model.needles ? bubbleMats.needles : bubbleMats.cards;
+      const n = Math.max(1, kind.count), NEAR = 45, FAR = 140;
+      parts.length = 0;
+      parts.push(
+        [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
+        [new LodInstances(leafMatB, n, [{ geo: kind.model.leaves, far: NEAR }, { geo: kind.model.mid, far: FAR }], { cell: 40 })],
+        [new LodInstances(bubbleMats.far, n, [{ geo: null, far: FAR }, { geo: kind.model.simple, far: 5000 }], { cell: 40 })]);
+    }
     const meshes = parts.map(([geo, mat]) => {
+      if (geo instanceof LodInstances) {
+        geo.castShadow = shadows && !isMobile && mat === 'trunk';
+        geo.receiveShadow = true;
+        geo.count = 0;
+        scene.add(geo);
+        return geo;
+      }
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, kind.count));
       // (only the trunks cast shadows: thousands of see-through leaf cards in the shadow pass were the slowness)
       mesh.castShadow = shadows && isTree && !isMobile && !forest && geo === kind.model.trunk;

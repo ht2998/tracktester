@@ -8,10 +8,6 @@ cropped, resized and in places recoloured for the game.
   https://sketchfab.com/3d-models/grass-pack-lp-3352f9d646ec4f25b8aeb28e4232814a
 - **Grass blades, earlier** (grassblades.png): "Grass" by Cosmic_dust
   https://sketchfab.com/Cosmic_dust
-- **Grass ground** (grassground.jpg): "Grass With Dirt Patches Material" by RBG_illustrations
-  https://sketchfab.com/RBG_illustrations
-- **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Gravel Material" by chrisg4919
-  https://sketchfab.com/3d-models/gravel-material-fab3bd5966b3497eb24e59ea004b14bf
 - **Concrete walls and fence posts** (concrete.jpg, fencepost.jpg): "Race Fence" by Franjo Badurina
   https://sketchfab.com/3d-models/race-fence-05ddea3908a8438d9bcf8f12428ee4d3
 - **TecPro barriers** (their shape and colours, modelled after): "TECPRO Barriers" by Dylan Jade
@@ -30,3 +26,10 @@ cropped, resized and in places recoloured for the game.
 - Driver's gloves (glove.bin): a glove model by Deep_art (Sketchfab, CC-BY-4.0), its colours flattened, skinned over a hand skeleton added here.
 - TTJ-90 steering wheel (r91wheel.bin): a three-spoke racing wheel model supplied by the player, simplified, its texture (with its printed name) not used, plain colours. Author and licence to be confirmed.
 - Driver's overalls and boots (suit.bin): a race driver model by BELAZ (Sketchfab, CC-BY-4.0), only its suit and boots kept (its head, hands and headwear left out), its textures not used: plain red with white trims, black boots; its skin weights folded onto the game's own joints.
+
+Public domain (CC0, https://creativecommons.org/publicdomain/zero/1.0/): no credit
+needed, given anyway. Resized to 1K and, for the grass, recoloured.
+
+- **Grass ground** (grassground.jpg): "Grass Ground" from Poly Haven, https://polyhaven.com
+- **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Stadium Limestone Gravel Floor" from Poly Haven
+  (the bump map worked out from its height map)

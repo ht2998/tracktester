@@ -346,8 +346,20 @@ const trackMap = racing ? new TrackMap(racing, lapTimer.cuts) : null;
 // Lay the circuit, its barriers, buildings and the racing line onto the hills
 if (sepang) liftOntoGround([...scene.children].filter((o) => !beforeTrack.has(o) && !o.userData?.noLift));
 if (sepang) {
-  sepang.grassTexture.repeat.set(3000 / 10, 3000 / 10);
+  sepang.grassTexture.repeat.set(3000 / 5, 3000 / 5);     // (tiled every 5 m)
   ground.material.map = sepang.grassTexture;
+  // (no repeating grid seen from afar: the picture blended with itself at a quarter the size and
+  // shifted, in slow patches, and lighter and darker in broad sweeps across the field)
+  ground.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec4 gA = texture2D(map, vMapUv), gB = texture2D(map, vMapUv * 0.23 + vec2(0.37, 0.71));
+        float gN = 0.5 + 0.5 * sin(vMapUv.x * 0.13 + sin(vMapUv.y * 0.11) * 2.0) * sin(vMapUv.y * 0.17 + 1.3);
+        float gW = 0.5 + 0.5 * sin(vMapUv.x * 0.031 + 2.0) * sin(vMapUv.y * 0.027 + 0.7);
+        diffuseColor *= mix(gA, gB, smoothstep(0.25, 0.75, gN) * 0.65) * vec4(vec3(0.9 + 0.2 * gW), 1.0);
+      #endif`);
+  };
+  ground.material.customProgramCacheKey = () => 'tt-ground-2';
   ground.position.y = sepang.groundY + sepang.terrain.base - 0.06;   // the open plain beyond: below the lowest point, so it's never above the ground
   // the rolling grass round the circuit (the same texture, lined up)
   const hills = new THREE.Mesh(sepang.terrain.geometry(sepang.groundY, 3000), ground.material);
@@ -383,7 +395,7 @@ function inGravel(x, z) {
 // across (stones about 1-3 cm). Used for the test area's gravel trap and
 // Sepang's gravel traps.
 function makeGravelMaps() {
-  // (a photographed gravel, its colour and its bumps: CC-BY gravel material)
+  // (a photographed limestone gravel, its colour and its bumps: Poly Haven's CC0 gravel)
   const L = new THREE.TextureLoader();
   const colourMap = L.load('gravelcol.jpg'), normalMap = L.load('gravelnrm.jpg');
   colourMap.colorSpace = THREE.SRGBColorSpace;

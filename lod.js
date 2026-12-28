@@ -40,7 +40,9 @@ export function updateLods(camPos, camDir, halfView, dt) {
 // pixels, -a = show the other pixels, the ones +a would leave out)
 function blendMaterial(src) {
   const m = src.clone();
-  m.onBeforeCompile = (shader) => {
+  const before = src.onBeforeCompile, key = src.customProgramCacheKey();   // (keeping anything the material already does, like swaying in the wind)
+  m.onBeforeCompile = (shader, r) => {
+    before.call(m, shader, r);
     shader.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFade = aFade;');
     shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('void main() {', `void main() {
       if (vFade < 0.999 && vFade > -0.999) {
@@ -48,7 +50,7 @@ function blendMaterial(src) {
         if (vFade >= 0.0 ? dz >= vFade : dz < 1.0 + vFade) discard;
       }`);
   };
-  m.customProgramCacheKey = () => 'lod-blend';
+  m.customProgramCacheKey = () => key + '|lod-blend';
   return m;
 }
 
@@ -85,7 +87,6 @@ export class LodInstances extends THREE.Object3D {
       this.add(mesh);
       return { ...l, mesh, fade };
     });
-    this.last = this.levels.reduce((k, l, i) => (l.mesh ? i : k), 0);   // (the simplest shape that's drawn)
     let cast = false, receive = false;
     Object.defineProperty(this, 'castShadow', { configurable: true, get: () => cast,
       set: (v) => { cast = v; for (const l of this.levels) if (l.mesh) l.mesh.castShadow = v && !!l.shadow; } });
@@ -139,16 +140,16 @@ export class LodInstances extends THREE.Object3D {
     for (const c of this.cells) {
       const dx = c.x - cam.x, dz = c.z - cam.z, flat = Math.hypot(dx, dz);
       const dist = Math.max(0, Math.hypot(flat, c.y - cam.y) - c.r);
-      let target = -1;
-      for (let k = 0; k < L.length; k++) if (dist < L[k].far * scale) { target = k; break; }
-      // in view? (with room for the cell's own size); off to the side or behind: only the
-      // simplest shape, and only fairly close
+      // in view? (with room for the cell's own size); off to the side or behind: drawn as if
+      // three times as far (simpler), and only fairly close (for the mirrors)
       let inView = true;
       if (flat > c.r + 8) {
         const off = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / flat)));
         if (off > halfView + 0.3 + Math.atan2(c.r, flat)) inView = false;
       }
-      if (!inView) target = dist < this.behind ? Math.max(target, this.last) : -1;
+      const seen = inView ? dist : dist < this.behind ? dist * 3 + 30 : Infinity;
+      let target = -1;
+      for (let k = 0; k < L.length; k++) if (seen < L[k].far * scale) { target = k; break; }
       if (target !== c.level) {
         if (c.level === -2 || !inView || !c.inView) { c.prev = -1; c.t = 1; }      // (coming into view: no blend)
         else { c.prev = c.level; c.t = 0; }

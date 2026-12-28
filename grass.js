@@ -481,7 +481,9 @@ function fieldMaterial(shared, ring) {
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
     // Leaf translucency: with the sun behind the grass, light comes through the blades
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
-    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // (a muted, natural green rather than a bright one: some of the colour taken out, a touch darker)
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.93, 0.95, 0.88);`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       normal = normalize(vNormal);   // (both sides of a card lit as its front: they all face up, like the ground)`).replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
       {
