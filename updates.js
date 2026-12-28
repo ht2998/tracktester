@@ -21,11 +21,18 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 202;
+export const BUILD = 203;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 158, date: '28 Dec 2026', title: 'Sparks that fly behind you',
+    items: [
+      ['Sparks, redone', 'Sparks are now glowing orbs with a short tail instead of long streaks, and they fly off backwards, away from the way the car was going when they were thrown', 'new'],
+      ['Lighter to draw', 'All the sparks on screen are drawn in a single pass', 'new'],
+    ],
+  },
   {
     id: 157, date: '9 Dec 2026', title: 'Smoke that clings, hands that shift',
     items: [

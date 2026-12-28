@@ -19,59 +19,61 @@ function slopeAt(x, z) {
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const GRAVITY = 9.81;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // --- Sparks: tiny glowing points, added together so they glow ---
+// --- Sparks: each one a glowing orb with a short tail dragging behind it,
+// all of them drawn at once (one instanced quad each). The quad runs from the
+// tail end to the head in the view and is shaded as a soft capsule: a bright
+// round head, the tail thinning and fading behind it ---
 const sparkVertex = /* glsl */ `
-  attribute float aSize;
+  attribute vec2 corner;        // (along: -1 tail .. 1 head, across: -1 .. 1)
+  attribute vec3 iHead;
+  attribute vec3 iTail;
   attribute float aHeat;
-  uniform float uScale;
+  attribute float aSize;        // the orb's radius (m)
   varying float vHeat;
+  varying vec2 vC;              // (along, in radii from the tail's centre; across, -1 .. 1)
+  varying float vLen;           // the tail's length, in radii
   void main() {
     vHeat = aHeat;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * uScale / max(-mv.z, 0.1);
-    gl_Position = projectionMatrix * mv;
+    vec4 h = modelViewMatrix * vec4(iHead, 1.0);
+    vec4 t = modelViewMatrix * vec4(iTail, 1.0);
+    vec2 d = h.xy - t.xy;
+    float L = length(d);
+    vec2 ax = L > 1e-5 ? d / L : vec2(1.0, 0.0);
+    vec2 ac = vec2(-ax.y, ax.x);
+    float r = aHeat > 0.0 ? aSize : 0.0;
+    vLen = L / max(r, 1e-5);
+    float u = corner.x * 0.5 + 0.5;                     // (0 at the tail, 1 at the head)
+    vec4 p = mix(t, h, u);
+    p.xy += ax * corner.x * r + ac * corner.y * r;      // (a radius past each end, a radius either side)
+    vC = vec2(u * vLen + corner.x, corner.y);
+    gl_Position = projectionMatrix * p;
   }
 `;
 const sparkFragment = /* glsl */ `
   varying float vHeat;
+  varying vec2 vC;
+  varying float vLen;
   void main() {
-    float r = length(gl_PointCoord - 0.5) * 2.0;
-    if (r > 1.0 || vHeat <= 0.0) discard;
+    if (vHeat <= 0.0) discard;
+    // the head: a round glowing orb; the tail: a soft line behind it, fading to nothing
+    float dh = length(vec2(vC.x - vLen, vC.y));
+    float orb = pow(max(0.0, 1.0 - dh), 2.0);
+    float along = clamp(vC.x / max(vLen, 1e-3), 0.0, 1.0);
+    float tail = (vC.x < vLen ? pow(max(0.0, 1.0 - abs(vC.y)), 2.0) : 0.0) * along * along * 0.55;
+    float glow = max(orb, tail);
+    if (glow < 0.01) discard;
     // Hot sparks are white-yellow, cooling ones go orange then deep red
     vec3 hot = vec3(1.0, 0.95, 0.75);
     vec3 warm = vec3(1.0, 0.55, 0.12);
     vec3 cool = vec3(0.7, 0.12, 0.02);
     vec3 col = vHeat > 0.5 ? mix(warm, hot, (vHeat - 0.5) * 2.0) : mix(cool, warm, vHeat * 2.0);
-    float glow = pow(1.0 - r, 3.0);
     gl_FragColor = vec4(col * glow * 2.6, glow * vHeat);
-  }
-`;
-
-// --- Spark streaks: each spark drawn as a thin line from where it is back
-// along its path (what the eye sees of a fast, white-hot speck), bright at
-// the head and fading to nothing at the tail ---
-const streakVertex = /* glsl */ `
-  attribute float aHeat;
-  varying float vHeat;
-  void main() {
-    vHeat = aHeat;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const streakFragment = /* glsl */ `
-  varying float vHeat;
-  void main() {
-    if (vHeat <= 0.0) discard;
-    vec3 hot = vec3(1.0, 0.97, 0.85);
-    vec3 warm = vec3(1.0, 0.6, 0.15);
-    vec3 cool = vec3(0.8, 0.18, 0.03);
-    vec3 col = vHeat > 0.5 ? mix(warm, hot, (vHeat - 0.5) * 2.0) : mix(cool, warm, vHeat * 2.0);
-    gl_FragColor = vec4(col * 3.0 * vHeat, vHeat);
   }
 `;
 
@@ -246,6 +248,13 @@ function makeSumpPiece(alloy) {
   return { obj: shadow(g), radius: 0.06, restHeight: 0.004 };
 }
 
+// Which way is backwards for a spark: against the car's motion when it's made
+// (its heading's back if it's hardly moving)
+function backwards(carVel, fx, fz) {
+  const vx = carVel ? carVel.x : 0, vz = carVel ? carVel.z : 0, v = Math.hypot(vx, vz);
+  return v > 1 ? [-vx / v, -vz / v] : [-fx, -fz];
+}
+
 export class EngineDebris {
   constructor(scene, { maxSparks = 220, chunkCount = 12 } = {}) {
     this.scene = scene;
@@ -260,38 +269,31 @@ export class EngineDebris {
     this.sparkNext = 0;     // which spark slot is used next (must start at 0, or
                             // sparks made before an engine failure go nowhere)
     this.sparkStream = 0;
-    const geo = new THREE.BufferGeometry();
-    this.posAttr = new THREE.BufferAttribute(this.sparkPos, 3).setUsage(THREE.DynamicDrawUsage);
-    this.heatAttr = new THREE.BufferAttribute(this.sparkHeat, 1).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('position', this.posAttr);
+    // (where each spark's head and tail are, for drawing)
+    this.headPos = new Float32Array(maxSparks * 3);
+    this.trailPos = new Float32Array(maxSparks * 3);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('corner', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    this.posAttr = new THREE.InstancedBufferAttribute(this.headPos, 3).setUsage(THREE.DynamicDrawUsage);
+    this.trailPosAttr = new THREE.InstancedBufferAttribute(this.trailPos, 3).setUsage(THREE.DynamicDrawUsage);
+    this.heatAttr = new THREE.InstancedBufferAttribute(this.sparkHeat, 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iHead', this.posAttr);
+    geo.setAttribute('iTail', this.trailPosAttr);
     geo.setAttribute('aHeat', this.heatAttr);
-    geo.setAttribute('aSize', new THREE.BufferAttribute(this.sparkSize, 1));
+    geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(this.sparkSize, 1));
+    geo.instanceCount = maxSparks;
     this.sparkMat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 500 } },
       vertexShader: sparkVertex,
       fragmentShader: sparkFragment,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    this.sparks = new THREE.Points(geo, this.sparkMat);
+    this.sparks = new THREE.Mesh(geo, this.sparkMat);
     this.sparks.frustumCulled = false;
+    this.sparks.layers.set(1);          // (with the other see-through effects: no blobs in the sun rays)
     scene.add(this.sparks);
-    // The streaks behind each spark (two ends per spark)
-    this.trailPos = new Float32Array(maxSparks * 6);
-    this.trailHeat = new Float32Array(maxSparks * 2);
-    const tg = new THREE.BufferGeometry();
-    this.trailPosAttr = new THREE.BufferAttribute(this.trailPos, 3).setUsage(THREE.DynamicDrawUsage);
-    this.trailHeatAttr = new THREE.BufferAttribute(this.trailHeat, 1).setUsage(THREE.DynamicDrawUsage);
-    tg.setAttribute('position', this.trailPosAttr);
-    tg.setAttribute('aHeat', this.trailHeatAttr);
-    this.trails = new THREE.LineSegments(tg, new THREE.ShaderMaterial({
-      vertexShader: streakVertex, fragmentShader: streakFragment,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
-    this.trails.frustumCulled = false;
-    this.trails.layers.set(1);
-    scene.add(this.trails);
 
     // The flash: a brief orange light at the engine
     this.flash = new THREE.PointLight(0xff8a2a, 0, 9, 2);
@@ -337,9 +339,7 @@ export class EngineDebris {
     this._axis = new THREE.Vector3();
   }
 
-  setViewport(heightPixels, fovDegrees) {
-    this.sparkMat.uniforms.uScale.value = heightPixels / (2 * Math.tan((fovDegrees * Math.PI) / 360));
-  }
+  setViewport() { }      // (the sparks are sized in metres now: nothing to do)
 
   // The engine just blew. origin: engine bay (world), carVel: the car's velocity,
   // heading: which way the car faces
@@ -428,16 +428,17 @@ export class EngineDebris {
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const lx = fz, lz = -fx;
     const side = Math.random() < 0.5 ? -1 : 1;
-    const out = rand(3, 11) * strength;
+    const out = rand(3, 9) * strength;
+    const [bx, bz] = backwards(carVel, fx, fz), back = rand(1, 5) * strength;
     this.sparkPos.set([origin.x + rand(-0.2, 0.2), origin.y - rand(0.1, 0.35), origin.z + rand(-0.2, 0.2)], i * 3);
     this.sparkVel.set([
-      carVel.x * 0.9 + lx * side * out + fx * rand(-2, 2),
+      bx * back + lx * side * out,
       rand(-1, 6) * strength,
-      carVel.z * 0.9 + lz * side * out + fz * rand(-2, 2),
+      bz * back + lz * side * out,
     ], i * 3);
     this.sparkLife[i] = rand(0.35, 0.9);     // real sparks burn out fast
     this.sparkHeat[i] = 1;
-    this.sparkSize[i] = rand(0.025, 0.045);  // a tiny hot point; the streak does the rest
+    this.sparkSize[i] = rand(0.022, 0.04);   // a small glowing orb, its tail dragging behind
   }
 
   // A spark from a bare rim grinding on the road. Same as the engine's
@@ -451,17 +452,19 @@ export class EngineDebris {
     this.sparkNext = (this.sparkNext + 1) % this.maxSparks;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     const lx = fz, lz = -fx;
-    const back = rand(3, 10);                    // thrown off the back of the wheel
-    const side = rand(-2.5, 2.5);
+    // (thrown out backwards, against the way the car was moving as it was made)
+    const [bx, bz] = backwards(carVel, fx, fz);
+    const back = rand(2, 8);
+    const side = rand(-2, 2);
     this.sparkPos.set([origin.x + rand(-0.1, 0.1), groundY + (low ? rand(0.005, 0.03) : rand(0.1, 0.3)), origin.z + rand(-0.1, 0.1)], i * 3);
     this.sparkVel.set([
-      carVel.x * 0.9 - fx * back + lx * side,
+      bx * back + lx * side,
       low ? rand(0.3, 2.5) : rand(0, 4),
-      carVel.z * 0.9 - fz * back + lz * side,
+      bz * back + lz * side,
     ], i * 3);
     this.sparkLife[i] = rand(0.3, 0.8);          // as short as the engine's
     this.sparkHeat[i] = 1;
-    this.sparkSize[i] = rand(0.025, 0.045);      // the engine's size
+    this.sparkSize[i] = rand(0.022, 0.04);       // the engine's size
   }
 
   // origin/carVel: where the engine bay is now and how fast the car is going,
@@ -501,19 +504,16 @@ export class EngineDebris {
       this.sparkHeat[i] = Math.max(0, this.sparkHeat[i] - dt / this.sparkLife[i]);
       // the streak: back along its path, longer the faster it goes (about
       // what the eye keeps of it in 1/30 s), never longer than 0.6 m
-      const t6 = i * 6, h = this.sparkHeat[i];
-      let tl = 0.035;
+      // the tail: back along its path, a little longer the faster it goes, never more than 0.3 m
+      let tl = 0.03;
       const vv = Math.hypot(this.sparkVel[k], this.sparkVel[k + 1], this.sparkVel[k + 2]);
-      if (vv * tl > 0.6) tl = 0.6 / vv;
-      this.trailPos[t6] = this.sparkPos[k]; this.trailPos[t6 + 1] = this.sparkPos[k + 1]; this.trailPos[t6 + 2] = this.sparkPos[k + 2];
-      this.trailPos[t6 + 3] = this.sparkPos[k] - this.sparkVel[k] * tl;
-      this.trailPos[t6 + 4] = Math.max(sparkFloor, this.sparkPos[k + 1] - this.sparkVel[k + 1] * tl);
-      this.trailPos[t6 + 5] = this.sparkPos[k + 2] - this.sparkVel[k + 2] * tl;
-      this.trailHeat[i * 2] = h; this.trailHeat[i * 2 + 1] = 0;
-      if (h <= 0) this.trailHeat[i * 2] = 0;
+      if (vv * tl > 0.3) tl = 0.3 / vv;
+      this.headPos[k] = this.sparkPos[k]; this.headPos[k + 1] = this.sparkPos[k + 1]; this.headPos[k + 2] = this.sparkPos[k + 2];
+      this.trailPos[k] = this.sparkPos[k] - this.sparkVel[k] * tl;
+      this.trailPos[k + 1] = Math.max(sparkFloor, this.sparkPos[k + 1] - this.sparkVel[k + 1] * tl);
+      this.trailPos[k + 2] = this.sparkPos[k + 2] - this.sparkVel[k + 2] * tl;
     }
     this.trailPosAttr.needsUpdate = true;
-    this.trailHeatAttr.needsUpdate = true;
     this.posAttr.needsUpdate = true;
     this.heatAttr.needsUpdate = true;
 
@@ -650,8 +650,7 @@ export class EngineDebris {
   clear() {
     this.clearMetal();
     this.sparkHeat.fill(0);
-    this.trailHeat.fill(0);
-    this.trailHeatAttr.needsUpdate = true;
+    this.heatAttr.needsUpdate = true;
     this.sparkStream = 0;
     this.heatAttr.needsUpdate = true;
     this.flashTime = 0;
