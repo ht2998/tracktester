@@ -67,7 +67,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 265;
+const BUILD = 266;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6568,7 +6568,7 @@ renderer.setAnimationLoop(() => {
     camera.getWorldDirection(viewDir);
     camera.getWorldPosition(viewAt);
     const halfView = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
-    { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView);
+    { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
     stones.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView); perf.acc.grass += pt() - t; }
   }
   rain.update(dt, camera, carVelocity, sky.daylight);

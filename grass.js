@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 17;
+export const BUILD = 18;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -344,59 +344,320 @@ class ChunkScatter {
   }
 }
 
-// A whole circuit's grass, as 3D tufts everywhere the camera can see (out
-// to `far`, then the painted grass texture). isGrass(x, z): is that spot grass?
+// ---------------------------------------------------------------------
+// A WHOLE CIRCUIT'S GRASS, placed by the graphics card. The tufts sit in
+// rings round the camera (the "detail bubble"): close by, dense tufts of
+// one bent card each (4 triangles); further out, sparser plain cards (2
+// triangles), thinning out with distance and with how small they look on
+// screen, into the painted grass ground. Nothing is rebuilt as you drive:
+// each ring is a fixed grid that slides with the camera, and the graphics
+// card works out every tuft's spot, size and turn from its square of
+// ground (always the same tuft for the same square). What the card can't
+// work out itself comes from two small pictures that follow the camera:
+//  - where grass grows, and how high the ground is (one dot per metre,
+//    filled in a few rows at a time as the camera moves);
+//  - where tyres have run over it (one dot per 25 cm): half of those
+//    tufts are torn out, the other half stay, pressed down and crumpled.
+// ---------------------------------------------------------------------
+const MASK_RES = 1;          // metres per dot: where grass grows, the ground's height
+const CRUSH_RES = 0.25;      // metres per dot: where tyres have run
+const CRUSH_REACH = 45;      // metres round the camera where run-over grass shows as run over
+
+// The card a tuft is drawn on: x across (-0.5 to 0.5), y up (0 to 1). With
+// two segments it has a joint halfway up (so it can bend), with one it's flat.
+function cardGeometry(segs) {
+  const pos = [], uv = [], col = [], idx = [];
+  const root = new THREE.Color(0x87977a), tip = new THREE.Color(0xe6e9dc);   // (as the old tufts: darker at the root)
+  for (let r = 0; r <= segs; r++) {
+    const y = r / segs, c = root.clone().lerp(tip, y);
+    for (const x of [-0.5, 0.5]) { pos.push(x, y, 0); uv.push(x + 0.5, 1 - y); col.push(c.r, c.g, c.b); }
+  }
+  for (let r = 0; r < segs; r++) { const a = r * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));   // (lit like the ground: every card faces up)
+  geo.setIndex(idx);
+  return geo;
+}
+
+const GRASS_VERT_HEAD = /* glsl */`
+uniform vec2 uWind; uniform float uTime;
+uniform highp sampler2D uMask; uniform float uMaskN;
+uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
+uniform vec3 uCam; uniform float uPx; uniform float uDetail;
+uniform float uS; uniform float uN; uniform vec2 uOrigin;
+uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide;
+varying float vTip;
+uvec2 gPcg(uvec2 v) { v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
+  v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; return v; }
+vec4 gRand(ivec2 c, uint salt) { uvec2 h = gPcg(uvec2(c + ivec2(1 << 20)) + uvec2(salt, salt * 7u));
+  uvec2 k = gPcg(h ^ uvec2(0x9e3779b9u, 0x85ebca6bu));
+  return vec4(float(h.x >> 8u), float(h.y >> 8u), float(k.x >> 8u), float(k.y >> 8u)) / 16777215.0; }
+vec2 gMaskAt(ivec2 i) { return texelFetch(uMask, ivec2(mod(vec2(i), uMaskN)), 0).rg; }
+// (where grass grows there (0-1), and the ground's height: blended between the four nearest dots)
+vec2 gMask(vec2 p) {
+  vec2 q = p / ${MASK_RES.toFixed(1)}; ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  vec2 a = gMaskAt(i), b = gMaskAt(i + ivec2(1, 0)), c = gMaskAt(i + ivec2(0, 1)), d = gMaskAt(i + ivec2(1, 1));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`;
+const GRASS_VERT_BODY = /* glsl */`
+  // which square of ground this tuft grows from (the ring's grid slides with the camera)
+  int gId = gl_InstanceID, gn = int(uN);
+  ivec2 gCell = ivec2(uOrigin) + ivec2(gId % gn, gId / gn);
+  vec4 r1 = gRand(gCell, 1u), r2 = gRand(gCell, 2u), r3 = gRand(gCell, 3u);
+  vec2 gRoot = (vec2(gCell) + r1.xy) * uS;
+  vec2 gm = gMask(gRoot);
+  float gGround = gm.y;
+  vec3 gRoot3 = vec3(gRoot.x, gGround, gRoot.y);
+  float gD = distance(gRoot, uCam.xz), gD3 = distance(gRoot3, uCam);
+  // how much of the grass this ring grows here: fading in where the ring inside it fades out,
+  // fading out at its own edge, thinning with distance, and with how small a tuft looks on screen
+  float keep = smoothstep(uRout, uRout * 0.7, gD);
+  if (uRin > 0.0) keep *= smoothstep(uRin * 0.7, uRin, gD);
+  keep *= clamp(pow(uThin / max(gD, 1.0), 1.1), 0.12, 1.0);
+  keep *= smoothstep(0.6, 1.6, 0.18 * uPx * uDetail / max(gD3, 0.5));
+  // only where grass grows (thinning out at its edge, never past halfway to the next dot)
+  if (gm.x < 0.5 + 0.5 * r1.z) keep = 0.0;
+  // each tuft grows in smoothly as its share comes up, rather than popping in
+  float sz = clamp((keep - r1.w) * 8.0, 0.0, 1.0);
+  // run over by a tyre? half torn out, half pressed down and crumpled
+  float crushed = 0.0;
+  if (uCrushN > 0.0 && gD < uCrushHalf) {
+    ivec2 ci = ivec2(floor(gRoot / ${CRUSH_RES.toFixed(2)}));
+    crushed = step(0.5, texelFetch(uCrush, ivec2(mod(vec2(ci), uCrushN)), 0).r);
+    if (crushed > 0.5 && r3.x < 0.5) sz = 0.0;
+  }
+  // the tuft: short, medium or long in patches, as before; one of the picture's four clumps
+  float patchy = sin(gRoot.x * 0.9) * cos(gRoot.y * 0.7) + r2.x * 1.2 - 0.6;
+  float len = (patchy > 0.45 ? ${LENGTHS[2]} : patchy > -0.35 ? ${LENGTHS[1]} : ${LENGTHS[0]}) * (0.75 + r2.y * 0.5);
+  float H = len * (0.85 + r2.z * 0.45) * sz;
+  float W = (0.17 + r2.w * 0.08) * uWide * mix(0.6, 1.0, sz);
+  float clump = floor(r3.y * 3.999);
+  vMapUv = vec2(mix(clump / 4.0 + 0.004, (clump + 1.0) / 4.0 - 0.004, uv.x), uv.y);
+  // its turn: random, but leaning round to face the camera as it comes edge-on (never a sliver)
+  float yaw = r3.z * 6.2831853;
+  vec2 ax = vec2(cos(yaw), sin(yaw));
+  vec2 toCam = normalize(uCam.xz - gRoot + vec2(1e-4));
+  vec2 face = vec2(-toCam.y, toCam.x); if (dot(face, ax) < 0.0) face = -face;
+  float edgeOn = 1.0 - abs(dot(vec2(-ax.y, ax.x), toCam));
+  ax = normalize(mix(ax, face, edgeOn * edgeOn * 0.65));
+  vec2 nrm = vec2(-ax.y, ax.x);
+  float hy = position.y;
+  vec3 gp = gRoot3;
+  gp.xz += ax * position.x * W;
+  if (crushed > 0.5) {
+    // pressed down: lying almost flat in a random direction, crumpled, a little darker and drier
+    vec2 fall = vec2(cos(r3.w * 6.2831853), sin(r3.w * 6.2831853));
+    gp.xz += fall * hy * H * 0.9 + nrm * sin(hy * 9.0 + r2.x * 6.0) * 0.02;
+    gp.y += hy * H * 0.16 + 0.01;
+  } else {
+    gp.xz += nrm * (0.12 + r3.w * 0.3) * hy * hy * H;      // (bending over at the joint)
+    gp.y += hy * H;
+  }
+  // swaying in the wind, as before: tips bend downwind in gusts that roll across the field, and flutter
+  float hgt = max(gp.y - gGround, 0.0);
+  float wave = sin(uTime * 1.9 - dot(gp.xz, normalize(uWind + vec2(1e-4))) * 0.45);
+  float flutter = sin(uTime * 7.0 + gp.x * 3.1 + gp.z * 2.3);
+  float bendAmt = min(hgt * (0.3 + 0.45 * wave) * 0.24, 0.16) * (1.0 - crushed * 0.8);
+  gp.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * min(length(uWind), 6.0) * 0.05;
+  gp.y -= bendAmt * min(length(uWind), 6.0) * 0.3;
+  vec3 transformed = gp;
+  vTip = hy;
+  #ifdef USE_COLOR
+    // a slight shade per tuft (as before), and run-over grass a touch darker and drier
+    vec3 tint = mix(vec3(0.70, 0.80, 0.62), vec3(0.92, 0.98, 0.86), r2.z) * mix(vec3(1.0), vec3(0.82, 0.78, 0.62), crushed);
+    vColor.rgb *= tint;
+  #endif
+`;
+
+// One material per ring (same program, its own numbers)
+function fieldMaterial(shared, ring) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: BLADE_TEX, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared, ring);
+    shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
+    // Leaf translucency: with the sun behind the grass, light comes through the blades
+    // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
+    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+      {
+        float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 3.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * directLight.color * back * uTrans * (0.35 + 0.65 * vTip);
+      }
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => 'tt-grassfield-2';
+  return mat;
+}
+
 export class GrassField {
-  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, maxTufts = 60000 } = {}) {
+  // isGrass(x, z): does grass grow there? near: the dense ring's reach; far: the furthest
+  // tuft; density: tufts per square metre in the old 7-card tufts (the new cards are placed
+  // ~2.2 times as thick to look as full)
+  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20 } = {}) {
     this.isGrass = isGrass;
-    this.windUniforms = grassUniforms(groundY);
-    this.windUniforms.uFade.value.set(0, 0, far);
-    const geo = makeTuftGeometry();
-    const mat = grassMaterial(this.windUniforms);
-    const meshes = LENGTHS.map(() => {
-      const mesh = new THREE.InstancedMesh(geo, mat, Math.round(maxTufts * 0.55));
-      mesh.count = 0;
-      mesh.receiveShadow = true;
+    this.groundY = groundY;
+    this.far = far;
+    // The rings: dense bent cards close by, then one or two rings of plain cards
+    const s0 = 1 / Math.sqrt(density * 2.2);
+    const rings = [{ s: s0, R: near + 1, segs: 2, wide: 1 }];
+    if (far <= 60) rings.push({ s: s0 * 2.2, R: far, segs: 1, wide: 1.35 });
+    else rings.push({ s: s0 * 2.2, R: Math.min(40, far * 0.4), segs: 1, wide: 1.35 }, { s: s0 * 5, R: far, segs: 1, wide: 1.8 });
+    // Where grass grows, and the ground's height: a picture that follows the camera
+    this.maskN = Math.ceil((2 * far) / MASK_RES) + 8;
+    this.maskData = new Float32Array(this.maskN * this.maskN * 2);
+    this.maskTex = new THREE.DataTexture(this.maskData, this.maskN, this.maskN, THREE.RGFormat, THREE.FloatType);
+    this.maskTex.minFilter = this.maskTex.magFilter = THREE.NearestFilter;
+    this.maskTex.needsUpdate = true;
+    this.maskAt = null;              // the window's corner (in dots), once placed
+    this.queue = [];                 // dots still to fill in: [x, z, x, z, ...]
+    this.qHead = 0;
+    const order = [];                // (filling the whole window: nearest dots first)
+    for (let i = 0; i < this.maskN; i++) for (let j = 0; j < this.maskN; j++) order.push([i, j, Math.hypot(i - this.maskN / 2, j - this.maskN / 2)]);
+    order.sort((a, b) => a[2] - b[2]);
+    this.fillOrder = new Int16Array(order.length * 2);
+    order.forEach((o, k) => { this.fillOrder[k * 2] = o[0]; this.fillOrder[k * 2 + 1] = o[1]; });
+    // Where tyres have run: another, finer one (and every spot run over, kept for good)
+    const reach = Math.min(far, CRUSH_REACH);
+    this.crushN = Math.ceil((2 * reach) / CRUSH_RES) + 8;
+    this.crushData = new Uint8Array(this.crushN * this.crushN);
+    this.crushTex = new THREE.DataTexture(this.crushData, this.crushN, this.crushN, THREE.RedFormat, THREE.UnsignedByteType);
+    this.crushTex.minFilter = this.crushTex.magFilter = THREE.NearestFilter;
+    this.crushTex.unpackAlignment = 1;
+    this.crushTex.needsUpdate = true;
+    this.crushAt = null;
+    this.crushed = new Set();
+    this.shared = {
+      uWind: { value: new THREE.Vector2() }, uTime: { value: 0 },
+      uMask: { value: this.maskTex }, uMaskN: { value: this.maskN },
+      uCrush: { value: this.crushTex },
+      uCam: { value: new THREE.Vector3() }, uPx: { value: 400 }, uDetail: { value: 1 },
+      uTrans: { value: 0.55 },
+    };
+    this.rings = rings.map((r, k) => {
+      const n = Math.ceil((2 * r.R) / r.s / 2) * 2;
+      const u = {
+        uS: { value: r.s }, uN: { value: n }, uOrigin: { value: new THREE.Vector2() },
+        uRin: { value: k ? rings[k - 1].R : 0 }, uRout: { value: r.R },
+        uThin: { value: k ? rings[k - 1].R : 1e6 }, uWide: { value: r.wide },
+        uCrushN: { value: this.crushN }, uCrushHalf: { value: reach },
+      };
+      const geo = cardGeometry(r.segs);
+      geo.instanceCount = n * n;
+      const mesh = new THREE.Mesh(geo, fieldMaterial(this.shared, u));
       mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.setColorAt(0, new THREE.Color());       // (makes its colour list)
+      mesh.receiveShadow = true;
+      mesh.layers.set(1);                 // (drawn by the cameras, left out of the sun-ray pass)
       scene.add(mesh);
-      return mesh;
-    });
-    const q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0);
-    const tm = new THREE.Matrix4(), tc = new THREE.Color();
-    this.scatter = new ChunkScatter(meshes, {
-      perChunk: Math.round(density * CHUNK * CHUNK),
-      near, far,
-      make: (rand, x, z) => {
-        const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand(), r7 = rand();
-        if (!isGrass(x, z)) return null;
-        const patchiness = Math.sin(x * 0.9) * Math.cos(z * 0.7) + r1 * 1.2 - 0.6;
-        const kind = patchiness > 0.45 ? 2 : patchiness > -0.35 ? 1 : 0;
-        const len = LENGTHS[kind] * (0.75 + r2 * 0.5);
-        q.setFromAxisAngle(up, r3 * Math.PI * 2);
-        tm.compose(p.set(x, groundY + groundAt(x, z), z), q, sc.set(1 + r4 * 0.4, len, 1 + r5 * 0.4));
-        tc.setHSL(0.22 + r6 * 0.06, 0.35, 0.72 + r7 * 0.2);
-        return { kind, matrix: tm, colour: tc };
-      },
+      return { ...r, n, u, mesh };
     });
   }
 
   contains(x, z) { return this.isGrass(x, z); }
-  flatten(x, z, r) { this.scatter.flatten(x, z, r); }
 
-  // Every frame: where the camera is, which way it looks (dx, dz) and
-  // half the width of its view (radians)
-  update(x, z, dx, dz, halfView) {
-    this.windUniforms.uFade.value.x = x;
-    this.windUniforms.uFade.value.y = z;
-    this.scatter.update(x, z, dx, dz, halfView);
+  // A tyre rolled over (x, z): the grass within r is run over (kept for good)
+  flatten(x, z, r) {
+    const R = CRUSH_RES;
+    const x0 = Math.floor((x - r) / R), x1 = Math.floor((x + r) / R);
+    const z0 = Math.floor((z - r) / R), z1 = Math.floor((z + r) / R);
+    for (let i = x0; i <= x1; i++) {
+      for (let j = z0; j <= z1; j++) {
+        const cx = (i + 0.5) * R - x, cz = (j + 0.5) * R - z;
+        if (cx * cx + cz * cz > r * r + R * R * 0.25) continue;
+        const key = (i + 32768) * 65536 + (j + 32768);
+        if (this.crushed.has(key)) continue;
+        if (this.crushed.size < 600000) this.crushed.add(key);
+        if (this.crushAt && i >= this.crushAt[0] && i < this.crushAt[0] + this.crushN && j >= this.crushAt[1] && j < this.crushAt[1] + this.crushN) {
+          this.crushData[this._wrap(j, this.crushN) * this.crushN + this._wrap(i, this.crushN)] = 255;
+          this.crushTex.needsUpdate = true;
+        }
+      }
+    }
   }
 
+  _wrap(i, n) { return ((i % n) + n) % n; }
+
+  // Slide the "where tyres have run" picture with the camera (cheap: just looking up the spots)
+  _moveCrush(x, z) {
+    const n = this.crushN, nx = Math.floor(x / CRUSH_RES) - n / 2, nz = Math.floor(z / CRUSH_RES) - n / 2;
+    const old = this.crushAt;
+    if (old && old[0] === nx && old[1] === nz) return;
+    const fill = (i, j) => {
+      this.crushData[this._wrap(j, n) * n + this._wrap(i, n)] = this.crushed.size && this.crushed.has((i + 32768) * 65536 + (j + 32768)) ? 255 : 0;
+    };
+    if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
+      for (let i = nx; i < nx + n; i++) for (let j = nz; j < nz + n; j++) fill(i, j);
+    } else {
+      for (let i = nx; i < nx + n; i++) {
+        const newCol = i < old[0] || i >= old[0] + n;
+        for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) fill(i, j);
+      }
+    }
+    this.crushAt = [nx, nz];
+    this.crushTex.needsUpdate = true;
+  }
+
+  // Slide the "where grass grows" picture with the camera: the dots it newly covers are
+  // cleared, then filled in a few at a time (nearest first), within a little time each frame
+  _moveMask(x, z) {
+    const n = this.maskN, nx = Math.floor(x / MASK_RES) - n / 2, nz = Math.floor(z / MASK_RES) - n / 2;
+    const old = this.maskAt;
+    if (!old || old[0] !== nx || old[1] !== nz) {
+      const q = this.queue, d = this.maskData;
+      const clear = (i, j) => { const o = (this._wrap(j, n) * n + this._wrap(i, n)) * 2; d[o] = 0; q.push(i, j); };
+      if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
+        this.queue = []; this.qHead = 0; d.fill(0);
+        const f = this.fillOrder;
+        for (let k = 0; k < f.length; k += 2) this.queue.push(nx + f[k], nz + f[k + 1]);
+      } else {
+        for (let i = nx; i < nx + n; i++) {
+          const newCol = i < old[0] || i >= old[0] + n;
+          for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) clear(i, j);
+        }
+      }
+      this.maskAt = [nx, nz];
+      this.maskTex.needsUpdate = true;
+    }
+    // fill in what's waiting (for at most ~1.5 ms a frame)
+    const q = this.queue;
+    if (this.qHead >= q.length) return;
+    const d = this.maskData, t0 = performance.now(), [ax, az] = this.maskAt;
+    let k = this.qHead;
+    while (k < q.length) {
+      const i = q[k], j = q[k + 1]; k += 2;
+      if (i < ax || i >= ax + n || j < az || j >= az + n) continue;    // (slid out of the window again)
+      const wx = i * MASK_RES, wz = j * MASK_RES;
+      const o = (this._wrap(j, n) * n + this._wrap(i, n)) * 2;
+      d[o] = this.isGrass(wx, wz) ? 1 : 0;
+      d[o + 1] = this.groundY + groundAt(wx, wz);
+      if ((k & 127) === 0 && performance.now() - t0 > 1.5) break;
+    }
+    this.qHead = k;
+    if (k >= q.length) { this.queue = []; this.qHead = 0; }
+    else if (k > 200000) { this.queue = q.slice(k); this.qHead = 0; }
+    this.maskTex.needsUpdate = true;
+  }
+
+  // Every frame: where the camera is, which way it looks (dx, dz), half the width of its
+  // view (radians) and how high it is (y)
+  update(x, z, dx, dz, halfView, y) {
+    const S = this.shared;
+    S.uCam.value.set(x, y ?? this.groundY + groundAt(x, z) + 1.5, z);
+    S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));   // (a tuft's size on screen per metre, ~ at 1000 dots across)
+    for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(x / r.s) - r.n / 2, Math.floor(z / r.s) - r.n / 2);
+    this._moveMask(x, z);
+    this._moveCrush(x, z);
+  }
+
+  // How much detail to keep (1 normal; lower thins the grass sooner when the game runs slow)
+  setDetail(k) { this.shared.uDetail.value = k; }
+
   setWind(x, z, time) {
-    this.windUniforms.uWind.value.set(x, z);
-    this.windUniforms.uTime.value = time;
+    this.shared.uWind.value.set(x, z);
+    this.shared.uTime.value = time;
   }
 }
 
