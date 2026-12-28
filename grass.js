@@ -481,7 +481,8 @@ function fieldMaterial(shared, ring) {
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
     // Leaf translucency: with the sun behind the grass, light comes through the blades
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
-    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      normal = normalize(vNormal);   // (both sides of a card lit as its front: they all face up, like the ground)`).replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
       {
         float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 3.0);
@@ -633,7 +634,7 @@ export class GrassField {
       const o = (this._wrap(j, n) * n + this._wrap(i, n)) * 2;
       d[o] = this.isGrass(wx, wz) ? 1 : 0;
       d[o + 1] = this.groundY + groundAt(wx, wz);
-      if ((k & 127) === 0 && performance.now() - t0 > 1.5) break;
+      if ((k & 127) === 0 && performance.now() - t0 > (q.length - k > 6000 ? 6 : 1.5)) break;   // (more at once while a lot is waiting: a new track, a reset)
     }
     this.qHead = k;
     if (k >= q.length) { this.queue = []; this.qHead = 0; }
