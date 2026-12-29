@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 13;
+export const BUILD = 14;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -473,13 +473,19 @@ function vestCloth(p, dt) {
     const l = Math.hypot(nx, ny, nz) || 1;
     T[i * 3] = tx; T[i * 3 + 1] = ty; T[i * 3 + 2] = tz; N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
   }
-  if (!C.on) { X.set(T); P.set(T); C.on = true; }
+  if (!C.on) { X.set(T); P.set(T); C.S = Float32Array.from(T); C.on = true; }
+  // (a layer over a layer: the vest follows the overalls' movement smoothed again, more so the lower down it hangs)
+  { const Sm = C.S, pin0 = S.vestPin, lo = S.vest[0];
+    for (let i = 0; i < n; i++) { const k = i * 3, ry = R[k + 1]; if (ry > pin0) { Sm[k] = T[k]; Sm[k + 1] = T[k + 1]; Sm[k + 2] = T[k + 2]; continue; }
+      const down = Math.min(1, (pin0 - ry) / Math.max(0.05, pin0 - lo)), a = 1 - Math.exp(-dt * (22 - 12 * down));
+      Sm[k] += (T[k] - Sm[k]) * a; Sm[k + 1] += (T[k + 1] - Sm[k + 1]) * a; Sm[k + 2] += (T[k + 2] - Sm[k + 2]) * a;
+      T[k] = Sm[k]; T[k + 1] = Sm[k + 1]; T[k + 2] = Sm[k + 2]; } }
   // falling: carried on by its own momentum, a little air drag, and its weight
   const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = S.vestPin;
   for (let i = 0; i < n; i++) {
     const k = i * 3;
     if (R[k + 1] > pin) { X[k] = P[k] = T[k]; X[k + 1] = P[k + 1] = T[k + 1]; X[k + 2] = P[k + 2] = T[k + 2]; continue; }    // (held on the shoulders)
-    for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.97; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0); }
+    for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.95; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0); }
   }
   const E = vestEdges(S);
   for (let it = 0; it < 4; it++) {
