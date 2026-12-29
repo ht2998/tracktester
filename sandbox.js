@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 2;
+export const BUILD = 3;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -144,23 +144,28 @@ export class Sandbox {
       if (!this.me || !MINE.has(e.code)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (e.code === 'Tab') { this.toggleLock(); return; }
+      if (e.code === 'Tab') { this.setCaptured(!this.captured); return; }
       if (e.code === 'KeyV') { this.view = this.view === 1 ? 3 : 1; return; }
       if (e.code === 'KeyC') { this.crouch = !this.crouch; return; }
       this.press(e.code, true);
     }, true);
     window.addEventListener('keyup', (e) => { if (this.me && MINE.has(e.code)) { e.stopImmediatePropagation(); this.press(e.code, false); } }, true);
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; this.cross.style.display = this.me ? 'block' : 'none'; this.hintText(); });
+    document.addEventListener('pointerlockchange', () => {
+      const was = this.locked; this.locked = document.pointerLockElement === el;
+      // (Escape lets go of a lock: that frees the mouse too)
+      if (was && !this.locked && this.captured && this.me) { this.captured = false; el.style.cursor = ''; document.body.style.cursor = ''; }
+      this.cross.style.display = this.me ? 'block' : 'none'; this.hintText(); });
     // the mouse: looking about (locked), or the tools
     window.addEventListener('mousemove', (e) => {
       if (!this.me) return;
-      if (this.locked) { this.look.yaw -= e.movementX * 0.0025; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - e.movementY * 0.0025)); }
+      // (captured: the mouse turns the view, locked or not: some browsers won't lock it, so the cursor's just hidden)
+      if (this.captured && (e.movementX || e.movementY)) { this.look.yaw -= e.movementX * 0.0025; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - e.movementY * 0.0025)); }
     });
     el.addEventListener('pointerdown', (e) => {
       if (!this.open) return;
       if (this.me) {
         // (a person, unlocked: a click on the world locks the mouse again; on a phone, a drag looks round)
-        if (e.pointerType === 'mouse') { if (!this.locked) this.toggleLock(); }
+        if (e.pointerType === 'mouse') { if (!this.captured) this.setCaptured(true); }
         else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
         e.stopImmediatePropagation(); return;
       }
@@ -190,6 +195,16 @@ export class Sandbox {
     if (down) this.keys.add(code); else this.keys.delete(code);
     if (code === 'Space' && down && this.jump.y <= 0.001 && this.me && !this.me.p.rag) this.jump.v = this.crouch ? 3.2 : 4.2;
   }
+  // the mouse captured for looking (Tab toggles): locked to the window if the browser lets it, the cursor hidden either way
+  setCaptured(on) {
+    this.captured = on;
+    const el = this.ctx.renderer.domElement;
+    el.style.cursor = on ? 'none' : '';
+    document.body.style.cursor = on ? 'none' : '';
+    if (on && document.pointerLockElement !== el) this.toggleLock();
+    if (!on && document.pointerLockElement) document.exitPointerLock();
+    this.hintText();
+  }
   toggleLock() {
     const el = this.ctx.renderer.domElement;
     if (document.pointerLockElement === el) document.exitPointerLock();
@@ -198,7 +213,7 @@ export class Sandbox {
   hintText() {
     if (!this.me) { this.hint.style.display = 'none'; return; }
     this.hint.style.display = 'block';
-    this.hint.textContent = this.locked ? 'WASD move · Space jump · Shift sprint · C crouch · V view · Tab free the mouse'
+    this.hint.textContent = this.captured ? 'WASD move · Space jump · Shift sprint · C crouch · V view · Tab free the mouse'
       : 'Tab or click the world to lock the mouse · WASD move · Space jump · Shift sprint · C crouch · V view';
   }
 
@@ -351,14 +366,14 @@ export class Sandbox {
     this.me = p; p.queue.length = 0; p.want = 'STAND';
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
-    if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.toggleLock();
+    if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.setCaptured(true);
     this.hintText(); this.paint();
   }
   leave() {
     const p = this.me; this.me = null;
     if (p) { p.queue.length = 0; p.want = 'STAND'; if (p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.setCaptured(false);
     this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.pad.style.display = 'none';
     this.hintText();
   }
