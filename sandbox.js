@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -45,6 +45,14 @@ export class Sandbox {
     this.buildUI();
     this.hookInput();
     const P = ctx.POSES;
+    // the jump: a crouch to spring from (arms swung back), the push up (arms thrown up, body stretched),
+    // in the air (knees tucked, arms out for balance), the landing (crouching into it)
+    if (P && !P.SB_JPREP) Object.assign(P, {
+      SB_JPREP: { rate: 18, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
+      SB_JUP: { rate: 20, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
+      SB_JAIR: { rate: 8, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
+      SB_JLAND: { rate: 22, drop: 0.24, lean: 0.4, thL: 0.8, thR: 0.75, knL: 1.3, knR: 1.25, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
+    });
     if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.36, lean: 0.38, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.65, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.25 };
   }
 
@@ -211,7 +219,7 @@ export class Sandbox {
     code = map[code] || code;
     if (code === 'KeyC') { if (down) this.crouch = !this.crouch; return; }
     if (down) this.keys.add(code); else this.keys.delete(code);
-    if (code === 'Space' && down && this.jump.y <= 0.001 && this.me && !this.me.p.rag) this.jump.v = this.crouch ? 3.2 : 4.2;
+    if (code === 'Space' && down && !this.jump.state && this.me && !this.me.rag) this.takeOff();
   }
   // the mouse captured for looking (Tab toggles): locked to the window if the browser lets it, the cursor hidden either way
   setCaptured(on) {
@@ -223,6 +231,16 @@ export class Sandbox {
     if (on && document.pointerLockElement !== el) this.toggleLock();
     if (!on && document.pointerLockElement) document.exitPointerLock();
     this.hintText();
+  }
+  // a jump starts with a crouch; the way he's moving carries him on through the air
+  takeOff() {
+    const j = this.jump, k = this.keys;
+    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
+    let mx = fx * fwd + rx * side, mz = fz * fwd + rz * side; const l = Math.hypot(mx, mz);
+    const spd = l < 0.01 ? 0 : this.crouch ? 0.9 : k.has('ShiftLeft') && fwd > 0 ? 6.2 : 1.7;
+    if (l > 0.01) { mx /= l; mz /= l; }
+    j.vx = mx * spd; j.vz = mz * spd; j.state = 'prep'; j.t = spd > 4 ? 0.06 : 0.12;
   }
   toggleLock() {
     const el = this.ctx.renderer.domElement;
@@ -384,7 +402,7 @@ export class Sandbox {
     }
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     this.me = p; p.queue.length = 0; p.want = 'STAND';
-    this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.crouch = false;
+    this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
     document.body.classList.add('sb-person');
     if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.setCaptured(true);
@@ -401,7 +419,17 @@ export class Sandbox {
   }
   driveMe(dt) {
     const p = this.me, k = this.keys;
-    if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; return; }       // (knocked down: nothing to do till he's up)
+    if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
+    // jumping: no walking; carried along by the run-up, posed for each part of it
+    const j = this.jump;
+    if (j.state) {
+      p.queue.length = 0;
+      const carry = j.state === 'prep' ? 0.5 : j.state === 'land' ? 0.3 : 1;
+      p.x += j.vx * carry * dt; p.z += j.vz * carry * dt;
+      if (j.vx || j.vz) { let df = Math.atan2(j.vx, j.vz) - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); }
+      p.want = j.state === 'prep' ? 'SB_JPREP' : j.state === 'land' ? 'SB_JLAND' : j.v > 0.5 ? 'SB_JUP' : 'SB_JAIR';
+      return;
+    }
     const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     // (the way the camera looks, flattened: forward and right)
     const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
@@ -426,10 +454,11 @@ export class Sandbox {
   afterMe(dt) {
     const p = this.me, j = this.jump;
     if (p.rag) return;
-    if (j.v !== 0 || j.y > 0) {
+    if (j.state === 'prep') { j.t -= dt; if (j.t <= 0) { j.state = 'air'; j.v = this.crouch ? 3.2 : 4.2; } }
+    else if (j.state === 'air') {
       j.v -= GRAV * dt; j.y += j.v * dt;
-      if (j.y <= 0) { j.y = 0; j.v = 0; }
-    }
+      if (j.y <= 0) { j.y = 0; j.v = 0; j.state = 'land'; j.t = 0.22; }
+    } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
     p.root.position.y += j.y;
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
   }
