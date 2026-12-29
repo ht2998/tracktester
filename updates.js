@@ -21,11 +21,19 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 204;
+export const BUILD = 205;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 160, date: '29 Dec 2026', title: 'Grass to the edge, winding trees, an edge to the world',
+    items: [
+      ['Grass to the edge', 'Grass grows right up to the track (a wider gap only beside kerbs), the lush patch is bigger and centred on the car, new grass fades in instead of growing out of the ground, and the light grass reaches half as far again', 'new'],
+      ['Trees', 'Branches wind and kink, leaves grow in clusters along them rather than in fans, and far-off trees keep a full crown', 'new'],
+      ['The edge of the world', 'An invisible wall 50 m out from the track all the way round: you bounce softly off it instead of driving off across the fields forever', 'new'],
+    ],
+  },
   {
     id: 159, date: '29 Dec 2026', title: 'Much faster on laptops',
     items: [
