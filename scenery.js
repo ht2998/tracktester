@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -394,17 +394,18 @@ function buildConcreteWalls(scene, runs) {
   };
   const half = T / 2, prof = [[-0.33, 0], [0.33, 0], [0.33, 0.07], [half, 0.42], [half, H - 0.05], [half - 0.04, H], [-half + 0.04, H], [-half, H - 0.05], [-half, 0.42], [-0.33, 0.07]];
   concrete.wrapS = concrete.wrapT = THREE.RepeatWrapping; concrete.repeat?.set(1 / STEP, 1 / H);
-  const walls = new THREE.InstancedMesh(
-    block(prof),
-    new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.9 }),
-    pieces.length
-  );
+  // (in the detail bubble: the cast shape close by, a plain box far off, none out of sight; each block
+  // leaning with the slope along it, so the wall follows the hills: see liftOntoGround)
+  const walls = new LodInstances(new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.9 }), pieces.length, [
+    { geo: block(prof), far: 90, shadow: true },
+    { geo: new THREE.BoxGeometry(T, H, STEP - 0.02), far: 400 },
+  ]);
   // A painted stripe along the bottom, alternating red and white per block (round its sloping foot)
-  const stripe = new THREE.InstancedMesh(
-    block([[-0.335, 0], [0.335, 0], [0.335, 0.07], [0.318, 0.25], [-0.318, 0.25], [-0.335, 0.07]]).translate(0, H / 2 - 0.125, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
-    pieces.length
-  );
+  const stripe = new LodInstances(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), pieces.length, [
+    { geo: block([[-0.335, 0], [0.335, 0], [0.335, 0.07], [0.318, 0.25], [-0.318, 0.25], [-0.335, 0.07]]).translate(0, H / 2 - 0.125, 0), far: 70 },
+    { geo: new THREE.BoxGeometry(T + 0.01, 0.25, STEP - 0.02), far: 250 },
+  ]);
+  walls.userData.followGround = stripe.userData.followGround = { len: STEP };
   const red = new THREE.Color(0xc8282a), white = new THREE.Color(0xf2f2ee);
   pieces.forEach((p, i) => {
     q.setFromAxisAngle(UP, p.angle);

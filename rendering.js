@@ -68,7 +68,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 267;
+const BUILD = 268;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -260,11 +260,19 @@ function liftOntoGround(objects) {
   const visit = (o) => {
     if (o.isInstancedMesh) {
       refresh(o);
+      const fg = o.userData?.followGround;   // ({ len }: blocks this long that lean with the slope along them)
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, m4);
         m4.decompose(pos, q, sc);
         v.copy(pos).applyMatrix4(o.matrixWorld);
-        pos.y += groundAt(v.x, v.z);
+        if (fg) {
+          // (raised to the ground at both its ends and leaned between them, so a wall of blocks runs
+          // smoothly up and down hills instead of stepping like a staircase; still upright across)
+          const half = fg.len * sc.z / 2, fw = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+          const hA = groundAt(v.x - fw.x * half, v.z - fw.z * half), hB = groundAt(v.x + fw.x * half, v.z + fw.z * half);
+          pos.y += (hA + hB) / 2;
+          q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan2(hB - hA, 2 * half)));
+        } else pos.y += groundAt(v.x, v.z);
         m4.compose(pos, q, sc);
         o.setMatrixAt(i, m4);
       }
