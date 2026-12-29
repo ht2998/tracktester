@@ -635,7 +635,20 @@ const flora = (() => {
         return !underRoof(x, z) && !nearSolid(x, z, 3);
       },
     });
-    return { count: near.count + woods.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); } };
+    // the tree belt: a thick band of trees, bushes and long grass all the way round, from just behind
+    // the barriers (12 m past the track and its run-offs) out to 65 m, so the circuit sits in woods
+    // rather than on a bare plain. In the detail bubble, so it costs little.
+    const belt = buildFlora(scene, {
+      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 91, density: Q(1.3, 2),
+      area: { minX: minX - 90, maxX: maxX + 90, minZ: minZ - 90, maxZ: maxZ + 90 },
+      colliders,
+      canPlace: (x, z) => {
+        if (S(x, z) !== 'grass') return false;
+        const e = sepang.edgeDist(x, z);
+        return e > 12 && e < 65 && !underRoof(x, z) && !nearSolid(x, z, 4);
+      },
+    });
+    return { count: near.count + woods.count + belt.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); } };
   }
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
