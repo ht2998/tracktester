@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -230,7 +230,7 @@ export function dress(p) {
     const style = look.cap ? (s === 'm' ? pick(['buzz', 'short']) : 'long') : pick(HAIR[s]);     // (the cap is shaped over these: nothing pokes through it)
     const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol)); head.add(hm); onHead.push(hm);
     if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol)); head.add(b); onHead.push(b); }
-    if (look.cap) { const c = capMesh(s, mats.cap?.color || (Math.random() < 0.5 ? new THREE.Color(0xff7a12) : new THREE.Color(0x1d1f24))); head.add(c); onHead.push(c); }
+    if (look.cap) { const c = capMesh(s, new THREE.Color(0xf2f2ee)); head.add(c); onHead.push(c); }
   }
   for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
   // the old head's helmet goes on the new head, where the old head was
