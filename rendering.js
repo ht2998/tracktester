@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 287;
+const BUILD = 288;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -179,6 +179,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 // CAMERA + SHOWROOM CONTROLS
 // ---------------------------------------------------------------------
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
+const camHeadS = new THREE.Vector3(); let camHeadP = 0, camHeadR = 0;   // (the cockpit view's own, steadier, copy of his head's movement)
+
 camera.position.set(0, 2.4, -6.5);
 camera.layers.enable(1);
 camera.layers.enable(2);   // (layer 2: a road car's cabin and the driver: seen, but the rear-view mirror looks past them)   // layer 1 = the sky (clouds, sun, stars): seen, but doesn't block sun rays
@@ -4612,11 +4614,14 @@ function updateCamera(dt) {
     } else {
       const f1View = !heavyMode && IS_F1 ? F1_VIEWS[cameraMode] : null;
       camera.position.copy(heavyMode ? HEAVY_VIEWS[cameraMode] : f1View ? f1View.spot : mount.spot);
-      if (f1View && cameraMode === 'cockpit') camera.position.add(f1Cockpit.head);   // (his head thrown about as he fights the car)
+      // (his head thrown about as he fights the car: the view goes with his head, but smoothed and only part of the way, so
+      // it moves as eyes steadied by the neck do, not shaken with every jolt)
+      if (f1View && cameraMode === 'cockpit') { camHeadS.lerp(f1Cockpit.head, Math.min(1, dt * 5)); camera.position.addScaledVector(camHeadS, 0.55); }
       carModel.car.localToWorld(camera.position);
       carModel.car.getWorldQuaternion(carTurn);
       const inHead = !heavyMode && cameraMode === 'cockpit' && !driverOut;        // (from his eyes: tipped with his head)
-      lookEuler.set((heavyMode && cameraMode === 'bonnet' ? -0.05 : f1View ? f1View.pitch : mount.pitch) + look.pitch - (inHead ? headG.pitch * 0.5 : 0), Math.PI + look.yaw, inHead ? -headG.roll * 0.55 : 0);   // the camera looks along -z; the car faces +z
+      if (inHead) { camHeadP += (headG.pitch - camHeadP) * Math.min(1, dt * 4); camHeadR += (headG.roll - camHeadR) * Math.min(1, dt * 4); }
+      lookEuler.set((heavyMode && cameraMode === 'bonnet' ? -0.05 : f1View ? f1View.pitch : mount.pitch) + look.pitch - (inHead ? camHeadP * 0.3 : 0), Math.PI + look.yaw, inHead ? -camHeadR * 0.3 : 0);   // the camera looks along -z; the car faces +z
       camera.quaternion.copy(carTurn).multiply(lookTurn.setFromEuler(lookEuler));
     }
   } else {

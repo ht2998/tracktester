@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 57;
+export const BUILD = 58;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1353,7 +1353,7 @@ export function seatedDriver(parent, mask) {
   };
   out.set = (T) => {
     if (!tryBuild()) return;
-    out.collar.visible = out.mesh.visible;     // (his collar shown and hidden with him)
+    out.collar.visible = false;     // (in the car, his collar not drawn: it sat round the view from his seat)
     const S = out.S, i = I(), J = S.J;
     // the trunk: hips to the collar, facing forward (the car's +z)
     const up = T.collar.clone().sub(T.hip), fwd = T.fwd || new THREE.Vector3(0, 0, 1);
