@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 1;
+export const BUILD = 2;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=1')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=2')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -84,6 +84,7 @@ function prepare(s) {
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
     // (where the clothes' vest sits, and the reflective bands, measured on this body)
     vest: [J[idx.pelvis].y + 0.08, J[idx.spine_03].y + 0.12], neck: J[idx.neck_01].y,
+    headC: J[idx.Head].clone().add(new THREE.Vector3(0, 0.07, 0.02)),
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
 }
@@ -92,32 +93,40 @@ function prepare(s) {
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
 attribute float aZone; attribute float aPuff;
-uniform vec2 uVest; uniform float uVestOn;
-flat varying float vZone; varying float vRestY; varying float vRestX;`;
+uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY;
+varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;`;
 const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex;
-flat varying float vZone; varying float vRestY; varying float vRestX;
+varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;
 float clothK = 0.0;`;
 function bodyMaterial(s, lod, look) {
   const S = SH[s];
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd8f22a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + CLOTH_VS)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vZone = aZone; vRestY = position.y; vRestX = position.x;
+        // (each zone as its own amount, blended across the triangle: wherever any cloth reaches, it's cloth, so skin never shows at a cuff or collar)
+        vZa = vec3(float(aZone > 0.5 && aZone < 1.5), float(aZone > 1.5 && aZone < 2.5), float(aZone > 2.5 && aZone < 3.5));
+        vZb = vec3(float(aZone > 3.5 && aZone < 4.5), float(aZone > 4.5), float(aZone < 0.5));
+        vRestY = position.y; vRestX = position.x;
+        // under a helmet: the head drawn smaller, all of it inside the shell
+        if (uHelmet > 0.5 && aZone < 0.5 && position.y > uNeckY + 0.03) transformed = uHeadC + (transformed - uHeadC) * 0.78;
         // loose clothes: out from the body; the vest further out still, over the overalls
         float puff = aPuff * 0.001;
-        if (aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.014;
+        if (aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.009;
         transformed += normal * puff;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH_FS)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { int z = int(vZone + 0.5);
-          bool skin = z == 0 || (z == 5 && uHands > 0.5);
+        { float handsC = uHands > 0.5 ? 0.0 : vZb.y;       // (gloves are clothing; bare hands are skin)
+          int z = 0; float best = 0.001;
+          if (vZa.x > best) { best = vZa.x; z = 1; } if (vZa.y > best) { best = vZa.y; z = 2; } if (vZa.z > best) { best = vZa.z; z = 3; }
+          if (vZb.x > best) { best = vZb.x; z = 4; } if (handsC > best) { best = handsC; z = 5; }
+          bool skin = z == 0;
           if (!skin) {
             vec3 c = uCol[z];
             // the vest: over the chest and back, hi-vis, with two silver bands round it
@@ -188,11 +197,13 @@ export function dress(p) {
   });
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
-  const eyes = new THREE.Mesh(S.eyes, eyeMat()); head.add(eyes); onHead.push(eyes);
   const hairCol = new THREE.Color(pick(HAIRCOL));
-  const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
   if (!look.helmet) {
-    const style = look.cap ? (s === 'm' ? 'buzz' : pick(['long', 'buzzf'])) : pick(HAIR[s]);
+    const eyes = new THREE.Mesh(S.eyes, eyeMat()); head.add(eyes); onHead.push(eyes);
+    const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
+  }
+  if (!look.helmet) {
+    const style = look.cap ? (s === 'm' ? 'buzz' : 'buzzf') : pick(HAIR[s]);     // (a cap only over cropped hair: nothing pokes through it)
     const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol)); head.add(hm); onHead.push(hm);
     if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol)); head.add(b); onHead.push(b); }
     if (look.cap) { const c = capMesh(s, mats.cap?.color || (Math.random() < 0.5 ? new THREE.Color(0xff7a12) : new THREE.Color(0x1d1f24))); head.add(c); onHead.push(c); }
