@@ -401,7 +401,10 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     const fr = Math.min(1, Math.abs(along) / seg), eS = e + ((q.endEase ?? 1) - e) * fr;
     if (eS >= 1) return yd;
     const sl = (x - best.x) * best.lx + (z - best.z) * best.lz;
-    return yd + (sl * (best.endSlope ?? 0) + (best.endOff ?? 0)) * (1 - eS);
+    const dk = yd + (sl * (best.endSlope ?? 0) + (best.endOff ?? 0)) * (1 - eS);
+    // (its last few metres: the ground itself, curve and all, so it hands over without a lip)
+    const g = Math.min(1, eS / 0.25), gs = g * g * (3 - 2 * g);
+    return gs >= 1 ? dk : terrain.heightAt(x, z) + (dk - terrain.heightAt(x, z)) * gs;
   } : null;
   // the bridge itself: a concrete deck under the road, its parapets (solid for a car up on the
   // deck, not for one on the road underneath)
