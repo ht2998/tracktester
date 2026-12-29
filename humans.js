@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=10')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=11')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -586,12 +586,14 @@ function vestCloth(p, dt) {
     T[i * 3] = tx; T[i * 3 + 1] = ty; T[i * 3 + 2] = tz; N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
   }
   if (!C.on) { X.set(T); P.set(T); C.S = Float32Array.from(T); C.on = true; }
-  // (a layer over a layer: the vest follows the overalls' movement smoothed again, more so the lower down it hangs)
-  { const Sm = C.S, pin0 = S.vestPin, lo = S.vest[0];
-    for (let i = 0; i < n; i++) { const k = i * 3, ry = R[k + 1]; if (ry > pin0) { Sm[k] = T[k]; Sm[k + 1] = T[k + 1]; Sm[k + 2] = T[k + 2]; continue; }
-      const down = Math.min(1, (pin0 - ry) / Math.max(0.05, pin0 - lo)), a = 1 - Math.exp(-dt * (22 - 12 * down));
-      Sm[k] += (T[k] - Sm[k]) * a; Sm[k + 1] += (T[k + 1] - Sm[k + 1]) * a; Sm[k + 2] += (T[k + 2] - Sm[k + 2]) * a;
-      T[k] = Sm[k]; T[k + 1] = Sm[k + 1]; T[k + 2] = Sm[k + 2]; } }
+  // (the surface it lies on moves exactly as the shirt under it does: its soft tissue and breathing too, so the
+  // vest can never sink into it; any smoothness in the vest's movement comes from its own weight and the air)
+  { const SO = S.vestGeo.attributes.aSoft?.array, L = B.look;
+    if (SO) {
+      p.root.getWorldQuaternion(_eq); _a.copy(L.softV).applyQuaternion(_eq);
+      const br = (L.breath?.value || 0) * 0.007;
+      for (let i = 0; i < n; i++) { const k = i * 3, sf = SO[i] / 255; if (!sf) continue;
+        T[k] += (_a.x + N[k] * br) * sf; T[k + 1] += (_a.y + N[k + 1] * br + 0.004 * (L.breath?.value || 0)) * sf; T[k + 2] += (_a.z + N[k + 2] * br) * sf; } } }
   // falling: carried on by its own momentum, a little air drag, and its weight
   const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = S.vestPin;
   for (let i = 0; i < n; i++) {
