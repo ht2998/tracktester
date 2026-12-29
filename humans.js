@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=5')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=6')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -65,6 +65,8 @@ function geo(A, p, uv) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(A[p + 'sw'], 4, true));
     g.setAttribute('aZone', new THREE.BufferAttribute(A[p + 'z'], 1));
     g.setAttribute('aPuff', new THREE.BufferAttribute(A[p + 'puff'], 1));
+    if (A[p + 'soft']) g.setAttribute('aSoft', new THREE.BufferAttribute(A[p + 'soft'], 1, true));
+    if (A[p + 'edge']) g.setAttribute('aEdge', new THREE.BufferAttribute(A[p + 'edge'], 1, true));
   }
   g.setIndex(new THREE.BufferAttribute(A[p + 'idx'], 1));
   g.computeBoundingSphere();
@@ -93,11 +95,11 @@ function prepare(s) {
 // ------------------------------------------------------------ the clothes: one material, coloured by body zone
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
-attribute float aZone; attribute float aPuff;
+attribute float aZone; attribute float aPuff; attribute float aSoft; attribute float aEdge; uniform vec3 uSoft; varying float vEdge;
 uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;`;
 const CLOTH_FS = /* glsl */`
-uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder;
+uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;
 float clothK = 0.0;`;
 function bodyMaterial(s, lod, look) {
@@ -105,8 +107,8 @@ function bodyMaterial(s, lod, look) {
   // (lod 'shell': the clothes, over the near body)
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
-    uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd8f22a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : lod === 'shell' ? 1 : 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
+    uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSoft: { value: look.softV }, uSkinTint: { value: look.tint }, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : lod === 'shell' ? 1 : 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -128,7 +130,10 @@ function bodyMaterial(s, lod, look) {
         if (aZone > 0.5 && aZone < 1.5) puff *= smoothstep(uNeckY + 0.01, uNeckY - 0.13, position.y);
         // (the hi-vis vest: its own layer, worn over the overalls; far off it's just painted on)
         if (uLayer < 0.5 && uUnder < 0.5 && aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.008;
-        transformed += normal * puff;`);
+        transformed += normal * puff;
+        // soft tissue (and the clothes over it) lagging behind his moves and wobbling back
+        transformed += uSoft * aSoft;
+        vEdge = aEdge;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH_FS)
       .replace('#include <map_fragment>', `#include <map_fragment>
         { float handsC = uHands > 0.5 ? 0.0 : vZb.y;       // (gloves are clothing; bare hands are skin)
@@ -143,9 +148,12 @@ function bodyMaterial(s, lod, look) {
             if (uLayer > 1.5 && (z != 1 || vRestY < uVest.x || vRestY > uVest.y)) discard;
             bool vestHere = uLayer > 1.5 || (uLayer < 0.5 && uUnder < 0.5 && uVestOn > 0.5 && z == 1 && vRestY > uVest.x && vRestY < uVest.y);
             if (vestHere) {
+              // (as the reference vest: two grey reflective bands round, two up over the shoulders, black binding)
               c = uVestCol;
-              float t = (vRestY - uVest.x) / (uVest.y - uVest.x);
-              if (abs(t - 0.25) < 0.06 || abs(t - 0.62) < 0.06) { c = vec3(0.82, 0.84, 0.85); clothK = -1.0; }
+              float t = (vRestY - uVest.x) / (uVest.y - uVest.x), ax = abs(vRestX);
+              bool band = abs(t - 0.2) < 0.065 || abs(t - 0.47) < 0.065 || (t > 0.47 && ax > 0.06 && ax < 0.105);
+              if (band) { c = vec3(0.66, 0.68, 0.7); clothK = -1.0; }
+              if (vEdge > 0.55) { c = vec3(0.05); clothK = 1.0; }
             }
             // bands round the lower legs
             if (z == 3 && uBands > 0.5 && vRestY > 0.26 && vRestY < 0.31) { c = vec3(0.82, 0.84, 0.85); clothK = -1.0; }
@@ -153,7 +161,7 @@ function bodyMaterial(s, lod, look) {
             float n = fract(sin(dot(floor(vec2(vRestX, vRestY) * 40.0), vec2(12.9898, 78.233))) * 43758.5453);
             diffuseColor.rgb = c * (0.94 + 0.08 * n);
             if (clothK == 0.0) clothK = 1.0;
-          } else if (uTex < 0.5) diffuseColor.rgb = uSkin;
+          } else if (uTex < 0.5) diffuseColor.rgb = uSkin; else diffuseColor.rgb *= uSkinTint;
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         if (clothK > 0.5) roughnessFactor = 0.88; else if (clothK < -0.5) roughnessFactor = 0.3; else roughnessFactor = 0.62;`)
@@ -165,9 +173,32 @@ function bodyMaterial(s, lod, look) {
 }
 
 // ------------------------------------------------------------ dressing a person
-const SKINS = { light: [0xe0b394, 0xd6a27f, 0xc99a7a], dark: [0x8a5a3c, 0x6e4630, 0x5a3826] };
-const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680];
+// SKIN: the six phototypes (I very fair, burns easily; VI deeply pigmented): which picture, a tint over it
+// (near), and a flat colour (far)
+const PHOTO = [
+  { tex: 'light', tint: [1.05, 1.0, 0.98], flat: 0xefcfb6 },
+  { tex: 'light', tint: [1.0, 1.0, 1.0], flat: 0xe3b897 },
+  { tex: 'light', tint: [0.9, 0.83, 0.76], flat: 0xc99a74 },
+  { tex: 'dark', tint: [1.28, 1.2, 1.12], flat: 0xa8754f },
+  { tex: 'dark', tint: [1.0, 1.0, 1.0], flat: 0x7a4e33 },
+  { tex: 'dark', tint: [0.7, 0.68, 0.68], flat: 0x4c2f20 },
+];
+// who turns up where: the local mix at each circuit; the test area anyone at all
+const REGION = {
+  my: { photo: [0, 0.05, 0.27, 0.43, 0.22, 0.03], hair: [[0x141010, 0.8], [0x2d1f16, 0.2]] },             // (Sepang: Malaysian)
+  jp: { photo: [0.02, 0.28, 0.52, 0.18, 0, 0], hair: [[0x141010, 0.72], [0x2d1f16, 0.22], [0x6a6560, 0.06]] },   // (Suzuka: Japanese)
+  any: { photo: [1, 1, 1, 1, 1, 1], hair: null },
+};
+let region = REGION.any;
+export function setRegion(r) { region = REGION[r] || REGION.any; }
+const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680, 0x8a3b1c];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const weighted = (w) => { let t = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { t -= w[i]; if (t <= 0) return i; } return w.length - 1; };
+function hairColour(photo) {
+  if (region.hair) return region.hair[weighted(region.hair.map((h) => h[1]))][0];
+  // (fair skin: any hair; darker skin: dark hair, mostly)
+  return photo <= 1 ? pick(HAIRCOL) : photo === 2 ? pick(HAIRCOL.slice(0, 4)) : pick(HAIRCOL.slice(0, 2));
+}
 const _q = new THREE.Quaternion(), _qa = new THREE.Quaternion();
 // (a T-posed arm, turned to hang: 10 degrees short of straight down, so the sleeve clears the side of the overalls)
 const QL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2 + 0.17);
@@ -179,9 +210,9 @@ function outfit(p, mats) {
   const suit = (mats.suits?.[0]?.color || new THREE.Color(0x444444)).clone();
   const boot = (mats.boot?.color || new THREE.Color(0x18191b)).clone();
   const glove = (mats.glove?.color || new THREE.Color(0x222222)).clone();
-  const dark = Math.random() < 0.4;
-  const skin = new THREE.Color(pick(dark ? SKINS.dark : SKINS.light));
-  const o = { look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
+  const photo = weighted(region.photo), P = PHOTO[photo];
+  const dark = P.tex === 'dark', skin = new THREE.Color(P.flat);
+  const o = { softV: new THREE.Vector3(), tint: new THREE.Vector3(...P.tint), photo, look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
     helmet: look === 'crew' || look === 'driver', cap: (look === 'marshal' && Math.random() < 0.55) || look === 'camera' };
   // overalls, long sleeves and long trousers all in the suit; boots; gloves (or bare hands)
   o.cols = [skin.clone(), suit.clone(), suit.clone(), suit.clone(), boot, glove];
@@ -208,42 +239,63 @@ export function dress(p) {
     m.bind(skel, new THREE.Matrix4()); m.castShadow = lod < 2; m.receiveShadow = lod === 0; m.frustumCulled = false; m.visible = false;
     rig.add(m); return m;
   });
-  // the clothes: their own shape, over the near body
+  // the clothes: their own shape, over the near body, on bones of their own that follow the body's a moment
+  // late and swing a little (held within the gap round the body, so only the body pushing them moves them)
+  const cloth = S.D.bones.map(() => { const b = new THREE.Bone(); rig.add(b); return b; });
+  const clothSkel = new THREE.Skeleton(cloth, S.inv.map((m) => m.clone()));
   const shell = new THREE.SkinnedMesh(S.shell, bodyMaterial(s, 'shell', look));
-  shell.bind(skel, new THREE.Matrix4()); shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false;
+  shell.bind(clothSkel, new THREE.Matrix4()); shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false;
   rig.add(shell);
   // the hi-vis vest, over the overalls: its own piece (the clothes' chest and back, between its hem and its neck)
   let vest = null;
   if (look.vest) {
     vest = new THREE.SkinnedMesh(S.vestGeo, bodyMaterial(s, 'vest', look));
-    vest.bind(skel, new THREE.Matrix4()); vest.castShadow = true; vest.frustumCulled = false; vest.visible = false;
+    vest.bind(clothSkel, new THREE.Matrix4()); vest.castShadow = true; vest.frustumCulled = false; vest.visible = false;
     rig.add(vest);
   }
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
-  const hairCol = new THREE.Color(pick(HAIRCOL));
+  const hairCol = new THREE.Color(hairColour(look.photo));
   if (!look.helmet) {
     const eyes = new THREE.Mesh(S.eyes, eyeMat()); head.add(eyes); onHead.push(eyes);
     const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
   }
+  const hairU = { uSway: { value: new THREE.Vector3() } };
   if (!look.helmet) {
     const style = look.cap ? (s === 'm' ? pick(['buzz', 'short']) : 'long') : pick(HAIR[s]);     // (the cap is shaped over these: nothing pokes through it)
-    const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol)); head.add(hm); onHead.push(hm);
-    if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol)); head.add(b); onHead.push(b); }
+    const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol, hairU)); head.add(hm); onHead.push(hm);
+    if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol, hairU)); head.add(b); onHead.push(b); }
     if (look.cap) { const c = capMesh(s, new THREE.Color(0xf2f2ee)); head.add(c); onHead.push(c); }
   }
   for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
   // the old head's helmet goes on the new head, where the old head was
   if (look.helmet) p.root.traverse((o) => { if (o.isMesh && keep.has(o.material)) o.layers.enableAll(); });
-  p.body = { s, S, bones, rig, skel, meshes, shell, vest, onHead, old, lod: -1, n: 0 };
+  p.body = { s, S, bones, rig, skel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU,
+    sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
 }
 let _eye = null;
 function eyeMat() { return _eye || (_eye = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), roughness: 0.25 })); }
-const _hair = {};
-function hairMat(style, col) {
-  const k = style + col.getHexString();
-  return _hair[k] || (_hair[k] = new THREE.MeshStandardMaterial({ map: tex(`hair${HAIR_TEX[style]}.jpg`), color: col.clone().multiplyScalar(2.2), roughness: 0.75, side: THREE.DoubleSide }));
+// HAIR that moves: the strands further from the scalp swing more, behind the head's moves and with the wind,
+// and flutter in it (long hair a lot, cropped hair hardly at all)
+const HAIR_K = { long: 1, buns: 0.35, short: 0.28, buzz: 0.04, beard: 0.12 };
+export const hairTime = { value: 0 };
+function hairMat(style, col, U) {
+  const m = new THREE.MeshStandardMaterial({ map: tex(`hair${HAIR_TEX[style]}.jpg`), color: col.clone().multiplyScalar(2.2), roughness: 0.75, side: THREE.DoubleSide });
+  const k = HAIR_K[style] ?? 0.2;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSway = U.uSway; sh.uniforms.uT = hairTime; sh.uniforms.uK = { value: k };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSway; uniform float uT; uniform float uK;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float w = clamp((0.2 - position.y) / 0.35, 0.0, 1.0) + clamp(-position.z / 0.12, 0.0, 1.0) * 0.4;
+        w = w * w * uK;
+        transformed += uSway * w;
+        transformed += vec3(sin(uT * 7.0 + position.y * 31.0), 0.0, cos(uT * 6.3 + position.x * 27.0)) * 0.006 * length(uSway) * 6.0 * w;`);
+  };
+  m.customProgramCacheKey = () => 'tt-hair';
+  return m;
 }
+let windX = 0, windZ = 0;
+export function setHumanWind(x, z) { windX = x; windZ = z; }
 const _caps = {};
 function capMesh(s, col) {
   // (shaped offline over this body's head and the hair worn under it: see people/cap_*.bin)
@@ -308,13 +360,68 @@ function pose(p) {
   }
   // (the pelvis where the old hips are)
   b[0].position.set(p.hips.position.x, p.hips.position.y + (S.J[0].y - 0.95), p.hips.position.z + S.J[0].z);
+  // (each joint's place in the body's own frame, for the clothes' bones)
+  JP[0].copy(b[0].position);
+  for (let i = 1; i < b.length; i++) JP[i].copy(S.off[i]).applyQuaternion(D[par[i]]).add(JP[par[i]]);
+}
+const JP = Array.from({ length: 22 }, () => new THREE.Vector3());
+// how far each of the clothes' bones may lag its body bone (radians): about the gap between cloth and body at its far end
+const LAG = { pelvis: 0.05, spine_01: 0.05, spine_02: 0.06, spine_03: 0.06, clavicle_l: 0.05, clavicle_r: 0.05, upperarm_l: 0.07, upperarm_r: 0.07,
+  lowerarm_l: 0.08, lowerarm_r: 0.08, thigh_l: 0.05, thigh_r: 0.05, calf_l: 0.07, calf_r: 0.07 };
+const _rq = new THREE.Quaternion(), _ri = new THREE.Quaternion(), _tw = new THREE.Quaternion(), _qe = new THREE.Quaternion(), _ax = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const qExp = (e, out) => { const a = e.length(); return a < 1e-7 ? out.identity() : out.setFromAxisAngle(_ax.copy(e).divideScalar(a), a); };
+const qLog = (q, out) => { let w = q.w, x = q.x, y = q.y, z = q.z; if (w < 0) { w = -w; x = -x; y = -y; z = -z; } const sn = Math.hypot(x, y, z); if (sn < 1e-7) return out.set(0, 0, 0); const a = 2 * Math.atan2(sn, w); return out.set(x, y, z).multiplyScalar(a / sn); };
+// a weight on a spring: lags behind a moving point and wobbles back (k: stiffness, d: damping, max: how far it may lag)
+function spring(st, at, dt, k, d, max) {
+  if (!st.L) { st.L = at.clone(); st.v = new THREE.Vector3(); }
+  st.v.addScaledVector(_b.copy(at).sub(st.L), k * dt).multiplyScalar(Math.max(0, 1 - d * dt));
+  st.L.addScaledVector(st.v, dt);
+  const off = _b.copy(st.L).sub(at); if (off.length() > max) { off.setLength(max); st.L.copy(at).add(off); }
+  return off;
+}
+function clothes(p, dt) {
+  const B = p.body, S = B.S;
+  p.root.getWorldQuaternion(_rq); _ri.copy(_rq).invert();
+  for (let i = 0; i < B.cloth.length; i++) {
+    const c = B.cloth[i], st = B.sw[i], max = LAG[S.D.bones[i]] || 0;
+    c.position.copy(JP[i]);
+    if (!max) { c.quaternion.copy(D[i]); continue; }
+    _tw.copy(_rq).multiply(D[i]);                                       // (where the body bone points, in the world)
+    if (!st.on) { st.on = true; st.T.copy(_tw); st.e.set(0, 0, 0); st.v.set(0, 0, 0); }
+    // the cloth stays where it was in the world while the body turns under it...
+    qExp(st.e, _qe).multiply(st.T).multiply(st.T.copy(_tw).invert()); qLog(_qe, st.e);
+    // ...and is pulled after it, springing a little past and back
+    st.v.addScaledVector(st.e, -160 * dt).multiplyScalar(Math.max(0, 1 - 9 * dt));
+    st.e.addScaledVector(st.v, dt);
+    const l = st.e.length(); if (l > max) { st.e.multiplyScalar(max / l); st.v.multiplyScalar(0.5); }
+    st.T.copy(_tw);
+    c.quaternion.copy(_ri).multiply(qExp(st.e, _qe)).multiply(_tw);
+  }
+  // soft tissue: a weight on a spring at his middle
+  p.root.getWorldPosition(_a); _a.add(_b.copy(p.hips.position).applyQuaternion(_rq));
+  B.soft = B.soft || {};
+  const off = spring(B.soft, _a, dt, 220, 9, 0.03);
+  B.look.softV.copy(off).multiplyScalar(0.7).applyQuaternion(_ri);
+}
+// hair: a lighter, looser spring at the head, plus the wind; in the head's own frame
+function hair(p, dt) {
+  const B = p.body, I = B.S.idx;
+  p.root.getWorldQuaternion(_rq);
+  B.bones[I.Head].getWorldPosition(_a);
+  B.hair = B.hair || {};
+  const sway = B.hairU.uSway.value.copy(spring(B.hair, _a, dt, 90, 6, 0.06));
+  _tw.copy(_rq).multiply(D[I.Head]).invert();
+  sway.add(_b.set(windX, 0, windZ).multiplyScalar(0.006).clampLength(0, 0.04)).applyQuaternion(_tw);
 }
 
 // how near each detail level reaches; past the last, not drawn at all
 const NEAR = [26, 75, 260];
-let frame = 0;
+let frame = 0, lastT = 0;
 export function updateHumans(camera, Person, quality = 1) {
   frame++;
+  const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000)); lastT = now;
+  hairTime.value = now / 1000;
   _f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   let full = 0;
   for (const p of Person.all) {
@@ -331,6 +438,7 @@ export function updateHumans(camera, Person, quality = 1) {
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
       B.shell.visible = lod === 0; if (B.vest) B.vest.visible = lod === 0;
+      if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; }
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
       B.lod = lod;
     }
@@ -338,5 +446,7 @@ export function updateHumans(camera, Person, quality = 1) {
     // far off: the bones moved every third frame (no one can tell)
     if (lod === 2 && (frame + (B.n = B.n || (Math.random() * 3) | 0)) % 3) continue;
     pose(p);
+    if (lod === 0) clothes(p, dt);
+    if (lod <= 1 && B.hairU) hair(p, dt);
   }
 }

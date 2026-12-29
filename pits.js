@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 32;
+export const BUILD = 33;
 
 import * as THREE from 'three';
 
@@ -653,6 +653,18 @@ export class Person {
       this.shL.rotation.x -= (0.35 + buckle * 0.6) * S; this.shR.rotation.x -= (0.3 + buckle * 0.5) * S;     // (reaching out as he goes down)
       this.elL.rotation.x -= 0.4 * S; this.elR.rotation.x -= 0.35 * S;
     } else this.torso.rotation.z = 0;
+    // HOW PEOPLE REALLY MOVE: the weight shifts onto each foot as it lands (the hips sway a little to
+    // that side, the pelvis tips, the shoulders roll the other way), a bob with every stride, and the
+    // faster he goes the further forward he leans into it; more of all of it running than walking
+    if (this.moving > 0.02 && !this.stagger && !this.keyed && !this.rag) {
+      const M = this.moving, ph = this.phase, run = fast ? 1 : 0;
+      const stance = -Math.sin(ph);                                  // (+: his weight's on the left foot)
+      this.hips.position.x = stance * (0.012 + 0.016 * run) * M;
+      this.swayZ = -stance * (0.025 + 0.03 * run) * M;
+      this.torso.rotation.z += stance * (0.03 + 0.04 * run) * M;
+      if (fast) this.torso.rotation.x += Math.min(0.22, Math.max(0, speed - 4) * 0.09) * M;   // (sprinting: well forward)
+      else this.torso.rotation.x += Math.min(0.05, speed * 0.025) * M;
+    } else if (!this.rag) { this.hips.position.x *= 0.85; this.swayZ = (this.swayZ || 0) * 0.85; }
     // HURT: how an injury shows as he moves. limp: the bad leg kept stiff
     // and the body dipping and rolling onto it each time it takes his
     // weight; arm: held across his chest by the other hand; neck: a hand
@@ -698,7 +710,7 @@ export class Person {
       if (B > 1) this.torso.rotation.x += 0.08 * Math.sin(this.t * 1.6);                   // (rocking)
     } else if (this.torso.scale.x !== 1) this.torso.scale.set(1, 1, 1);
     // (the legs swung out sideways from the hips, the body kept upright over the hands)
-    this.hips.rotation.z = p.hipRoll || 0;
+    this.hips.rotation.z = (p.hipRoll || 0) + (this.swayZ || 0);
     this.torso.rotation.z -= (p.hipRoll || 0) * 0.9;
     // the head: looks at what he's watching, or about him in a panic
     let hy = 0;

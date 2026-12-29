@@ -65,13 +65,13 @@ import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
-import { loadHumans, updateHumans, BUILD as HUMANS_BUILD } from './humans.js';
+import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, BUILD as HUMANS_BUILD } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 272;
+const BUILD = 273;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1756,6 +1756,7 @@ const menuButton = (label, onTap, dim) => {
 // THE SANDBOX (sandbox.js): only from this menu; made the first time it's opened
 let sandbox = null;
 // (the people's real bodies: loaded in the background; until then they wear the old ones)
+setHumanRegion(SUZUKA ? 'jp' : SEPANG ? 'my' : null);   // (who turns up: the local mix at each circuit, anyone at the test area)
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 function openSandbox() {
   if (!sandbox) sandbox = new Sandbox({
@@ -2945,6 +2946,7 @@ function updateWind(t) {
   rain.wind = groundWind;
   grass.setWind?.(groundWind.x, groundWind.z, t); tallGrass?.setWind(groundWind.x * 1.4, groundWind.z * 1.4, t); ferns?.setWind(groundWind.x * 0.6, groundWind.z * 0.6, t);
   flora.setWind(groundWind.x, groundWind.z, t);
+  setHumanWind(groundWind.x, groundWind.z);   // (people's hair)
   floraFile.FLORA_CAM?.value.copy(camera.position);     // (the trees' detail by distance)
   if (floraFile.FLORA_LOD) floraFile.FLORA_LOD.value = scene.fog ? scene.fog.near + (scene.fog.far - scene.fog.near) * 0.8 : 380;   // (simple shapes only deep in the fog)
   for (const [sys, k] of WIND_USERS) { sys.wind = { x: groundWind.x * k, z: groundWind.z * k }; }
