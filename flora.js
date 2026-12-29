@@ -273,11 +273,12 @@ function growTree(rand, kind, { lite = false } = {}) {
   // far tree keeps the near one's shape; ~100 triangles. Turned by the tree's own size, not a new
   // random number, so every tree after it grows just as before)
   const far = new Builder(), lg = leafCols[0], spin = (H * 7.31 + R * 3.7) % (Math.PI * 2);
-  far.add(new THREE.CylinderGeometry(r0 * 0.3, r0 * 1.2, topY * 0.9, 5, 1), M(0, topY * 0.45, 0), () => bark);
+  const fT = base + (cy - base) * 0.6;            // (the trunk up into the crown, hidden above that)
+  far.add(new THREE.CylinderGeometry(r0 * 0.45, r0 * 1.2, fT, 5, 1), M(0, fT / 2, 0), () => bark);
   const blob = new THREE.OctahedronGeometry(1, 0), crown = (x, y) => shade(lg, y, base, H, 0.5);
   boughs.forEach((b, k) => {
     const c = b.reduce((a, p) => ({ x: a.x + p.x / b.length, y: a.y + p.y / b.length, z: a.z + p.z / b.length }), { x: 0, y: 0, z: 0 });
-    const spread = Math.max(...b.map((p) => Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z))) + sp.card * 0.7;
+    const spread = (Math.max(...b.map((p) => Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z))) + sp.card * 0.9) * 1.4;   // (as far as its leaves reach, cards and all)
     far.add(blob, M(c.x, c.y, c.z, spread, spread * 0.75, spread, 0.3, spin + k * 2.4, 0.2), crown);
   });
   return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build() };
