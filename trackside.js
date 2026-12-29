@@ -32,10 +32,11 @@
 import * as THREE from 'three';
 import { addCollider, canvasTexture } from './scenery.js';
 import { Person } from './pits.js';
+import { crowdShape, crowdMaterial, crowdLook, humansReady } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -653,7 +654,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       });
     }
     updateLive(dt, state, cx, cz);
-    updateCrowds(dt, state, cx, cz);
+    updateCrowds(dt, state, cx, cz, camera ? camera.position.y : 0);
     return result;
   }
 
@@ -950,24 +951,21 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         sheet.rotation.x = -Math.PI / 2 - 0.06; sheet.position.set(0, top + 0.35, -D - 0.2 + reach / 2); sheet.castShadow = !isMobile; sheet.receiveShadow = true; g.add(sheet);
         // (the edge facing the track: a fascia)
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(len + 1.2, 0.6, 0.08), steelM); fascia.position.set(0, top + 0.3 + reach * 0.03, -D - 0.2 + reach + 0.2); g.add(fascia); }
-      // the people: a crowd of simple figures in bright shirts
+      // THE PEOPLE: real bodies, sat on the seats (feet down on the step below), each in their own clothes.
+      // Most are copies drawn all at once (made once the bodies have loaded); the nearest few are real
+      // people who move, look about, cheer, and can be taken over in the sandbox
       const per = isMobile ? 0.35 : 0.8;
       const n = Math.floor(len * rows * per);
-      const mesh = new THREE.InstancedMesh(personGeo, new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }), n);
-      const rest = new THREE.InstancedMesh(restGeo, new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true }), n);
-      const seats = [];
-      const col = new THREE.Color();
+      const seats = [], taken = new Set();
       for (let k = 0; k < n; k++) {
-        const r = Math.floor(Math.random() * rows), x = (Math.random() - 0.5) * (len - 1);
-        seats.push([x, 0.45 + r * 0.45 - 0.245, -r * 0.85 + 0.1, Math.random() * 6]);   // (sat on the step, legs over its front)
-        mesh.setColorAt?.(k, col.setHex(shirts[k % shirts.length]));
-        rest.setColorAt?.(k, col.setHex(skins[k % skins.length]));
+        const r = Math.floor(Math.random() * rows); let j = Math.floor(Math.random() * Math.floor((len - 0.6) / 0.5)), tries = 0;
+        while (taken.has(r * 1000 + j) && tries++ < 20) j = Math.floor(Math.random() * Math.floor((len - 0.6) / 0.5));
+        if (taken.has(r * 1000 + j)) continue; taken.add(r * 1000 + j);
+        const x = -len / 2 + 0.55 + j * 0.5;
+        seats.push({ x, y: 0.07 + r * 0.45, z: -r * 0.85 + 0.12, ph: Math.random() * 6, s: Math.random() < 0.4 ? 'f' : 'm', live: null });
       }
-      mesh.castShadow = rest.castShadow = !isMobile;
-      g.add(mesh, rest);
       group.add(g);
-      const C = { g, mesh, rest, seats, cheer: 0, x: spot.x, z: spot.z };
-      setCrowd(C, 0, 0);
+      const C = { g, seats, cheer: 0, x: spot.x, z: spot.z, meshes: null };
       crowds.push(C);
       // its hit box: the stand's own footprint, turned with it
       { const D = rows * 0.85 + 0.6, ax = Math.cos(ry), az = -Math.sin(ry), bx = Math.sin(ry), bz = Math.cos(ry);
@@ -983,18 +981,74 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       if (spot) stand(spot, len, rows, roof);
     }
   }
-  function setCrowd(C, cheer, t) {
-    const mm2 = new THREE.Matrix4(), p2 = new THREE.Vector3(), s2 = new THREE.Vector3(1, 1, 1), q2 = new THREE.Quaternion();
-    C.seats.forEach(([x, y, z, ph], k) => {
-      const up = cheer * (0.25 + 0.2 * Math.max(0, Math.sin(t * 9 + ph)));
-      mm2.compose(p2.set(x, y + up, z), q2, s2.set(1, 1, 1));
-      C.mesh.setMatrixAt(k, mm2); C.rest.setMatrixAt(k, mm2);
-    });
-    C.mesh.instanceMatrix.needsUpdate = true; C.rest.instanceMatrix.needsUpdate = true;
+  // (the copies: one batch for the men, one for the women, made once the bodies are in)
+  function bakeCrowd(C) {
+    if (C.meshes || !humansReady()) return;
+    C.meshes = {};
+    for (const sx of ['m', 'f']) {
+      const list = C.seats.filter((q) => q.s === sx); if (!list.length) continue;
+      const geo = crowdShape(sx, Person).clone(), n = list.length;
+      const at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k);
+      const A = { iSkin: at(3), iTop: at(3), iBot: at(3), iHair: at(3), iCover: at(2) };
+      list.forEach((q, i) => { const L = crowdLook(sx); L.skin.toArray(A.iSkin.array, i * 3); L.top.toArray(A.iTop.array, i * 3); L.bottom.toArray(A.iBot.array, i * 3); L.hair.toArray(A.iHair.array, i * 3); A.iCover.array[i * 2] = L.cover[0]; A.iCover.array[i * 2 + 1] = L.cover[1]; q.k = i; });
+      for (const [k, a] of Object.entries(A)) geo.setAttribute(k, a);
+      const mesh = new THREE.InstancedMesh(geo, crowdMaterial(sx), n);
+      mesh.castShadow = !isMobile; mesh.receiveShadow = false; mesh.frustumCulled = false;
+      C.g.add(mesh); C.meshes[sx] = mesh;
+    }
+    setCrowd(C, 0, 0);
   }
-  function updateCrowds(dt, state, cx, cz) {
+  function setCrowd(C, cheer, t) {
+    if (!C.meshes) return;
+    const mm2 = new THREE.Matrix4(), p2 = new THREE.Vector3(), s2 = new THREE.Vector3(1, 1, 1), q2 = new THREE.Quaternion();
+    for (const q of C.seats) {
+      const mesh = C.meshes[q.s]; if (!mesh) continue;
+      if (q.live) { mesh.setMatrixAt(q.k, zero); continue; }   // (a real person sat there now)
+      const up = cheer * (0.25 + 0.2 * Math.max(0, Math.sin(t * 9 + q.ph)));
+      mesh.setMatrixAt(q.k, mm2.compose(p2.set(q.x, q.y + up, q.z), q2, s2));
+    }
+    for (const m of Object.values(C.meshes)) m.instanceMatrix.needsUpdate = true;
+  }
+  // THE NEAREST FEW, REAL: in each stand, the seats nearest the camera have real people in them
+  const fanPool = [];
+  const fanMats = { look: 'fan', suits: [new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.8 })], boot: new THREE.MeshStandardMaterial({ color: 0xeeeeee }), glove: new THREE.MeshStandardMaterial({ color: 0x333333 }) };
+  let fanClock = 0;
+  const _sw = new THREE.Vector3();
+  function updateFans(dt, cx, cz, cy) {
+    fanClock -= dt;
+    if (fanClock <= 0) {
+      fanClock = 0.6;
+      const max = isMobile ? 6 : 16, cand = [];
+      for (const C of crowds) {
+        if (!C.meshes || (C.x - cx) ** 2 + (C.z - cz) ** 2 > 90 * 90) { for (const q of C.seats) if (q.live) { q.live.seat = null; q.live.person.root.visible = false; q.live = null; } continue; }
+        C.g.updateMatrixWorld();
+        for (const q of C.seats) { _sw.set(q.x, q.y + 0.9, q.z).applyMatrix4(C.g.matrixWorld); const d = (_sw.x - cx) ** 2 + (_sw.y - cy) ** 2 + (_sw.z - cz) ** 2; if (d < 35 * 35) cand.push({ C, q, d }); }
+      }
+      cand.sort((a, b) => a.d - b.d);
+      const want = new Set(cand.slice(0, max).map((e) => e.q));
+      const touched = new Set();
+      for (const L of fanPool) if (L.seat && !want.has(L.seat)) { L.seat.live = null; touched.add(L.C); L.seat = null; L.person.root.visible = false; }
+      for (const { C, q } of cand.slice(0, max)) {
+        if (q.live) continue;
+        let L = fanPool.find((l) => !l.seat && l.person.sex === q.s);
+        if (!L) { const person = new Person(fanMats, 0); person.sex = q.s; L = { person }; fanPool.push(L); }
+        if (L.person.root.parent !== C.g) C.g.add(L.person.root);
+        L.seat = q; L.C = C; q.live = L; touched.add(C);
+        L.person.place(q.x, q.z, 0); L.person.want = 'SEAT'; L.person.root.visible = true;
+      }
+      for (const C of touched) setCrowd(C, C.cheer, time);
+    }
+    for (const L of fanPool) {
+      if (!L.seat) continue;
+      const P = L.person, q = L.seat;
+      P.want = L.C.cheer > 0.5 ? 'CHEER' : 'SEAT';
+      P.update(dt, () => q.y);
+    }
+  }
+  function updateCrowds(dt, state, cx, cz, cy) {
     const P = state.player;
     for (const C of crowds) {
+      bakeCrowd(C);
       const camNear = (C.x - cx) ** 2 + (C.z - cz) ** 2 < 300 * 300;
       const close = P && Math.hypot(P.x - C.x, P.z - C.z) < 90;
       const want = close ? 1 : 0;
@@ -1002,6 +1056,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       C.cheer += (want - C.cheer) * Math.min(1, dt * (want ? 4 : 1));
       if (camNear && (C.cheer > 0.02 || before > 0.02)) setCrowd(C, C.cheer, time);
     }
+    updateFans(dt, cx, cz, cy ?? 0);
   }
 
   // --- RACE CONTROL TOWER: on the pit building, by the line ---

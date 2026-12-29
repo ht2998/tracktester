@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 38;
+export const BUILD = 39;
 
 import * as THREE from 'three';
 
@@ -98,7 +98,18 @@ export const POSES = {
   IDLE_SCRATCH: { rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
   IDLE_STRETCH: { rate: 2.5, shL: 2.9, shR: 2.9, elL: 0.2, elR: 0.2, lean: -0.1, head: -0.2 },
 };
+// SAT IN A STAND: on the seat, feet down on the step below, hands in the lap; and what people do sitting there
+Object.assign(POSES, {
+  SEAT: { rate: 6, drop: 0.5, lean: 0.08, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 0.35, shR: 0.3, elL: 0.9, elR: 0.85, outL: -0.1, outR: -0.1 },
+  SEAT_LEAN: { rate: 3, drop: 0.5, lean: 0.5, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 0.85, shR: 0.8, elL: 1.4, elR: 1.45, head: -0.2 },
+  SEAT_CLAP: { rate: 5, drop: 0.5, lean: 0.12, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 1.1, shR: 1.1, elL: 1.4, elR: 1.4, outL: -0.45, outR: -0.45, work: 0.9 },
+  SEAT_PHONE: { rate: 3, drop: 0.5, lean: 0.15, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 0.4, shR: 0.8, elL: 0.9, elR: 2.1, outR: -0.2, head: 0.45 },
+  SEAT_BACK: { rate: 3, drop: 0.5, lean: -0.15, thL: 1.45, thR: 1.5, knL: 1.4, knR: 1.55, shL: -0.25, shR: -0.25, outL: 0.25, outR: 0.25, elL: 0.2, elR: 0.2 },
+  // up on their feet as a car comes by: arms up, cheering
+  CHEER: { rate: 6, shL: 2.7, shR: 2.6, elL: 0.35, elR: 0.45, outL: 0.35, outR: 0.3, work: 0.5, head: -0.2 },
+});
 const IDLE = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2.5], ['IDLE_SCRATCH', 1.5, 2.5], ['IDLE_STRETCH', 2, 3]];
+const IDLE_SEAT = [['SEAT_LEAN', 4, 9], ['SEAT_CLAP', 1.5, 3], ['SEAT_PHONE', 4, 10], ['SEAT_BACK', 4, 9]];
 const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'work', 'tilt', 'roll', 'lift', 'head', 'hipRoll'];
 
 const geoCache = {};
@@ -592,12 +603,13 @@ export class Person {
     if (this.follow) { const f = this.follow(); this.x = f[0]; this.z = f[1]; this.face = f[2]; speed = f[3] || 0; }
     // the pose: eased towards what he's doing, with legs walking
     // (nothing to do: every few seconds, something people do while they wait)
-    const idle = this.want === 'STAND' && !this.queue.length && !this.keyed && !this.held.length && !this.follow && (this.moving || 0) < 0.05 && !this.rag && !this.dead && !this.hurt && !this.noIdle;
+    const idle = (this.want === 'STAND' || this.want === 'SEAT') && !this.queue.length && !this.keyed && !this.held.length && !this.follow && (this.moving || 0) < 0.05 && !this.rag && !this.dead && !this.hurt && !this.noIdle;
     if (!idle) { this.idleAct = null; this.idleT = Math.max(this.idleT || 0, 2 + Math.random() * 4); }
     else if ((this.idleT = (this.idleT ?? 4) - dt) <= 0) {
       if (this.idleAct) { this.idleAct = null; this.idleT = 3 + Math.random() * 8; }
-      else { const [a, lo, hi] = IDLE[Math.floor(Math.random() * IDLE.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
+      else { const L = this.want === 'SEAT' ? IDLE_SEAT : IDLE, [a, lo, hi] = L[Math.floor(Math.random() * L.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
     }
+    if (idle && this.idleAct && !this.idleAct.startsWith(this.want === 'SEAT' ? 'SEAT_' : 'IDLE_')) this.idleAct = null;
     const P = POSES[idle && this.idleAct ? this.idleAct : this.want] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
     if (!this.keyed) for (const key of KEYS) this.p[key] += ((P[key] || 0) - this.p[key]) * k;
     const walking = speed > 0 && !this.keyed;

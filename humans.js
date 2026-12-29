@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 23;
+export const BUILD = 25;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=11')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=12')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -121,7 +121,7 @@ function prepare(s) {
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
   SH[s] = {
     D, J, idx, off,
-    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shirt: geo(A, 'sh_', false), pants: geo(A, 'pt_', false), vestGeo: geo(A, 'vs_', false),
+    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shirt: geo(A, 'sh_', false), pants: geo(A, 'pt_', false), tee: geo(A, 'tee_', false), singlet: geo(A, 'sg_', false), shorts: geo(A, 'sr_', false), skirtGeo: geo(A, 'sk_', false), vestGeo: geo(A, 'vs_', false),
     cap: geo(DATA['cap_' + s].A, '', false),
     eyes: geo(A, 'eyes_', true), brows: geo(A, 'brows_', false),
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
@@ -129,6 +129,8 @@ function prepare(s) {
     vest: [J[idx.pelvis].y + 0.08, J[idx.neck_01].y - 0.005], neck: J[idx.neck_01].y, vestPin: J[idx.spine_03].y + 0.1,
     headC: J[idx.Head].clone().add(new THREE.Vector3(0, 0.07, 0.02)),
     // (where cloth bunches: the elbows, knees, waist and ankles; where the badges go: the chest, the back)
+    coverArm: [Math.abs(J[idx.upperarm_l].x) + (Math.abs(J[idx.lowerarm_l].x) - Math.abs(J[idx.upperarm_l].x)) * 0.45, Math.abs(J[idx.upperarm_l].x) - 0.01],
+    coverLeg: J[idx.calf_l].y + 0.13, waistY: J[idx.pelvis].y + 0.05,
     creases: new THREE.Vector4(Math.abs(J[idx.lowerarm_l].x), J[idx.calf_l].y, J[idx.pelvis].y + 0.05, J[idx.foot_l].y), chestY: J[idx.spine_03].y,
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
@@ -138,10 +140,10 @@ function prepare(s) {
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
 attribute float aZone; attribute float aPuff; attribute float aSoft; attribute float aEdge; uniform vec3 uSoft; uniform float uBreath; varying float vEdge; attribute vec3 aRest; uniform float uDyn;
-uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer;
+uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer; uniform vec2 uCover;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;`;
 const CLOTH_FS = /* glsl */`
-uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge;
+uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge; uniform vec2 uCover;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;
 uniform float uPiece; uniform vec4 uCrease; uniform float uChestY; uniform sampler2D uDecal; uniform float uDecalKind; uniform vec3 uAccent;
 float clothK = 0.0; int zoneG = 0;
@@ -161,7 +163,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSoft: { value: lod === 'vest' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : lod === 'shirt' || lod === 'pants' ? 1 : 0 }, uPiece: { value: lod === 'shirt' ? 1 : lod === 'pants' ? 2 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: lod === 'vest' || lod === 'skirt' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' || lod === 'skirt' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
     uCrease: { value: S.creases }, uChestY: { value: S.chestY }, uDecal: { value: decalTex() }, uDecalKind: { value: look.decal || 0 }, uAccent: { value: look.accent || new THREE.Color(0xffffff) }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
@@ -179,7 +181,9 @@ function bodyMaterial(s, lod, look) {
         // loose clothes: out from the body; the vest further out still, over the overalls
         float puff = aPuff * 0.001;
         // (the near body, under its clothes: everything the clothes cover drawn well inside them, so no skin ever shows through)
-        if (uUnder > 0.5 && aZone > 0.5 && aZone < 3.5) puff = -0.02;
+        // (only what's covered: a spectator's bare arms below the sleeve and legs below the shorts stay as they are)
+        bool coveredV = aZone > 0.5 && aZone < 1.5 || (aZone > 1.5 && aZone < 2.5 && abs(position.x) < uCover.x) || (aZone > 2.5 && aZone < 3.5 && position.y > uCover.y);
+        if (uUnder > 0.5 && coveredV) puff = -0.02;
         // (no collar: the clothes lie flat against the neck, easing out over the shoulders and chest)
         if (aZone > 0.5 && aZone < 1.5) puff *= smoothstep(uNeckY + 0.01, uNeckY - 0.13, position.y);
         // (the hi-vis vest: its own layer, worn over the overalls; far off it's just painted on)
@@ -196,6 +200,8 @@ function bodyMaterial(s, lod, look) {
           int z = 0; float best = 0.001;
           if (vZa.x > best) { best = vZa.x; z = 1; } if (vZa.y > best) { best = vZa.y; z = 2; } if (vZa.z > best) { best = vZa.z; z = 3; }
           if (vZb.x > best) { best = vZb.x; z = 4; } if (handsC > best) { best = handsC; z = 5; }
+          // (bare skin where a spectator's sleeves and shorts stop)
+          if (uLayer < 0.5 && ((z == 2 && abs(vRestX) > uCover.x) || (z == 3 && vRestY < uCover.y))) z = 0;
           bool skin = z == 0; zoneG = z;
           if (!skin) {
             vec3 c = uCol[z];
@@ -253,7 +259,7 @@ function bodyMaterial(s, lod, look) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (clothK < -0.5) totalEmissiveRadiance += vec3(0.05);`);
   };
-  m.customProgramCacheKey = () => 'tt-human-' + (lod === 'shirt' || lod === 'pants' ? 'cloth' : lod);
+  m.customProgramCacheKey = () => 'tt-human-' + (['shirt', 'pants', 'tee', 'singlet', 'shorts'].includes(lod) ? 'cloth' : lod);
   return m;
 }
 
@@ -300,6 +306,9 @@ let region = REGION.any;
 export function setRegion(r) { region = REGION[r] || REGION.any; region = { ...region, photo: [1, 1, 1, 1, 1, 1] }; }   // (each of the six equally likely, everywhere; hair still by region)
 const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680, 0x8a3b1c];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const FAN_TOPS = [0xd8312a, 0x2a62c9, 0xf2c12e, 0x2b9a52, 0xf4f4f0, 0x15171a, 0xff7a12, 0x7c1f8f, 0x9bc4e8, 0xe68fb0, 0x6b6f2a, 0x9a9da3];
+const FAN_BOTTOMS = [0x2f4d78, 0x3b5f8f, 0x1c1d20, 0xc6b48a, 0x55606a, 0x7a6a52, 0xe8e4da];
+const FAN_SKIRTS = [0x1c1d20, 0x2f4d78, 0xd8312a, 0xf4f4f0, 0xe68fb0, 0x6b6f2a, 0xc6b48a];
 const weighted = (w) => { let t = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { t -= w[i]; if (t <= 0) return i; } return w.length - 1; };
 function hairColour(photo) {
   if (region.hair) return region.hair[weighted(region.hair.map((h) => h[1]))][0];
@@ -325,6 +334,16 @@ function outfit(p, mats) {
   o.cols = [skin.clone(), suit.clone(), suit.clone(), suit.clone(), boot, glove];
   if (look === 'crew') { o.decal = 1; o.accent = new THREE.Color(0xf2f2ee); o.cols[3] = suit.clone().multiplyScalar(0.62); }   // (team badge; trousers a darker shade)
   if (look === 'medic') { o.decal = 2; }
+  // SPECTATORS: a short-sleeved shirt or (some men) a singlet; shorts, or (some women) a skirt; trainers; bare hands
+  if (look === 'fan') {
+    const sex = p.sex, top = new THREE.Color(pick(FAN_TOPS)), bottom = new THREE.Color(pick(FAN_BOTTOMS)), shoe = new THREE.Color(pick([0xf2f2f0, 0x1a1b1e, 0x3a3f48, 0xb8b2a4]));
+    o.top = sex === 'm' && Math.random() < 0.3 ? 'singlet' : 'tee';
+    o.bottom = sex === 'f' && Math.random() < 0.4 ? 'skirt' : 'shorts';
+    o.cols = [skin.clone(), top, top.clone(), o.bottom === 'skirt' ? new THREE.Color(pick(FAN_SKIRTS)) : bottom, shoe, skin.clone()];
+    o.gloves = false; o.vest = false; o.bands = false; o.helmet = false; o.cap = Math.random() < 0.2;
+    const S = SH[sex];
+    o.cover = new THREE.Vector2(o.top === 'singlet' ? S.coverArm[1] : S.coverArm[0], o.bottom === 'skirt' ? S.waistY + 0.03 : S.coverLeg);
+  }
   if (look === 'camera') { o.cols[3] = new THREE.Color(0x2a2c30); }
   return o;
 }
@@ -353,20 +372,24 @@ export function dress(p) {
   const cloth = S.D.bones.map(() => { const b = new THREE.Bone(); rig.add(b); return b; });
   const clothSkel = new THREE.Skeleton(cloth, S.inv.map((m) => m.clone()));
   // (two pieces: the shirt, hanging over the trousers' waistband; and the trousers)
-  const shell = ['shirt', 'pants'].map((k) => {
+  const shell = (look.look === 'fan' ? [look.top, ...(look.bottom === 'skirt' ? [] : [look.bottom])] : ['shirt', 'pants']).map((k) => {
     const m = new THREE.SkinnedMesh(S[k], bodyMaterial(s, k, look));
     m.bind(clothSkel, new THREE.Matrix4()); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.visible = false;
     rig.add(m); return m;
   });
   // the hi-vis vest, over the overalls: its own piece (the clothes' chest and back, between its hem and its neck)
-  // (real cloth: hung from the shoulders, falling under its own weight, pushed about by the body; see vestCloth)
+  // (real cloth: hung from the shoulders, falling under its own weight, pushed about by the body; see vestCloth.
+  // A skirt is the same: hung from the waist, swinging round the legs)
   let vest = null;
-  if (look.vest) {
-    const g = S.vestGeo.clone();
+  const hung = look.vest ? S.vestGeo : look.bottom === 'skirt' ? S.skirtGeo : null;
+  if (hung) {
+    const g = hung.clone();
     g.setAttribute('position', g.attributes.position.clone().setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('aRest', S.vestGeo.attributes.position);
+    g.setAttribute('aRest', hung.attributes.position);
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
-    vest = new THREE.Mesh(g, bodyMaterial(s, 'vest', look));
+    vest = new THREE.Mesh(g, bodyMaterial(s, look.vest ? 'vest' : 'skirt', look));
+    vest.userData.skirt = !look.vest; vest.userData.geo = hung;
+    if (!look.vest) vest.material.side = THREE.DoubleSide;
     vest.castShadow = true; vest.frustumCulled = false; vest.visible = false;
     (p.root.parent || p.root).add(vest);
   }
@@ -557,19 +580,20 @@ function life(p, dt, t) {
 // it falls under gravity, keeps its own shape (each edge its length), and is pushed out wherever the body
 // comes into it. So it swings and settles, lifts off the chest leaning over, and only the body moves it.
 const _M = Array.from({ length: 22 }, () => new THREE.Matrix4()), _pi = new THREE.Matrix4();
-function vestEdges(S) {
-  if (S.vestE) return S.vestE;
-  const I = S.vestGeo.index.array, R = S.vestGeo.attributes.position.array, seen = new Set(), E = [];
+function clothEdges(src) {
+  if (src.userData.E) return src.userData.E;
+  const I = src.index.array, R = src.attributes.position.array, seen = new Set(), E = [];
   for (let t = 0; t < I.length; t += 3) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]], [I[t + 2], I[t]]]) {
     const k = a < b ? a * 65536 + b : b * 65536 + a; if (seen.has(k)) continue; seen.add(k);
     E.push(a, b, Math.hypot(R[a * 3] - R[b * 3], R[a * 3 + 1] - R[b * 3 + 1], R[a * 3 + 2] - R[b * 3 + 2]));
   }
-  return (S.vestE = new Float32Array(E));
+  return (src.userData.E = new Float32Array(E));
 }
 function vestCloth(p, dt) {
   const B = p.body, S = B.S, v = B.vest; if (!v || !v.parent) return;
-  const g = v.geometry, n = g.attributes.position.count, R = S.vestGeo.attributes.position.array, NR = S.vestGeo.attributes.normal.array;
-  const SI = S.vestGeo.attributes.skinIndex.array, SW = S.vestGeo.attributes.skinWeight.array;
+  const src = v.userData.geo || S.vestGeo, skirt = !!v.userData.skirt;
+  const g = v.geometry, n = g.attributes.position.count, R = src.attributes.position.array, NR = src.attributes.normal.array;
+  const SI = src.attributes.skinIndex.array, SW = src.attributes.skinWeight.array;
   // the clothes' bones, into the space the vest is drawn in
   B.rig.updateMatrixWorld(true);
   _pi.copy(v.parent.matrixWorld).invert();
@@ -591,23 +615,24 @@ function vestCloth(p, dt) {
   if (!C.on) { X.set(T); P.set(T); C.S = Float32Array.from(T); C.on = true; }
   // (the surface it lies on moves exactly as the shirt under it does: its soft tissue and breathing too, so the
   // vest can never sink into it; any smoothness in the vest's movement comes from its own weight and the air)
-  { const SO = S.vestGeo.attributes.aSoft?.array, L = B.look;
+  { const SO = src.attributes.aSoft?.array, L = B.look;
     if (SO) {
       p.root.getWorldQuaternion(_eq); _a.copy(L.softV).applyQuaternion(_eq);
       const br = (L.breath?.value || 0) * 0.007;
       for (let i = 0; i < n; i++) { const k = i * 3, sf = SO[i] / 255; if (!sf) continue;
         T[k] += (_a.x + N[k] * br) * sf; T[k + 1] += (_a.y + N[k + 1] * br + 0.004 * (L.breath?.value || 0)) * sf; T[k + 2] += (_a.z + N[k + 2] * br) * sf; } } }
   // falling: carried on by its own momentum, a little air drag, and its weight
-  const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = S.vestPin;
+  const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = skirt ? S.waistY - 0.0 : S.vestPin;
   for (let i = 0; i < n; i++) {
     const k = i * 3;
     if (R[k + 1] > pin) { X[k] = P[k] = T[k]; X[k + 1] = P[k + 1] = T[k + 1]; X[k + 2] = P[k + 2] = T[k + 2]; continue; }    // (held on the shoulders)
     for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.95; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0); }
   }
-  // (a fitted vest: drawn back to the body's shape each step, so it follows it and only sways a little)
+  // (a fitted vest: drawn back to the body's shape each step, so it follows it and only sways a little; a skirt, less)
+  const back = skirt ? 0.05 : 0.18;
   for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
-    X[k] += (T[k] - X[k]) * 0.18; X[k + 1] += (T[k + 1] - X[k + 1]) * 0.18; X[k + 2] += (T[k + 2] - X[k + 2]) * 0.18; }
-  const E = vestEdges(S);
+    X[k] += (T[k] - X[k]) * back; X[k + 1] += (T[k + 1] - X[k + 1]) * back; X[k + 2] += (T[k + 2] - X[k + 2]) * back; }
+  const E = clothEdges(src);
   for (let it = 0; it < 4; it++) {
     // keeping its shape
     for (let q = 0; q < E.length; q += 3) {
@@ -622,10 +647,23 @@ function vestCloth(p, dt) {
     for (let i = 0; i < n; i++) {
       const k = i * 3; if (R[k + 1] > pin) continue;
       let dx = X[k] - T[k], dy = X[k + 1] - T[k + 1], dz = X[k + 2] - T[k + 2];
-      const into = dx * N[k] + dy * N[k + 1] + dz * N[k + 2];
+      const into = skirt ? 0 : dx * N[k] + dy * N[k + 1] + dz * N[k + 2];
       if (into < 0) { X[k] -= N[k] * into; X[k + 1] -= N[k + 1] * into; X[k + 2] -= N[k + 2] * into; dx = X[k] - T[k]; dy = X[k + 1] - T[k + 1]; dz = X[k + 2] - T[k + 2]; }
       const far = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (far > 0.025) { const s = 0.025 / far; X[k] = T[k] + dx * s; X[k + 1] = T[k + 1] + dy * s; X[k + 2] = T[k + 2] + dz * s; }
+      const lim = skirt ? 0.14 : 0.025;
+      if (far > lim) { const s = lim / far; X[k] = T[k] + dx * s; X[k + 1] = T[k + 1] + dy * s; X[k + 2] = T[k + 2] + dz * s; }
+    }
+  }
+  // (a skirt can't go through the legs: kept outside a rounded tube round each thigh)
+  if (skirt) {
+    const I = S.idx, legs = [[I.thigh_l, I.calf_l], [I.thigh_r, I.calf_r]];
+    for (const [a, b] of legs) {
+      B.bones[a].getWorldPosition(_a).applyMatrix4(_pi); B.bones[b].getWorldPosition(_b).applyMatrix4(_pi);
+      const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x - ax, by = _b.y - ay, bz = _b.z - az, L2 = bx * bx + by * by + bz * bz || 1;
+      for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
+        const px = X[k] - ax, py = X[k + 1] - ay, pz = X[k + 2] - az, t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2));
+        const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, r = 0.1 - 0.025 * t;
+        if (d < r) { const f = (r - d) / d; X[k] += dx * f; X[k + 1] += dy * f; X[k + 2] += dz * f; } }
     }
   }
   g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true;
@@ -679,3 +717,64 @@ export function updateHumans(camera, Person, quality = 1) {
     if (lod <= 1 && B.hairU) hair(p, dt);
   }
 }
+
+// =====================================================================
+// THE FAR CROWD: the same bodies, posed once sat on a seat (feet on the step below, hands in the lap),
+// drawn all at once as copies, each in its own skin, top, shorts or skirt, shoes and hair colour. The
+// nearest few in each stand are real people instead (trackside.js swaps them over)
+// =====================================================================
+const _crowd = {};
+export function crowdShape(s, Person) {
+  if (_crowd[s]) return _crowd[s];
+  const S = SH[s]; if (!S) return null;
+  // (a stand-in, posed sat down, never added to the world or the people list)
+  const p = new Person({ look: 'fan', suits: [new THREE.MeshStandardMaterial()] }, 0); Person.all.delete(p);
+  p.want = 'SEAT'; p.noIdle = true;
+  for (let i = 0; i < 80; i++) p.update(0.05, () => 0);
+  p.body = { S, bones: S.D.bones.map(() => new THREE.Bone()) };
+  pose(p);
+  const g0 = S.lods[2], R = g0.attributes.position.array, SI = g0.attributes.skinIndex.array, SW = g0.attributes.skinWeight.array, n = g0.attributes.position.count;
+  const out = new Float32Array(n * 3), v = new THREE.Vector3(), acc = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    acc.set(0, 0, 0);
+    for (let k = 0; k < 4; k++) { const w = SW[i * 4 + k] / 255; if (!w) continue; const b = SI[i * 4 + k];
+      v.set(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]).sub(S.J[b]).applyQuaternion(D[b]).add(JP[b]); acc.addScaledVector(v, w); }
+    acc.toArray(out, i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  g.setAttribute('aRest', g0.attributes.position);
+  g.setAttribute('aZone', g0.attributes.aZone);
+  g.setIndex(g0.index); g.computeVertexNormals(); g.computeBoundingSphere();
+  return (_crowd[s] = g);
+}
+// the copies' colours: their skin, shirt, shorts or skirt, hair, and where their sleeves and legs end
+export function crowdLook(s) {
+  const S = SH[s], P = PHOTO[weighted(region.photo)];
+  const skirt = s === 'f' && Math.random() < 0.4, singlet = s === 'm' && Math.random() < 0.3;
+  return { skin: new THREE.Color(P.flat), top: new THREE.Color(pick(FAN_TOPS)), bottom: new THREE.Color(pick(skirt ? FAN_SKIRTS : FAN_BOTTOMS)),
+    hair: new THREE.Color(region.hair ? region.hair[0][0] : pick(HAIRCOL)), cover: [singlet ? S.coverArm[1] : S.coverArm[0], skirt ? S.coverLeg + 0.03 : S.coverLeg] };
+}
+export function crowdMaterial(s) {
+  const S = SH[s], hj = S.J[S.idx.Head];
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uHairY = { value: hj.y + 0.1 }; sh.uniforms.uHairZ = { value: hj.z + 0.06 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 aRest; attribute float aZone; attribute vec3 iSkin; attribute vec3 iTop; attribute vec3 iBot; attribute vec3 iHair; attribute vec2 iCover;
+      uniform float uHairY; uniform float uHairZ; varying vec3 vCrowd;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { int z = int(aZone + 0.5); vec3 c = iSkin;
+          if (z == 0 && aRest.y > uHairY && aRest.z < uHairZ) c = iHair;
+          else if (z == 1) c = iTop;
+          else if (z == 2) c = abs(aRest.x) < iCover.x ? iTop : iSkin;
+          else if (z == 3) c = aRest.y > iCover.y ? iBot : iSkin;
+          else if (z == 4) c = vec3(0.16);
+          vCrowd = c; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vCrowd;');
+  };
+  m.customProgramCacheKey = () => 'tt-crowd';
+  return m;
+}
+export const humansReady = () => !!SH.m && !!SH.f;
