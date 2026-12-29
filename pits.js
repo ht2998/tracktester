@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 39;
+export const BUILD = 40;
 
 import * as THREE from 'three';
 
@@ -105,6 +105,9 @@ Object.assign(POSES, {
   SEAT_CLAP: { rate: 5, drop: 0.5, lean: 0.12, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 1.1, shR: 1.1, elL: 1.4, elR: 1.4, outL: -0.45, outR: -0.45, work: 0.9 },
   SEAT_PHONE: { rate: 3, drop: 0.5, lean: 0.15, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 0.4, shR: 0.8, elL: 0.9, elR: 2.1, outR: -0.2, head: 0.45 },
   SEAT_BACK: { rate: 3, drop: 0.5, lean: -0.15, thL: 1.45, thR: 1.5, knL: 1.4, knR: 1.55, shL: -0.25, shR: -0.25, outL: 0.25, outR: 0.25, elL: 0.2, elR: 0.2 },
+  // a car flashing past close: a start, leaning back, arms up in front of the face (and sat down, the same)
+  FLINCH: { rate: 14, lean: -0.2, drop: 0.06, shL: 1.6, shR: 1.5, elL: 1.9, elR: 1.9, outL: -0.3, outR: -0.3, head: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
+  SEAT_FLINCH: { rate: 14, drop: 0.5, lean: -0.15, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 1.5, shR: 1.4, elL: 1.9, elR: 1.9, outL: -0.3, outR: -0.3, head: 0.3 },
   // up on their feet as a car comes by: arms up, cheering
   CHEER: { rate: 6, shL: 2.7, shR: 2.6, elL: 0.35, elR: 0.45, outL: 0.35, outR: 0.3, work: 0.5, head: -0.2 },
 });
@@ -457,6 +460,7 @@ export class Person {
       for (let it = 0; it < 6; it++) {
         for (const [a, b, L, k] of r.links) this.ragLink(P, a, b, L, k, false);
         for (const [a, b, L] of r.least) this.ragLink(P, a, b, L, 1, true);
+        this.ragLimits(P);
         for (let i = 0; i < n; i++) {
           const k = i * 3, gy = groundAt(P[k], P[k + 2]) + (i === 6 ? 0.11 : i >= 11 ? 0.05 : 0.07);
           if (P[k + 1] < gy) {
@@ -513,6 +517,32 @@ export class Person {
       r.j0 = ['torso', 'head', 'shL', 'elL', 'shR', 'elR', 'thL', 'knL', 'thR', 'knR'].filter((k) => this[k]).map((k) => [k, this[k].quaternion.clone()]);
     }
     return true;
+  }
+  // A PERSON'S JOINTS, EVEN LIMP: knees only bend backwards, elbows only forwards (neither past straight
+  // the wrong way), and the hips don't swing a leg further back, or up, than a hip can
+  ragLimits(P) {
+    const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1e-6; return [a[0] / l, a[1] / l, a[2] / l]; };
+    const lat = norm(sub(v(4), v(5))), up = norm(sub(v(1), v(0))), fwd = norm(cross(lat, up));
+    const put = (i, p) => { P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2]; };
+    // (the bent wrong way: put back half way to straight, each step, so it eases out of it)
+    const hinge = (a, b, c, axis, want) => {
+      const A = v(a), Bp = v(b), Cp = v(c), v1 = sub(Bp, A), v2 = sub(Cp, Bp);
+      const ax = typeof axis === 'function' ? axis(v1) : axis;
+      if (dot(cross(v1, v2), ax) * want >= 0) return;
+      const u = norm(v1), L2 = Math.hypot(v2[0], v2[1], v2[2]);
+      put(c, [Cp[0] + (Bp[0] + u[0] * L2 - Cp[0]) * 0.5, Cp[1] + (Bp[1] + u[1] * L2 - Cp[1]) * 0.5, Cp[2] + (Bp[2] + u[2] * L2 - Cp[2]) * 0.5]);
+    };
+    hinge(4, 11, 12, lat, 1); hinge(5, 13, 14, lat, 1);                                  // (knees)
+    hinge(2, 7, 8, (v1) => cross(v1, fwd), 1); hinge(3, 9, 10, (v1) => cross(v1, fwd), 1);   // (elbows)
+    // the hips: a leg no more than ~27 degrees behind the body, nor raised past about 120 degrees in front
+    for (const [h, k] of [[4, 11], [5, 13]]) {
+      const H = v(h), K = v(k), t = sub(K, H), L = Math.hypot(t[0], t[1], t[2]) || 1e-6; let d = norm(t);
+      const back = dot(d, fwd); if (back < -0.45) d = norm([d[0] + fwd[0] * (-0.45 - back), d[1] + fwd[1] * (-0.45 - back), d[2] + fwd[2] * (-0.45 - back)]);
+      const rise = dot(d, up); if (rise > 0.5) d = norm([d[0] - up[0] * (rise - 0.5), d[1] - up[1] * (rise - 0.5), d[2] - up[2] * (rise - 0.5)]);
+      put(k, [K[0] + (H[0] + d[0] * L - K[0]) * 0.5, K[1] + (H[1] + d[1] * L - K[1]) * 0.5, K[2] + (H[2] + d[2] * L - K[2]) * 0.5]);
+    }
   }
   // a bone between two points: pulled back to its length (or, for a joint's
   // limit, only pushed apart when they come too close)
@@ -610,7 +640,34 @@ export class Person {
       else { const L = this.want === 'SEAT' ? IDLE_SEAT : IDLE, [a, lo, hi] = L[Math.floor(Math.random() * L.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
     }
     if (idle && this.idleAct && !this.idleAct.startsWith(this.want === 'SEAT' ? 'SEAT_' : 'IDLE_')) this.idleAct = null;
-    const P = POSES[idle && this.idleAct ? this.idleAct : this.want] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
+    // REACTING TO THE CARS as anyone would: (anyone not busy) the head turns to follow one coming past; one
+    // flashing by close and fast makes them start; standing right by its path, they step back out of it
+    const car = Person.car;
+    this.flinchT = Math.max(0, (this.flinchT || 0) - dt);
+    if (car && !this.rag && !this.dead && (this.want === 'STAND' || this.want === 'SEAT' || this.want === 'CHEER') && !this.keyed && !this.held.length) {
+      if (((this._rf = (this._rf || 0) + 1) & 3) === 0 || !this._cw) {
+        this._cw = this._cw || new THREE.Vector3();
+        this.root.getWorldPosition(this._cw);
+        const dx = car.x - this._cw.x, dz = car.z - this._cw.z, d = Math.hypot(dx, dz), spd = Math.hypot(car.vx, car.vz);
+        // (watching: where the car is, in his own surroundings' terms)
+        if (spd > 4 && d < 70 && (!this.lookAt || this._lookCar)) {
+          const par = this.root.parent; const L = par ? par.worldToLocal(this._cl = (this._cl || new THREE.Vector3()).set(car.x, this._cw.y, car.z)) : { x: car.x, z: car.z };
+          this.lookAt = [L.x, L.z]; this._lookCar = true;
+        } else if (this._lookCar) { this.lookAt = null; this._lookCar = false; }
+        // (coming at him? how close it will pass)
+        const toward = spd > 1 ? -(dx * car.vx + dz * car.vz) / spd : 0, pass = spd > 1 ? Math.abs(dx * car.vz - dz * car.vx) / spd : d;
+        if (spd > 15 && d < 9 && pass < 6 && this.flinchT <= 0 && !this._flinched) { this.flinchT = 0.7; this._flinched = true; }
+        if (d > 14) this._flinched = false;
+        if (this.want === 'STAND' && !this.queue.length && spd > 6 && toward > 0 && pass < 3.5 && d < 25) {
+          const nx = -car.vz / spd, nz = car.vx / spd, side = (-dx * nx - dz * nz) >= 0 ? 1 : -1;
+          const par = this.root.parent; const to = this._cl2 = (this._cl2 || new THREE.Vector3()).set(this._cw.x + nx * side * 1.6, this._cw.y, this._cw.z + nz * side * 1.6);
+          if (par) par.worldToLocal(to);
+          this.run([{ go: [to.x, to.z], v: 2.4, sidestep: true }]);
+        }
+      }
+    }
+    const flinchPose = this.flinchT > 0 ? (this.want === 'SEAT' ? 'SEAT_FLINCH' : 'FLINCH') : null;
+    const P = POSES[flinchPose || (idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
     if (!this.keyed) for (const key of KEYS) this.p[key] += ((P[key] || 0) - this.p[key]) * k;
     const walking = speed > 0 && !this.keyed;
     this.moving += ((walking ? 1 : 0) - this.moving) * Math.min(1, dt * 8);

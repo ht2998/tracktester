@@ -33,10 +33,12 @@ import * as THREE from 'three';
 import { addCollider, canvasTexture } from './scenery.js';
 import { Person } from './pits.js';
 import { crowdShape, crowdMaterial, crowdLook, humansReady } from './humans.js';
+import { airAt } from './wake.js';
+const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 11;
+export const BUILD = 12;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -239,7 +241,9 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         if (c + 1 < W && r + 1 < H) E.push(i, i + W + 1, L(i, i + W + 1)); }
       C.E = new Float32Array(E);
     }
-    const X = C.X, P = C.P, h = Math.min(dt, 1 / 30), wx = wind?.x || 0, wz = wind?.z || 0;
+    // (the breeze, and the air a passing car drags along with it)
+    mesh.getWorldPosition(_cv); airAt(_cv.x, _cv.y, _cv.z, _fAir);
+    const X = C.X, P = C.P, h = Math.min(dt, 1 / 30), wx = (wind?.x || 0) + _fAir.x, wz = (wind?.z || 0) + _fAir.z;
     const steps = 2, s = h / steps;
     for (let st = 0; st < steps; st++) {
       for (let i = 0; i < n; i++) {

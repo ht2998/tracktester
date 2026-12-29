@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 275;
+const BUILD = 276;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6881,7 +6881,10 @@ renderer.setAnimationLoop(() => {
   if (cameraMode === 'cockpit' && heavyMode) renderPeriscope();
   // (your car, for people walking to step round: not while the crew are at it in a stop)
   { const P = heavyMode && heavyPhys ? heavyPhys : physics, busy = pits && pits.phase !== 'off';
-    PersonFigure.obstacle = busy ? null : { x: P.x, z: P.z, h: P.heading, L: heavyMode ? 3.5 : IS_F1 ? 2.5 : 1.8, W: heavyMode ? 1.7 : 0.95 }; }
+    PersonFigure.obstacle = busy ? null : { x: P.x, z: P.z, h: P.heading, L: heavyMode ? 3.5 : IS_F1 ? 2.5 : 1.8, W: heavyMode ? 1.7 : 0.95 };
+    // (and where it is and how fast it's going, for everyone watching it go by, and starting as it flashes past)
+    const sn = Math.sin(P.heading), cs = Math.cos(P.heading);
+    PersonFigure.car = { x: P.x, z: P.z, vx: sn * P.vx + cs * (P.vy || 0), vz: cs * P.vx - sn * (P.vy || 0) }; }
   runOver(dt);
   debrisHits();
   updateBleeding(dt);

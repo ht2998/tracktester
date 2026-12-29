@@ -13,10 +13,12 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { airAt } from './wake.js';
+const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 26;
+export const BUILD = 28;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -157,10 +159,12 @@ uniform float uPiece; uniform vec4 uCrease; uniform float uChestY; uniform sampl
 float clothK = 0.0; int zoneG = 0;
 uniform sampler2D uFabric;
 // the cloth's weave (a herringbone wool), laid on from three sides by the cloth's resting shape; a tile every 40 cm
+float fabricK = 1.0;      // (the detail bubble: the weave full close up, fading out by 15 m)
 vec2 fabricAt(vec3 p, vec3 n) {
+  if (fabricK < 0.01) return vec2(0.5);
   vec3 w = abs(n); w /= (w.x + w.y + w.z + 1e-4);
   vec2 a = texture2D(uFabric, p.zy * 2.5).rg, b = texture2D(uFabric, p.xz * 2.5).rg, c = texture2D(uFabric, p.xy * 2.5).rg;
-  return a * w.x + b * w.y + c * w.z;
+  return mix(vec2(0.5), a * w.x + b * w.y + c * w.z, fabricK);
 }
 // creases and bunching, as a height over the cloth (in its resting shape): rings at the inside of the elbows and
 // knees, round the waist, folds piling up at the ankles over the boots, and soft long folds everywhere
@@ -259,6 +263,7 @@ function bodyMaterial(s, lod, look) {
             // (a little unevenness in the cloth: creases, wear)
             float n = fract(sin(dot(floor(vec2(vRestX, vRestY) * 40.0), vec2(12.9898, 78.233))) * 43758.5453);
             diffuseColor.rgb = c * (0.94 + 0.08 * n);
+            fabricK = smoothstep(15.0, 5.0, length(vViewPosition));
             if (uLayer > 0.5) diffuseColor.rgb *= 0.8 + 0.4 * fabricAt(vRestP, vRestN).r;     // (the weave)
             if (clothK == 0.0) clothK = 1.0;
           } else if (uTex < 0.5) diffuseColor.rgb = uSkin; else diffuseColor.rgb *= uSkinTint;
@@ -285,7 +290,7 @@ function bodyMaterial(s, lod, look) {
 let _fabric = null;
 function fabricTex() {
   if (_fabric) return _fabric;
-  _fabric = tex('fabric.jpg', false); _fabric.wrapS = _fabric.wrapT = THREE.RepeatWrapping; _fabric.anisotropy = 8;
+  _fabric = tex('fabric.jpg?v=2', false); _fabric.wrapS = _fabric.wrapT = THREE.RepeatWrapping; _fabric.anisotropy = 8;
   return _fabric;
 }
 let _decal = null;
@@ -535,7 +540,12 @@ function pose(p) {
   }
   for (const [th, kn, t, c, f, bl] of [['thL', 'knL', 'thigh_l', 'calf_l', 'foot_l', 'ball_l'], ['thR', 'knR', 'thigh_r', 'calf_r', 'foot_r', 'ball_r']]) {
     D[I[t]].copy(Rh).multiply(p[th].quaternion);
-    D[I[c]].copy(D[I[t]]).multiply(p[kn].quaternion); D[I[f]].copy(D[I[c]]); D[I[bl]].copy(D[I[c]]);
+    D[I[c]].copy(D[I[t]]).multiply(p[kn].quaternion);
+    // THE ANKLE AND TOES: walking, the heel lands with the toes up, the foot rolls flat, and pushes off from the
+    // toes as the leg goes behind (running, landing more on the front of the foot); standing or sat, flat
+    { const mv = p.moving || 0, rk = p.runK || 0, ph = (p.phase || 0) + (th === 'thR' ? Math.PI : 0), sn = Math.sin(ph);
+      const a = mv * (-(0.24 - 0.16 * rk) * Math.max(0, sn) + (0.36 + 0.1 * rk) * Math.max(0, -Math.sin(ph - 0.5)));
+      D[I[f]].copy(D[I[c]]).multiply(_qa.setFromAxisAngle(_X, a)); D[I[bl]].copy(D[I[f]]).multiply(_qa.setFromAxisAngle(_X, -a * 0.6)); }
   }
   // each bone: its turn, relative to its parent's
   const par = S.D.parents;
@@ -550,6 +560,7 @@ function pose(p) {
   for (let i = 1; i < b.length; i++) JP[i].copy(S.off[i]).applyQuaternion(D[par[i]]).add(JP[par[i]]);
 }
 const JP = Array.from({ length: 22 }, () => new THREE.Vector3());
+const _X = new THREE.Vector3(1, 0, 0);
 // how far each of the clothes' bones may lag its body bone (radians): about the gap between cloth and body at its far end
 const LAG = { pelvis: 0.05, spine_01: 0.05, spine_02: 0.06, spine_03: 0.06, clavicle_l: 0.05, clavicle_r: 0.05, upperarm_l: 0.07, upperarm_r: 0.07,
   lowerarm_l: 0.08, lowerarm_r: 0.08, thigh_l: 0.05, thigh_r: 0.05, calf_l: 0.07, calf_r: 0.07 };
@@ -650,12 +661,15 @@ function vestCloth(p, dt) {
       const br = (L.breath?.value || 0) * 0.007;
       for (let i = 0; i < n; i++) { const k = i * 3, sf = SO[i] / 255; if (!sf) continue;
         T[k] += (_a.x + N[k] * br) * sf; T[k + 1] += (_a.y + N[k + 1] * br + 0.004 * (L.breath?.value || 0)) * sf; T[k + 2] += (_a.z + N[k + 2] * br) * sf; } } }
-  // falling: carried on by its own momentum, a little air drag, and its weight
+  // falling: carried on by its own momentum, a little air drag, and its weight; and pushed by the air moving
+  // past it (the breeze, and the air a passing car drags along)
   const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = skirt ? S.waistY - 0.0 : S.vestPin;
+  airAt(T[0], T[1], T[2], _air); _air.x += windX; _air.z += windZ;
+  const cA = (skirt ? 4 : 2) * h, ax = _air.x * h, ay = _air.y * h, az = _air.z * h;
   for (let i = 0; i < n; i++) {
     const k = i * 3;
     if (R[k + 1] > pin) { X[k] = P[k] = T[k]; X[k + 1] = P[k + 1] = T[k + 1]; X[k + 2] = P[k + 2] = T[k + 2]; continue; }    // (held on the shoulders)
-    for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.95; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0); }
+    for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.95; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0) + cA * ((c === 0 ? ax : c === 1 ? ay : az) - vel); }
   }
   // (a fitted vest: drawn back to the body's shape each step, so it follows it and only sways a little; a skirt, less)
   const back = skirt ? 0.05 : 0.18;
@@ -706,7 +720,8 @@ function hair(p, dt) {
   B.hair = B.hair || {};
   const sway = B.hairU.uSway.value.copy(spring(B.hair, _a, dt, 90, 6, 0.06));
   _tw.copy(_rq).multiply(D[I.Head]).invert();
-  sway.add(_b.set(windX, 0, windZ).multiplyScalar(0.006).clampLength(0, 0.04)).applyQuaternion(_tw);
+  airAt(_a.x, _a.y, _a.z, _air);            // (the air a passing car drags along, as well as the breeze)
+  sway.add(_b.set(windX + _air.x, _air.y, windZ + _air.z).multiplyScalar(0.006).clampLength(0, 0.05)).applyQuaternion(_tw);
 }
 
 // how near each detail level reaches; past the last, not drawn at all
