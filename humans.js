@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -93,7 +93,7 @@ function prepare(s) {
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
 attribute float aZone; attribute float aPuff;
-uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY;
+uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;`;
 const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex;
@@ -104,7 +104,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd8f22a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -116,6 +116,8 @@ function bodyMaterial(s, lod, look) {
         vRestY = position.y; vRestX = position.x;
         // under a helmet: the head drawn smaller, all of it inside the shell
         if (uHelmet > 0.5 && aZone < 0.5 && position.y > uNeckY + 0.03) transformed = uHeadC + (transformed - uHeadC) * 0.78;
+        // seen from inside (first person): the head and neck folded away to the base of the neck, so the camera, where the eyes were, looks out cleanly
+        if (uFirst > 0.5 && aZone < 0.5 && position.y > uNeckY - 0.04) transformed = vec3(0.0, uNeckY - 0.04, position.z * 0.3);
         // loose clothes: out from the body; the vest further out still, over the overalls
         float puff = aPuff * 0.001;
         // (no collar: the clothes lie flat against the neck, easing out over the shoulders and chest)
@@ -243,6 +245,24 @@ function mergeTwo(a, b) {
   idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + pa.count;
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
+}
+
+// first person (the sandbox): no head or neck to see from inside; eyes() is where the camera goes
+export function firstPerson(p, on) {
+  const B = p.body; if (!B) return false;
+  if (B.first === on) return true;
+  B.first = on;
+  for (const m of B.meshes) m.material.userData.u.uFirst.value = on ? 1 : 0;
+  for (const h of B.onHead) h.layers[on ? 'disableAll' : 'enableAll']();
+  if (on) for (const o of B.old) o.layers.disableAll();
+  return true;
+}
+const _e = new THREE.Vector3(), _eq = new THREE.Quaternion();
+export function eyes(p, out) {
+  const B = p.body; if (!B) return null;
+  const h = B.bones[B.S.idx.Head];
+  h.updateWorldMatrix(true, false);
+  return out.set(0, 0.075, 0.11).applyQuaternion(h.getWorldQuaternion(_eq)).add(h.getWorldPosition(_e));
 }
 
 // ------------------------------------------------------------ every frame: the bones from the joints, and the detail bubble

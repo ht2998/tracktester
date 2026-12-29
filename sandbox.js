@@ -13,10 +13,11 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 5;
+export const BUILD = 6;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -391,7 +392,7 @@ export class Sandbox {
   }
   leave() {
     const p = this.me; this.me = null;
-    if (p) { p.queue.length = 0; p.want = 'STAND'; if (p.head) p.head.visible = true; }
+    if (p) { p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
     document.body.classList.remove('sb-person');
@@ -430,7 +431,7 @@ export class Sandbox {
       if (j.y <= 0) { j.y = 0; j.v = 0; }
     }
     p.root.position.y += j.y;
-    if (p.head) p.head.visible = this.view !== 1;
+    if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
   }
   // the camera, while you're someone (true: it's been placed)
   cameraFrame(camera, dt) {
@@ -438,12 +439,12 @@ export class Sandbox {
     const p = this.me;
     p.root.updateMatrixWorld(true);
     // (the head: from the body as it is now, even lying on the ground)
-    if (p.head) p.head.getWorldPosition(_v); else p.root.getWorldPosition(_v).setY(_v.y + 1.6);
-    if (p.rag) _v.y += 0.1; else _v.y += 0.1;
+    // (the eyes of the new body; the old figure's head if it has none yet)
+    if (!(this.view === 1 && eyes(p, _v))) { if (p.head) p.head.getWorldPosition(_v); else p.root.getWorldPosition(_v).setY(_v.y + 1.6); _v.y += 0.1; }
     const y = this.look.yaw, pi = this.look.pitch;
     const dx = -Math.sin(y) * Math.cos(pi), dy = Math.sin(pi), dz = -Math.cos(y) * Math.cos(pi);
     if (this.view === 1) {
-      camera.position.copy(_v).addScaledVector(_w.set(dx, 0, dz), 0.12);
+      camera.position.copy(_v);
     } else {
       const want = _w.set(_v.x - dx * 3.4 + Math.cos(y) * 0.45, _v.y - dy * 3.4 + 0.35, _v.z - dz * 3.4 - Math.sin(y) * 0.45);
       const g = this.ctx.groundAt(want.x, want.z) + 0.3; if (want.y < g) want.y = g;
