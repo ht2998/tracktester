@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 36;
+export const BUILD = 38;
 
 import * as THREE from 'three';
 
@@ -91,7 +91,14 @@ export const POSES = {
   LEANIN: { rate: 7, lean: 0.55, drop: 0.12, shR: 1.45, elR: 0.25, shL: 0.6, elL: 0.6, outL: 0.3, thL: 0.25, knL: 0.3, head: 0.2 },
   // behind a TV camera, hands on its handles
   CAMERA: { shL: 1.1, shR: 1.0, elL: 0.9, elR: 1.0, outL: -0.15, outR: -0.15, lean: 0.12, head: 0.05 },
+  // STANDING ABOUT with nothing to do: arms folded, hands on hips, a look at the watch, a scratch of the head, a stretch
+  IDLE_ARMS: { rate: 3, shL: 0.5, shR: 0.55, elL: 1.9, elR: 1.85, outL: -0.35, outR: -0.35 },
+  IDLE_HIPS: { rate: 3, shL: -0.1, shR: -0.1, outL: 0.55, outR: 0.55, elL: 1.6, elR: 1.6 },
+  IDLE_WATCH: { rate: 4, shL: 0.9, elL: 1.9, outL: -0.2, head: 0.35 },
+  IDLE_SCRATCH: { rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
+  IDLE_STRETCH: { rate: 2.5, shL: 2.9, shR: 2.9, elL: 0.2, elR: 0.2, lean: -0.1, head: -0.2 },
 };
+const IDLE = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2.5], ['IDLE_SCRATCH', 1.5, 2.5], ['IDLE_STRETCH', 2, 3]];
 const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'work', 'tilt', 'roll', 'lift', 'head', 'hipRoll'];
 
 const geoCache = {};
@@ -584,19 +591,29 @@ export class Person {
     }
     if (this.follow) { const f = this.follow(); this.x = f[0]; this.z = f[1]; this.face = f[2]; speed = f[3] || 0; }
     // the pose: eased towards what he's doing, with legs walking
-    const P = POSES[this.want] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
+    // (nothing to do: every few seconds, something people do while they wait)
+    const idle = this.want === 'STAND' && !this.queue.length && !this.keyed && !this.held.length && !this.follow && (this.moving || 0) < 0.05 && !this.rag && !this.dead && !this.hurt && !this.noIdle;
+    if (!idle) { this.idleAct = null; this.idleT = Math.max(this.idleT || 0, 2 + Math.random() * 4); }
+    else if ((this.idleT = (this.idleT ?? 4) - dt) <= 0) {
+      if (this.idleAct) { this.idleAct = null; this.idleT = 3 + Math.random() * 8; }
+      else { const [a, lo, hi] = IDLE[Math.floor(Math.random() * IDLE.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
+    }
+    const P = POSES[idle && this.idleAct ? this.idleAct : this.want] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
     if (!this.keyed) for (const key of KEYS) this.p[key] += ((P[key] || 0) - this.p[key]) * k;
     const walking = speed > 0 && !this.keyed;
     this.moving += ((walking ? 1 : 0) - this.moving) * Math.min(1, dt * 8);
-    const fast = speed > 3;
+    // (walking to running, and back, blended over a moment: never a jump from one to the other)
+    this.runK = (this.runK || 0) + ((speed > 3 ? 1 : 0) - (this.runK || 0)) * Math.min(1, dt * 3.5);
+    const rk = this.runK, fast = rk > 0.5;
     // (the stride keeps time with the speed, so the feet don't slide)
     // (longer strides, fewer of them: the same speed over the ground, the feet still not sliding)
-    this.phase += dt * this.gait.cad * (fast ? Math.min(10.4, 4.8 + speed * 0.92) : this.stagger ? 3 + speed * 2.5 : Math.min(6.8, 1.76 + speed * 2.72)) * (this.back ? -1 : 1);
-    const sw = Math.sin(this.phase) * this.moving * (fast ? 1.0 : 0.53);
+    const walkRate = this.stagger ? 3 + speed * 2.5 : Math.min(6.8, 1.76 + speed * 2.72), runRate = Math.min(10.4, 4.8 + speed * 0.92);
+    this.phase += dt * this.gait.cad * (walkRate + (runRate - walkRate) * rk) * (this.back ? -1 : 1);
+    const sw = Math.sin(this.phase) * this.moving * (0.53 + 0.47 * rk);
     const p = this.p, carrying = this.held.length > 0;
     if (!speed) { this.panic = false; this.stagger = false; }
-    const runLean = fast ? (this.panic ? 0.2 : 0.16) : this.stagger ? 0.25 : 0;
-    this.hips.position.y = 0.95 - p.drop * (1 - this.moving) + Math.abs(Math.cos(this.phase)) * (fast ? 0.05 : 0.025) * this.moving;
+    const runLean = (this.panic ? 0.2 : 0.16) * rk + (this.stagger ? 0.25 : 0) * (1 - rk);
+    this.hips.position.y = 0.95 - p.drop * (1 - this.moving) + Math.abs(Math.cos(this.phase)) * (0.025 + 0.025 * rk) * this.moving;
     this.torso.rotation.x = p.lean * (1 - this.moving * 0.6) + runLean;
     const wob = p.work ? Math.sin(this.t * 22) * 0.12 * p.work : 0;
     // arms: while walking or running (hands free), they come down from the
@@ -618,8 +635,8 @@ export class Person {
     // through, a push off the toes; arms pumping hard and opposite, elbows
     // at a right angle, hands from the hip to the chin; up on the balls of
     // the feet with both off the ground between strides
-    if (fast && !carrying) {
-      const M = this.moving, ph = this.phase, G = this.gait;
+    if (rk > 0.01 && !carrying) {
+      const M = this.moving * rk, ph = this.phase, G = this.gait;
       const leg = (thigh, knee, f) => {
         thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.24 + 0.9 * G.knee * Math.sin(f)) * M;             // (a longer stride: forward to about 1.15, back to -0.65)
         knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.45 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
@@ -632,8 +649,8 @@ export class Person {
       };
       arm(this.shL, this.elL, ph + Math.PI, 1); arm(this.shR, this.elR, ph, -1);
       // (the bounce: up in the air between strides, down hard on each foot)
-      this.hips.position.y = 0.95 + (Math.abs(Math.sin(ph)) * 0.035 * G.bob - 0.025) * M;
-      this.torso.rotation.x = 0.16 + G.lean + Math.sin(ph * 2) * 0.012;
+      this.hips.position.y += (0.95 + (Math.abs(Math.sin(ph)) * 0.035 * G.bob - 0.025) * this.moving - this.hips.position.y) * rk;
+      this.torso.rotation.x += (0.16 + G.lean + Math.sin(ph * 2) * 0.012 - this.torso.rotation.x) * rk;
       this.hips.rotation.y = Math.sin(ph) * 0.06 * M;                // (hips and shoulders counter-rotating, a little)
     } else this.hips.rotation.y = 0;
     this.root.position.set(this.x, groundAt(this.x, this.z) + lift + p.lift, this.z);
@@ -658,13 +675,12 @@ export class Person {
     // that side, the pelvis tips, the shoulders roll the other way), a bob with every stride, and the
     // faster he goes the further forward he leans into it; more of all of it running than walking
     if (this.moving > 0.02 && !this.stagger && !this.keyed && !this.rag) {
-      const M = this.moving, ph = this.phase, run = fast ? 1 : 0;
+      const M = this.moving, ph = this.phase, run = rk;
       const stance = -Math.sin(ph);                                  // (+: his weight's on the left foot)
       this.hips.position.x = stance * (0.012 + 0.016 * run) * M;
       this.swayZ = -stance * (0.025 + 0.03 * run) * M;
       this.torso.rotation.z += stance * (0.03 + 0.04 * run) * M;
-      if (fast) this.torso.rotation.x += Math.min(0.22, Math.max(0, speed - 4) * 0.09) * M;   // (sprinting: well forward)
-      else this.torso.rotation.x += Math.min(0.05, speed * 0.025) * M;
+      this.torso.rotation.x += (Math.min(0.22, Math.max(0, speed - 4) * 0.09) * rk + Math.min(0.05, speed * 0.025) * (1 - rk)) * M;   // (sprinting: well forward)
     } else if (!this.rag) { this.hips.position.x *= 0.85; this.swayZ = (this.swayZ || 0) * 0.85; }
     // STANDING AT EASE: the weight on one leg (that hip a touch out, the other knee soft), arms hanging loose
     // with the elbows a little bent, a slow sway; now and then the weight shifts to the other leg

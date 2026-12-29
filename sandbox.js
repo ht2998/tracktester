@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -48,10 +48,10 @@ export class Sandbox {
     // the jump: a crouch to spring from (arms swung back), the push up (arms thrown up, body stretched),
     // in the air (knees tucked, arms out for balance), the landing (crouching into it)
     if (P && !P.SB_JPREP) Object.assign(P, {
-      SB_JPREP: { rate: 18, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
-      SB_JUP: { rate: 20, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
-      SB_JAIR: { rate: 8, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
-      SB_JLAND: { rate: 22, drop: 0.24, lean: 0.4, thL: 0.8, thR: 0.75, knL: 1.3, knR: 1.25, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
+      SB_JPREP: { rate: 11, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
+      SB_JUP: { rate: 10, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
+      SB_JAIR: { rate: 6, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
+      SB_JLAND: { rate: 12, drop: 0.24, lean: 0.4, thL: 0.8, thR: 0.75, knL: 1.3, knR: 1.25, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
     });
     if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.36, lean: 0.38, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.65, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.25 };
   }

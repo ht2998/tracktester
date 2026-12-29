@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -283,12 +283,12 @@ function decalTex() {
 // SKIN: the six phototypes (I very fair, burns easily; VI deeply pigmented): which picture, a tint over it
 // (near), and a flat colour (far)
 const PHOTO = [
-  { tex: 'light', tint: [1.42, 1.32, 1.28], flat: 0xf2d8c4 },     // (the 'light' picture is itself a light tan: the fair types lifted well above it)
-  { tex: 'light', tint: [1.25, 1.17, 1.1], flat: 0xe8c3a4 },
-  { tex: 'light', tint: [1.05, 0.98, 0.9], flat: 0xd2a27c },
-  { tex: 'dark', tint: [1.35, 1.25, 1.15], flat: 0xa8754f },
-  { tex: 'dark', tint: [1.0, 1.0, 1.0], flat: 0x7a4e33 },
-  { tex: 'dark', tint: [0.7, 0.68, 0.68], flat: 0x4c2f20 },
+  { tex: 'light', tint: [1.75, 1.62, 1.55], flat: 0xf6e0cf },     // (the 'light' picture is itself a tan, and the lighting darkens it: the fair types lifted well above it)
+  { tex: 'light', tint: [1.52, 1.4, 1.3], flat: 0xeccbb0 },
+  { tex: 'light', tint: [1.28, 1.17, 1.05], flat: 0xd9ad87 },
+  { tex: 'dark', tint: [1.6, 1.45, 1.3], flat: 0xb07e58 },
+  { tex: 'dark', tint: [1.2, 1.12, 1.05], flat: 0x87583a },
+  { tex: 'dark', tint: [0.85, 0.8, 0.78], flat: 0x55362a },
 ];
 // who turns up where: the local mix at each circuit; the test area anyone at all
 const REGION = {
@@ -297,7 +297,7 @@ const REGION = {
   any: { photo: [1, 1, 1, 1, 1, 1], hair: null },
 };
 let region = REGION.any;
-export function setRegion(r) { region = REGION[r] || REGION.any; }
+export function setRegion(r) { region = REGION[r] || REGION.any; region = { ...region, photo: [1, 1, 1, 1, 1, 1] }; }   // (each of the six equally likely, everywhere; hair still by region)
 const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680, 0x8a3b1c];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const weighted = (w) => { let t = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { t -= w[i]; if (t <= 0) return i; } return w.length - 1; };
@@ -535,7 +535,7 @@ function clothes(p, dt) {
   p.root.getWorldPosition(_a); _a.add(_b.copy(p.hips.position).applyQuaternion(_rq));
   B.soft = B.soft || {};
   const off = spring(B.soft, _a, dt, 220, 9, 0.03);
-  B.look.softV.copy(off).multiplyScalar(0.38).applyQuaternion(_ri);   // (a little: firm, not wobbly)
+  B.look.softV.copy(off).multiplyScalar(0.57).applyQuaternion(_ri);   // (a little: firm, not wobbly)
 }
 // breathing (slow standing still, faster on the move, fast after running) and blinking
 function life(p, dt, t) {
