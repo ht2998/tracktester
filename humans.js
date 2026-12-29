@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -89,6 +89,20 @@ function helmetOn(head, S, col) {
   return { levels: [out, [loS, loV], [farS]] };
 }
 
+// the eyes as two, each moved to turn about its own middle (so they can look about inside the head)
+function splitEyes(g) {
+  const P = g.attributes.position.array, I = g.index.array, out = [];
+  for (const side of [1, -1]) {
+    const keep = []; for (let t = 0; t < I.length; t += 3) if (Math.sign(P[I[t] * 3] || 1e-6) === side) keep.push(I[t], I[t + 1], I[t + 2]);
+    const e = g.clone(); e.setIndex(keep);
+    let n = 0; const c = new THREE.Vector3();
+    for (const i of new Set(keep)) { c.x += P[i * 3]; c.y += P[i * 3 + 1]; c.z += P[i * 3 + 2]; n++; }
+    c.divideScalar(Math.max(1, n)); e.translate(-c.x, -c.y, -c.z);
+    out.push({ g: e, at: c });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ shared shapes and pictures
 const SH = { m: null, f: null };
 const TEX = {};
@@ -133,7 +147,7 @@ function prepare(s) {
       R.setAttribute('position', new THREE.BufferAttribute(P, 3)); R.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
       const I = R.index.array.slice(); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } R.setIndex(new THREE.BufferAttribute(I, 1));
       return [L, R]; }),
-    eyes: geo(A, 'eyes_', true), brows: geo(A, 'brows_', false),
+    eyes: geo(A, 'eyes_', true), eyePair: splitEyes(geo(A, 'eyes_', true)), brows: geo(A, 'brows_', false),
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
     // (where the clothes' vest sits, and the reflective bands, measured on this body)
     vest: [J[idx.pelvis].y + 0.08, J[idx.neck_01].y - 0.005], neck: J[idx.neck_01].y, vestPin: J[idx.spine_03].y + 0.1,
@@ -141,6 +155,7 @@ function prepare(s) {
     // (where cloth bunches: the elbows, knees, waist and ankles; where the badges go: the chest, the back)
     coverArm: [Math.abs(J[idx.upperarm_l].x) + (Math.abs(J[idx.lowerarm_l].x) - Math.abs(J[idx.upperarm_l].x)) * 0.45, Math.abs(J[idx.upperarm_l].x) - 0.01],
     coverLeg: J[idx.calf_l].y + 0.13, waistY: J[idx.pelvis].y + 0.05,
+    hipX: (() => { const P = A.l0_pos, Z = A.l0_z, wy = J[idx.pelvis].y + 0.05; let m = 0; for (let i = 0; i < Z.length; i++) if (Z[i] === 1 && Math.abs(P[i * 3 + 1] - wy) < 0.03) m = Math.max(m, Math.abs(P[i * 3])); return m || 0.16; })() + 0.03,
     creases: new THREE.Vector4(Math.abs(J[idx.lowerarm_l].x), J[idx.calf_l].y, J[idx.pelvis].y + 0.05, J[idx.foot_l].y), chestY: J[idx.spine_03].y,
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
@@ -155,7 +170,7 @@ varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; 
 const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge; uniform vec2 uCover;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;
-uniform float uPiece; uniform vec4 uCrease; uniform float uChestY; uniform sampler2D uDecal; uniform float uDecalKind; uniform vec3 uAccent;
+uniform float uPiece; uniform vec4 uCrease; uniform vec4 uBendL; uniform vec4 uBendR; uniform float uChestY; uniform sampler2D uDecal; uniform float uDecalKind; uniform vec3 uAccent;
 float clothK = 0.0; int zoneG = 0;
 uniform sampler2D uFabric;
 // the cloth's weave (a herringbone wool), laid on from three sides by the cloth's resting shape; a tile every 40 cm
@@ -169,9 +184,15 @@ vec2 fabricAt(vec3 p, vec3 n) {
 // creases and bunching, as a height over the cloth (in its resting shape): rings at the inside of the elbows and
 // knees, round the waist, folds piling up at the ankles over the boots, and soft long folds everywhere
 float creaseH(vec3 p, int z) {
+  // (how bent each joint is, on this side: elbow, knee, hip, shoulder; 0 straight, 1 fully. The creases there
+  // deepen as it bends and smooth out as it straightens)
+  vec4 bd = p.x > 0.0 ? uBendL : uBendR;
   float h = (sin(p.y * 35.0 + p.x * 12.0 + p.z * 9.0) * 0.25 + sin(p.x * 28.0 - p.y * 15.0) * 0.15);
-  if (z == 2) h += smoothstep(0.07, 0.0, abs(abs(p.x) - uCrease.x)) * sin(abs(p.x) * 220.0 + p.y * 30.0) * 0.6;
-  if (z == 3) { h += smoothstep(0.08, 0.0, abs(p.y - uCrease.y)) * sin(p.y * 190.0 + p.x * 40.0) * 0.6;
+  if (z == 2) { h += smoothstep(0.07, 0.0, abs(abs(p.x) - uCrease.x)) * sin(abs(p.x) * 220.0 + p.y * 30.0) * (0.25 + 1.2 * bd.x);
+                h += smoothstep(0.06, 0.0, abs(abs(p.x) - uCrease.x * 0.55)) * sin(abs(p.x) * 160.0 + p.z * 40.0) * 0.8 * bd.w; }
+  if (z == 1) h += smoothstep(0.08, 0.0, abs(p.y - uCrease.z + 0.04)) * sin(p.y * 210.0 + p.x * 30.0) * 0.9 * bd.z;
+  if (z == 3) { h += smoothstep(0.08, 0.0, abs(p.y - uCrease.y)) * sin(p.y * 190.0 + p.x * 40.0) * (0.25 + 1.2 * bd.y);
+                h += smoothstep(0.1, 0.0, abs(p.y - uCrease.z + 0.08)) * sin(p.y * 170.0 + p.z * 25.0) * 0.8 * bd.z;
                 h += smoothstep(uCrease.w + 0.2, uCrease.w + 0.02, p.y) * sin(p.y * 140.0 + p.z * 30.0 + p.x * 20.0) * 0.8; }
   if (z == 1) h += smoothstep(0.06, 0.0, abs(p.y - uCrease.z)) * sin(p.y * 170.0 + p.x * 25.0) * 0.5;
   return h * 0.0035;
@@ -182,7 +203,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: lod === 'vest' || lod === 'skirt' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' || lod === 'skirt' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uBendL: { value: look.bendL }, uBendR: { value: look.bendR }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: lod === 'vest' || lod === 'skirt' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' || lod === 'skirt' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
     uCrease: { value: S.creases }, uChestY: { value: S.chestY }, uDecal: { value: decalTex() }, uDecalKind: { value: look.decal || 0 }, uAccent: { value: look.accent || new THREE.Color(0xffffff) }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
@@ -356,7 +377,7 @@ function outfit(p, mats) {
   const glove = (mats.glove?.color || new THREE.Color(0x222222)).clone();
   const photo = weighted(region.photo), P = PHOTO[photo];
   const dark = P.tex === 'dark', skin = new THREE.Color(P.flat);
-  const o = { breath: { value: 0 }, breathPh: Math.random() * 6.28, blinkAt: 1 + Math.random() * 4, softV: new THREE.Vector3(), tint: new THREE.Vector3(...P.tint), photo, look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
+  const o = { bendL: new THREE.Vector4(), bendR: new THREE.Vector4(), breath: { value: 0 }, breathPh: Math.random() * 6.28, blinkAt: 1 + Math.random() * 4, softV: new THREE.Vector3(), tint: new THREE.Vector3(...P.tint), photo, look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
     helmet: look === 'crew' || look === 'driver', cap: (look === 'marshal' && Math.random() < 0.55) || look === 'camera' };
   // overalls, long sleeves and long trousers all in the suit; boots; gloves (or bare hands)
   o.cols = [skin.clone(), suit.clone(), suit.clone(), suit.clone(), boot, glove];
@@ -431,7 +452,8 @@ export function dress(p) {
   const head = bones[S.idx.Head], onHead = [];
   const hairCol = new THREE.Color(hairColour(look.photo));
   if (!look.helmet) {
-    const eyes = new THREE.Mesh(S.eyes, eyeMat(look)); head.add(eyes); onHead.push(eyes);
+    const em = eyeMat(look);
+    look.eyeMeshes = S.eyePair.map(({ g, at }) => { const e = new THREE.Mesh(g, em); e.position.copy(at); head.add(e); onHead.push(e); return e; });
     const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
   }
   const hairU = { uSway: { value: new THREE.Vector3() } };
@@ -445,8 +467,10 @@ export function dress(p) {
   // the pit crew's helmet, in place of the head, in their helmet colour
   // (shown at every distance: under it there's no head)
   const helmet = look.helmet ? helmetOn(head, S, mats.helmet?.color || new THREE.Color(0xf2f2f2)) : null;
-  p.body = { feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
+  const bodyObj = { feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
+  p.body = bodyObj;
+  if (look.look === 'marshal') addRadio(p);
 }
 // the eyes, and the lids over them: blinking every few seconds (the eye drawn in his skin's colour for a moment)
 function eyeMat(look) {
@@ -600,9 +624,15 @@ function clothes(p, dt) {
   const off = spring(B.soft, _a, dt, 220, 9, 0.03);
   B.look.softV.copy(off).multiplyScalar(0.57).applyQuaternion(_ri);   // (a little: firm, not wobbly)
 }
-// breathing (slow standing still, faster on the move, fast after running) and blinking
+// breathing (slow standing still, faster on the move, fast after running) and blinking; how bent the joints
+// are (for the clothes' creases); where the eyes look
 function life(p, dt, t) {
   const L = p.body.look;
+  const cl = (v) => Math.max(0, Math.min(1, v));
+  L.bendL.set(cl(-p.elL.rotation.x / 2), cl(p.knL.rotation.x / 2), cl(-p.thL.rotation.x / 1.5), cl(Math.abs(p.shL.rotation.x) / 2.5 + Math.abs(p.shL.rotation.z) / 2));
+  L.bendR.set(cl(-p.elR.rotation.x / 2), cl(p.knR.rotation.x / 2), cl(-p.thR.rotation.x / 1.5), cl(Math.abs(p.shR.rotation.x) / 2.5 + Math.abs(p.shR.rotation.z) / 2));
+  if (L.eyeMeshes) for (const e of L.eyeMeshes) e.rotation.set(-(p.eyeP || 0), p.eyeY || 0, 0);
+  if (p.body.radio) radioSwing(p, dt);
   // one breath: in (smoothly, a third of it), out (slower), then a pause before the next. About every 4.5 s at rest,
   // quicker moving about, quick when panicking
   const rate = 0.22 + 0.3 * Math.min(1, p.moving || 0) + (p.panic ? 0.4 : 0);
@@ -752,6 +782,7 @@ export function updateHumans(camera, Person, quality = 1) {
       if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; if (B.vc) B.vc.on = false; }
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
       for (const f of B.feet || []) f.visible = lod === 0 || lod === 1;
+      if (B.radio) { B.radio.mesh.visible = lod === 0; if (lod === 0) B.radio.bob = null; }
       for (const m of B.meshes) m.material.userData.u.uShoes.value = lod <= 1 ? 1 : 0;
       B.lod = lod;
     }
@@ -824,3 +855,51 @@ export function crowdMaterial(s) {
   return m;
 }
 export const humansReady = () => !!SH.m && !!SH.f;
+
+// =====================================================================
+// THE MARSHALS' WALKIE-TALKIE: clipped to the belt on the right hip, hanging from the clip: a rigid block
+// on a hinge, swinging as they move (left behind as they set off, swinging on as they stop, bouncing as they
+// run) and in the wind, settling under its own weight, never swinging into the body
+// =====================================================================
+let RADIO = null;
+function radioGeo() {
+  if (RADIO) return RADIO;
+  const body = new THREE.BoxGeometry(0.058, 0.12, 0.032).translate(0, -0.07, 0);
+  const ant = new THREE.CylinderGeometry(0.006, 0.007, 0.07, 6).translate(0.018, -0.005 + 0.035, 0);
+  const knob = new THREE.CylinderGeometry(0.008, 0.008, 0.014, 8).translate(-0.016, -0.004, 0);
+  return (RADIO = [body, ant, knob].map((g) => g.toNonIndexed()).reduce((a, b) => {
+    const m = new THREE.BufferGeometry(), A = a.attributes, Bt = b.attributes;
+    for (const k of ['position', 'normal']) { const arr = new Float32Array(A[k].array.length + Bt[k].array.length); arr.set(A[k].array); arr.set(Bt[k].array, A[k].array.length); m.setAttribute(k, new THREE.BufferAttribute(arr, 3)); }
+    return m; }));
+}
+export function addRadio(p) {
+  const B = p.body, S = B.S;
+  const mesh = new THREE.Mesh(radioGeo(), new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.5, metalness: 0.2 }));
+  mesh.castShadow = true; mesh.visible = false;
+  (p.root.parent || p.root).add(mesh);
+  // (the clip: on the belt, at the right hip, just outside the overalls; in the hips' own frame)
+  B.radio = { mesh, clip: new THREE.Vector3(-(S.hipX + 0.035), S.waistY - S.J[0].y, S.J[0].z + 0.02), bob: null, prev: null };
+}
+const _rp = new THREE.Vector3(), _rq = new THREE.Quaternion(), _rx = new THREE.Vector3(), _ry = new THREE.Vector3(), _rz = new THREE.Vector3(), _rm = new THREE.Matrix4();
+function radioSwing(p, dt) {
+  const R = p.body.radio, m = R.mesh, par = m.parent; if (!par) return;
+  // where the clip is now (the clothes' hip bone, into the space the radio's drawn in)
+  const hb = p.body.cloth[0]; hb.updateWorldMatrix(true, false);
+  _rp.copy(R.clip).applyMatrix4(hb.matrixWorld); par.worldToLocal(_rp);
+  hb.getWorldQuaternion(_rq);
+  const out = _rx.set(-1, 0, 0).applyQuaternion(_rq);          // (outwards from his right hip)
+  if (!R.bob) { R.bob = _rp.clone().add(new THREE.Vector3(0, -0.07, 0)); R.prev = R.bob.clone(); }
+  const h = Math.min(dt, 1 / 30), L = 0.07;
+  // swinging on: its own momentum, its weight, the air
+  airAt(_rp.x, _rp.y, _rp.z, _air);
+  const v = _ry.copy(R.bob).sub(R.prev).multiplyScalar(0.96);
+  R.prev.copy(R.bob);
+  R.bob.add(v).add(_rz.set((_air.x + windX) * 0.02 * h, -9.81 * h * h, (_air.z + windZ) * 0.02 * h));
+  // on its hinge: always its length from the clip, and never into his hip
+  _ry.copy(R.bob).sub(_rp); const into = _ry.dot(out); if (into < 0.004) _ry.addScaledVector(out, 0.004 - into);
+  _ry.setLength(L); R.bob.copy(_rp).add(_ry);
+  // the block hangs along clip -> bob, its face turned out from the hip
+  _ry.multiplyScalar(-1 / L);
+  _rz.copy(out).addScaledVector(_ry, -out.dot(_ry)).normalize(); _rx.crossVectors(_ry, _rz);
+  m.quaternion.setFromRotationMatrix(_rm.makeBasis(_rx, _ry, _rz)); m.position.copy(_rp);
+}

@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 40;
+export const BUILD = 41;
 
 import * as THREE from 'three';
 
@@ -689,7 +689,7 @@ export class Person {
     // pose and swing forward and back, elbows bent more the faster he goes
     const free = carrying ? 0 : this.moving;
     const armSw = carrying ? 0 : sw * (fast ? 1.1 : 0.9);
-    const bend = fast ? 1.45 : 0.35;
+    const bend = fast ? 1.45 : 0.28;      // (strolling: arms loose, elbows only a little bent)
     // (each arm swings with the opposite leg: left leg forward, right arm forward)
     this.shL.rotation.set(-(p.shL * (1 - free) - armSw + wob), 0, p.outL * (1 - free) + 0.08 * free);
     this.shR.rotation.set(-(p.shR * (1 - free) + armSw - wob), 0, -p.outR * (1 - free) - 0.08 * free);
@@ -722,10 +722,12 @@ export class Person {
       this.torso.rotation.x += (0.16 + G.lean + Math.sin(ph * 2) * 0.012 - this.torso.rotation.x) * rk;
       this.hips.rotation.y = Math.sin(ph) * 0.06 * M;                // (hips and shoulders counter-rotating, a little)
     } else this.hips.rotation.y = 0;
+    // A STROLL: the hips turning a little with each step, the shoulders the other way, the head steady over them
+    if (this.moving > 0.01 && !this.keyed) { const w = this.moving * (1 - (this.runK || 0)); this.hips.rotation.y += Math.sin(this.phase) * 0.08 * w; this._strollT = -Math.sin(this.phase) * 0.06 * w; } else this._strollT = 0;
     this.root.position.set(this.x, groundAt(this.x, this.z) + lift + p.lift, this.z);
     this.root.rotation.set(p.tilt, this.face, p.roll + (this.stagger ? Math.sin(this.t * 2.3) * 0.12 : 0), 'YXZ');
     // (in a panic: hunched, the body twisting with each stride, looking about)
-    this.torso.rotation.y = 0;
+    this.torso.rotation.y = this._strollT || 0;
     // stumbling: bent over, arms out wide for balance and grabbing at the
     // air, the knees buckling now and then, his head hanging and lolling
     this.stagK = (this.stagK || 0) + ((this.stagger ? 1 : 0) - (this.stagK || 0)) * Math.min(1, dt * 4);
@@ -819,8 +821,22 @@ export class Person {
     let hy = 0;
     if (this.lookAt) { const a2 = Math.atan2(this.lookAt[0] - this.x, this.lookAt[1] - this.z) - this.face - this.torso.rotation.y; hy = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(a2), Math.cos(a2)))); }
     else if (this.panic) hy = Math.sin(this.t * 1.3) * 0.15;
+    else {
+      // LOOKING ABOUT, relaxed: every few seconds a glance somewhere else (the eyes go first, the head follows
+      // more slowly), mostly ahead; a little up or down now and then
+      if ((this.lookT = (this.lookT ?? Math.random() * 3) - dt) <= 0) {
+        this.lookT = 2 + Math.random() * 5;
+        this.lookY = Math.random() < 0.4 ? 0 : (Math.random() - 0.5) * (this.moving > 0.3 ? 0.9 : 1.7);
+        this.lookP = (Math.random() - 0.5) * 0.3;
+      }
+      hy = this.lookY || 0;
+    }
+    // (the eyes: ahead of the head to where it's going, up to ~20 degrees; humans.js turns them)
+    const headRate = this.lookAt ? 8 : 2.2;
+    this.eyeY = Math.max(-0.35, Math.min(0.35, hy - this.head.rotation.y));
+    this.eyeP = (this.lookP || 0) * 0.6;
     const S2 = this.stagK || 0;
-    this.head.rotation.set((p.head || 0) - (fast ? 0.12 : 0) * this.moving - (0.35 + 0.15 * Math.sin(this.t * 1.7)) * S2, this.head.rotation.y + (hy - this.head.rotation.y) * Math.min(1, dt * 8), Math.sin(this.t * 1.3) * 0.2 * S2);
+    this.head.rotation.set((p.head || 0) + (this.lookAt ? 0 : (this.lookP || 0) * 0.5) - (fast ? 0.12 : 0) * this.moving - (0.35 + 0.15 * Math.sin(this.t * 1.7)) * S2, this.head.rotation.y + (hy - this.head.rotation.y) * Math.min(1, dt * headRate), Math.sin(this.t * 1.3) * 0.2 * S2);
   }
 }
 

@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 11;
+export const BUILD = 12;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -149,7 +149,7 @@ export class Sandbox {
     this.duckBtn = pb('Crouch', (b) => { this.crouch = !this.crouch; if (this.crouch) this.runOn = false; lit(b, this.crouch); lit(this.runBtn, this.runOn); });
     this.viewBtn = pb('1st', (b) => { this.view = this.view === 1 ? 3 : 1; b.textContent = this.view === 1 ? '3rd' : '1st'; });
     const jump = pb('Jump', () => this.press('Space', true), true); jump.style.gridRow = 'span 2';
-    for (const b of [this.viewBtn, jump, this.runBtn, this.duckBtn]) this.pad.appendChild(b);
+    for (const b of [this.viewBtn, jump, this.duckBtn]) this.pad.appendChild(b);   // (no Run: push the stick all the way to run)
     this.padLit = () => { lit(this.runBtn, this.runOn); lit(this.duckBtn, this.crouch); this.viewBtn.textContent = this.view === 1 ? '3rd' : '1st'; };
     document.body.appendChild(this.pad);
     for (const el of [this.joyL.base, this.joyR.base]) el.dataset.sb = '1';
@@ -404,12 +404,12 @@ export class Sandbox {
     if (ent.kind === 'person') {
       const p = ent.p; if (p === this.me) this.leave();
       if (!this.people.includes(p)) { p.root.visible = false; return; }      // (one of the game's own: hidden, not torn out of its job)
-      p.root.removeFromParent(); p.body?.vest?.removeFromParent(); this.ctx.Person.all.delete(p); this.people = this.people.filter((x) => x !== p);
+      p.root.removeFromParent(); p.body?.vest?.removeFromParent(); p.body?.radio?.mesh.removeFromParent(); this.ctx.Person.all.delete(p); this.people = this.people.filter((x) => x !== p);
     } else if (ent.kind === 'prop') { ent.q.mesh.removeFromParent(); this.props = this.props.filter((x) => x !== ent.q); }
   }
   clear() {
     if (this.me) this.leave();
-    for (const p of this.people) { p.root.removeFromParent(); p.body?.vest?.removeFromParent(); this.ctx.Person.all.delete(p); }
+    for (const p of this.people) { p.root.removeFromParent(); p.body?.vest?.removeFromParent(); p.body?.radio?.mesh.removeFromParent(); this.ctx.Person.all.delete(p); }
     for (const q of this.props) q.mesh.removeFromParent();
     this.people = []; this.props = [];
   }
@@ -470,7 +470,7 @@ export class Sandbox {
     const k = this.keys, J = this.joyL;
     if (J && (Math.abs(J.x) > 0.12 || Math.abs(J.y) > 0.12)) {
       const m = Math.min(1, Math.hypot(J.x, J.y));
-      return { fwd: -J.y, side: J.x, run: (this.runOn || m > 0.95) && -J.y > 0.3, mag: m };
+      return { fwd: -J.y, side: J.x, run: m > 0.92 && -J.y > 0.3, mag: m };
     }
     const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     return { fwd, side, run: (k.has('ShiftLeft') || this.runOn) && fwd > 0, mag: 1 };
