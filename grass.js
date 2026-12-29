@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -506,9 +506,10 @@ export class GrassField {
     this.far = far;
     // The rings: dense bent cards close by, then one or two rings of plain cards
     const s0 = 1 / Math.sqrt(density * 2.2);
-    const rings = [{ s: s0, R: near + 1, segs: 2, wide: 1 }];
-    if (far <= 60) rings.push({ s: s0 * 2.2, R: far, segs: 1, wide: 1.35 });
-    else rings.push({ s: s0 * 2.2, R: Math.min(40, far * 0.4), segs: 1, wide: 1.35 }, { s: s0 * 5, R: far, segs: 1, wide: 1.8 });
+    // (the lush ring: about 24 m across, fully thick for the middle 17 m, three to four car lengths)
+    const rings = [{ s: s0, R: near * 1.5, segs: 2, wide: 1 }];
+    if (far <= 60) rings.push({ s: s0 * 2, R: far, segs: 1, wide: 1.3 });
+    else rings.push({ s: s0 * 2, R: Math.min(40, far * 0.4), segs: 1, wide: 1.3 }, { s: s0 * 5, R: far, segs: 1, wide: 1.8 });
     // Where grass grows, and the ground's height: a picture that follows the camera
     this.maskN = Math.ceil((2 * far) / MASK_RES) + 8;
     this.maskData = new Float32Array(this.maskN * this.maskN * 2);
@@ -652,7 +653,7 @@ export class GrassField {
     S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));   // (a tuft's size on screen per metre, ~ at 1000 dots across)
     // The bubble's centre: ahead of the camera the way it looks (in the chase view the car sits in
     // the middle of the thickest grass, not at its front edge with the lushest patch trailing behind)
-    const fl = Math.hypot(dx, dz) || 1, ahead = this.rings[0].R * 0.6;
+    const fl = Math.hypot(dx, dz) || 1, ahead = this.rings[0].R * 0.5;
     const cx = x + (dx / fl) * ahead, cz = z + (dz / fl) * ahead;
     S.uCentre.value.set(cx, cz);
     for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(cx / r.s) - r.n / 2, Math.floor(cz / r.s) - r.n / 2);
