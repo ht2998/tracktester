@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 1;
+export const BUILD = 2;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -79,7 +79,7 @@ export class Sandbox {
     label('Mouse does');
     const tr = row();
     for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
-    label('Place what');
+    label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
     for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
     label('Time');
@@ -164,8 +164,12 @@ export class Sandbox {
         else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
         e.stopImmediatePropagation(); return;
       }
+      // (free camera: a right-click places whatever's picked under "Place what", whatever the mouse is set to)
+      if (e.button === 2 && this.free) { const g = this.groundHit(e.clientX, e.clientY); if (g) this.spawn(this.spawnKind, g); e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (e.button === 2) return;
       if (this.pointerDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); }
     }, true);
+    el.addEventListener('contextmenu', (e) => { if (this.open) e.preventDefault(); });
     window.addEventListener('pointermove', (e) => {
       if (this.touchLook && e.pointerId === this.touchLook.id) {
         this.look.yaw -= (e.clientX - this.touchLook.x) * 0.005; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - (e.clientY - this.touchLook.y) * 0.005));
