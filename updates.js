@@ -21,11 +21,22 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 203;
+export const BUILD = 204;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 159, date: '29 Dec 2026', title: 'Much faster on laptops',
+    items: [
+      ['Detail that follows the camera', 'Tyre walls, TecPro barriers and the trees by the track are drawn simpler the further away they are, blending smoothly between, and not at all where you can\'t see them. On a laptop that took a frame from about 14 million triangles to about 3 million', 'new'],
+      ['New grass', 'Thick grass round the car fading into lighter grass further out, placed by the graphics card so nothing is rebuilt as you drive. It sways in the wind, glows a little with the sun behind it, and where a tyre runs over it half is torn out and half is left pressed down', 'new'],
+      ['Calmer colours', 'Grass, leaves and the ground underneath are a muted, natural green', 'new'],
+      ['New ground', 'A new photographed grass ground and limestone gravel, with no repeating pattern seen from afar', 'new'],
+      ['Tyre marks with tread', 'Marks are as wide as each tyre and carry its tread: a solid band from slicks, stripes from grooved tyres, blocks from road tyres. Sliding sideways smears them into streaks', 'new'],
+      ['Trees far away', 'Distant trees keep their shape: a blob for each leafy branch, not a ball on a post', 'new'],
+    ],
+  },
   {
     id: 158, date: '28 Dec 2026', title: 'Sparks that fly behind you',
     items: [
