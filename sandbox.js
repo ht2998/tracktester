@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -712,8 +712,10 @@ export class Sandbox {
     else if (j.state === 'air') {
       j.v -= GRAV * dt; j.y += j.v * dt;
       if (j.y <= 0) {
-        const hard = j.v < -8.5;      // (a fall of four metres or so: down he goes)
-        j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22;
+        // (dropping off a fence or a wall lands just as a jump does, a deeper soak-up the further he fell; only a
+        // really long drop, seven metres or more, takes him off his feet)
+        const hard = j.v < -12, vLand = j.v;
+        j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22 + Math.min(0.2, Math.max(0, -vLand - 5) * 0.04);
         if (hard) { j.state = null; p.knock(j.vx * 0.3, 0.5, j.vz * 0.3); }
       }
     } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
