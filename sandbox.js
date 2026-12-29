@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 17;
+export const BUILD = 18;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -49,6 +49,9 @@ export class Sandbox {
     // the jump: a crouch to spring from (arms swung back), the push up (arms thrown up, body stretched),
     // in the air (knees tucked, arms out for balance), the landing (crouching into it)
     if (P && !P.SB_JPREP) Object.assign(P, {
+      // a punch: drawn back, then thrown (the right arm, the body turning into it)
+      SB_PWIND: { rate: 16, lean: -0.04, shR: 0.55, elR: 2.1, outR: 0.15, shL: 0.5, elL: 1.9, outL: 0.1 },
+      SB_PUNCH: { rate: 26, lean: 0.14, shR: 1.55, elR: 0.08, outR: -0.05, shL: 0.45, elL: 2.0, outL: 0.1 },
       SB_JPREP: { rate: 11, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
       SB_JUP: { rate: 10, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
       SB_JAIR: { rate: 6, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
@@ -97,7 +100,7 @@ export class Sandbox {
     this.toolBtns = [];
     label('Mouse does');
     const tr = row();
-    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
+    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
     for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['fan', 'Spectator'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
@@ -246,7 +249,7 @@ export class Sandbox {
         } else {
           // (a phone, being someone: a touch on a thing grabs, flings, removes or takes it over, by the tool;
           // anything else is a drag to look round, and a quick tap without a drag places or blasts there)
-          const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.tool !== 'fire' && this.pointerDown(e);
+          const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.tool !== 'fire' && this.tool !== 'hit' && this.pointerDown(e);
           if (!onThing) this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() };
         }
         e.stopImmediatePropagation(); return;
@@ -267,7 +270,7 @@ export class Sandbox {
     const up = (e) => {
       if (this.touchLook && e.pointerId === this.touchLook.id) {
         const T = this.touchLook; this.touchLook = null;
-        if ((this.tool === 'spawn' || this.tool === 'blast' || this.tool === 'fire') && Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 14 && performance.now() - T.t0 < 400) this.pointerDown(e);
+        if ((this.tool === 'spawn' || this.tool === 'blast' || this.tool === 'fire' || this.tool === 'hit') && Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 14 && performance.now() - T.t0 < 400) this.pointerDown(e);
       }
       if (this.held && e.pointerId === this.held.id) { this.drop(); e.stopImmediatePropagation(); }
     };
@@ -369,6 +372,14 @@ export class Sandbox {
     const sx = e.clientX, sy = e.clientY;
     if (this.tool === 'spawn') { const g = this.groundHit(sx, sy); if (g) this.spawn(this.spawnKind, g); return !!g; }
     if (this.tool === 'blast') { const g = this.groundHit(sx, sy); if (g) this.blast(g, 9, 18); return !!g; }
+    // HIT: as someone, a punch at whatever's in front of you (it lands as the arm goes out); with the free
+    // camera, a smack to what you click, smaller than a fling
+    if (this.tool === 'hit') {
+      if (this.me) { if (!(this.punchT > 0)) { this.punchT = 0.36; this.punchHit = false; } return true; }
+      const got = this.pick(sx, sy); if (!got) return false;
+      _v.copy(got.hit.point).sub(this.ctx.camera.position).setY(0).normalize();
+      this.push(got.ent, got.hit.point, _v.x * 6, 2.2, _v.z * 6); return true;
+    }
     // SET ON FIRE: whatever's under the pointer (a person, a thing, a car), or the ground there
     if (this.tool === 'fire') {
       const got = this.pick(sx, sy);
@@ -601,6 +612,25 @@ export class Sandbox {
     const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     return { fwd, side, run: (k.has('ShiftLeft') || this.runOn) && fwd > 0, mag: 1 };
   }
+  // the punch, thrown: wound back, then out; when the fist is out, whoever's within reach in front gets it
+  punch(dt) {
+    const p = this.me; if (!(this.punchT > 0) || !p || p.rag) { this.punchT = 0; return; }
+    this.punchT -= dt;
+    p.want = this.punchT > 0.22 ? 'SB_PWIND' : 'SB_PUNCH';
+    if (!this.punchHit && this.punchT <= 0.16) {
+      this.punchHit = true;
+      p.root.getWorldPosition(_v); _v.y += 1.3;
+      const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw);
+      let best = null, bd = 1.7;
+      for (const [o, ent] of this.pickables()) {
+        o.getWorldPosition(_w); if (ent.kind === 'person') _w.y += 1.1; else if (ent.kind === 'car') _w.y += 0.5;
+        const dx = _w.x - _v.x, dz = _w.z - _v.z, d = Math.hypot(dx, dz) - (ent.kind === 'car' ? 1.6 : 0);
+        if (d > bd || (dx * fx + dz * fz) < 0.2 * Math.hypot(dx, dz)) continue;      // (in reach, and in front)
+        best = { ent, at: _w.clone() }; bd = d;
+      }
+      if (best) this.push(best.ent, best.at, fx * 7, 2.5, fz * 7);
+    }
+  }
   driveMe(dt) {
     const p = this.me, k = this.keys;
     if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
@@ -702,7 +732,7 @@ export class Sandbox {
     this.updateFires(dt);
     this.goHome(dt);
     // you, as someone; or flying the free camera with the phone's right stick
-    if (this.me) this.driveMe(dt);
+    if (this.me) { this.driveMe(dt); this.punch(dt); }
     if (this.joyR) this.ctx.setFreeJoy?.(this.free && !this.me ? this.joyR.x : 0, this.free && !this.me ? -this.joyR.y : 0);
     // the sandbox's people: their own lives, and a little sense
     const car = this.ctx.player()?.physics;
