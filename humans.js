@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 43;
+export const BUILD = 44;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -177,7 +177,7 @@ function prepare(s) {
 // ------------------------------------------------------------ the clothes: one material, coloured by body zone
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
-attribute float aZone; attribute float aPuff; attribute float aSoft; attribute float aEdge; uniform vec3 uSoft; uniform float uBreath; varying float vEdge; attribute vec3 aRest; uniform float uDyn; uniform float uPieceV; uniform float uWaistV;
+attribute float aZone; attribute float aPuff; attribute float aSoft; attribute float aEdge; uniform vec3 uSoft; uniform float uBreath; varying float vEdge; attribute vec3 aRest; uniform float uDyn; uniform float uPieceV; uniform float uWaistV; uniform float uCollar;
 uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer; uniform vec2 uCover; uniform float uShoes;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;`;
 const CLOTH_FS = /* glsl */`
@@ -188,7 +188,7 @@ uniform float uPiece; uniform vec4 uCrease; uniform vec4 uBendL; uniform vec4 uB
 // nose and chin, warm cheeks, the lips. And their mood moving it: uMood = (smile, brows up, brows knit, mouth
 // open). uFace = (the eyes' height, how far apart, the face's middle front z, mouth drop). Far off (uPaintEyes)
 // the eyeballs aren't drawn: the eyes are painted in as they read from a distance, dark, not white
-uniform vec4 uMood; uniform vec4 uFace; uniform float uPaintEyes; uniform float uShades; uniform float uHelmet; uniform float uNeckY; uniform float uOnePiece;
+uniform vec4 uMood; uniform vec4 uFace; uniform float uPaintEyes; uniform float uShades; uniform float uHelmet; uniform float uNeckY; uniform float uOnePiece; uniform float uCollarF;
 vec3 facePaint(vec3 c, vec3 p, vec3 n) {
   if (n.z < 0.1) return c;
   float ey = uFace.x, sep = uFace.y, ax = abs(p.x), dy = p.y - ey;
@@ -278,7 +278,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSuitPat: { value: look.suitPat || 0 }, uSuitY: { value: new THREE.Vector4(S.chestY, S.neck, S.creases.y, S.creases.w) }, uBendL: { value: look.bendL }, uBendR: { value: look.bendR }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? new THREE.Vector3() : look.softV }, uDyn: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uMood: { value: look.mood }, uPieceV: { value: ['shirt', 'tee', 'singlet'].includes(lod) && look.look !== 'crew' && look.look !== 'driver' ? 1 : 0 }, uWaistV: { value: S.creases.z }, uOnePiece: { value: look.look === 'crew' || look.look === 'driver' ? 1 : 0 }, uFace: { value: faceOf(S) }, uPaintEyes: { value: lod === 0 || look.shades ? 0 : 1 }, uShades: { value: look.shades ? 1 : 0 }, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSuitPat: { value: look.suitPat || 0 }, uSuitY: { value: new THREE.Vector4(S.chestY, S.neck, S.creases.y, S.creases.w) }, uBendL: { value: look.bendL }, uBendR: { value: look.bendR }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? new THREE.Vector3() : look.softV }, uDyn: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uMood: { value: look.mood }, uPieceV: { value: ['shirt', 'tee', 'singlet'].includes(lod) && look.look !== 'crew' && look.look !== 'driver' ? 1 : 0 }, uWaistV: { value: S.creases.z }, uOnePiece: { value: look.look === 'crew' || look.look === 'driver' ? 1 : 0 }, uCollar: { value: look.look === 'driver' ? 1 : 0 }, uCollarF: { value: look.look === 'driver' ? 1 : 0 }, uFace: { value: faceOf(S) }, uPaintEyes: { value: lod === 0 || look.shades ? 0 : 1 }, uShades: { value: look.shades ? 1 : 0 }, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
     uCrease: { value: S.creases }, uChestY: { value: S.chestY }, uDecal: { value: decalTex() }, uDecalKind: { value: look.decal || 0 }, uAccent: { value: look.accent || new THREE.Color(0xffffff) }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
@@ -306,6 +306,8 @@ function bodyMaterial(s, lod, look) {
         if (uLayer < 0.5 && uUnder < 0.5 && aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.008;
         // (a shirt or tee over the trousers: from just above the waistband down, it lies over them, never into them)
         if (uPieceV > 0.5 && uPieceV < 1.5) puff += 0.016 * smoothstep(uWaistV + 0.07, uWaistV + 0.01, position.y);
+        // (the driver's collar: the suit's high fireproof collar standing out round his neck, up into the helmet)
+        if (uCollar > 0.5 && aZone < 0.5 && position.y > uNeckY - 0.1 && position.y < uNeckY + 0.02) puff = 0.012;
         transformed += normal * puff;
         // soft tissue (and the clothes over it) lagging behind his moves and wobbling back
         transformed += uSoft * aSoft;
@@ -367,6 +369,7 @@ function bodyMaterial(s, lod, look) {
             if (clothK == 0.0) clothK = 1.0;
           } else if (uTex < 0.5) diffuseColor.rgb = uSkin; else diffuseColor.rgb *= uSkinTint;
           if (skin && uHelmet < 0.5 && vRestY > uNeckY + 0.03) diffuseColor.rgb = facePaint(diffuseColor.rgb, vRestP, vRestN);
+          if (skin && uCollarF > 0.5 && vRestY > uNeckY - 0.1) { diffuseColor.rgb = vec3(0.05, 0.05, 0.055); clothK = 1.0; }   // (his neck: all collar)
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (uLayer > 0.5 && uLayer < 1.5 && zoneG > 0) {
