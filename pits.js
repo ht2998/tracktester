@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 44;
+export const BUILD = 45;
 
 import * as THREE from 'three';
 
@@ -860,7 +860,9 @@ export class Person {
     this.torso.rotation.z -= (p.hipRoll || 0) * 0.9;
     // the head: looks at what he's watching, or about him in a panic
     let hy = 0;
-    if (this.lookAt) { const a2 = Math.atan2(this.lookAt[0] - this.x, this.lookAt[1] - this.z) - this.face - this.torso.rotation.y; hy = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(a2), Math.cos(a2)))); }
+    const going = (this.moving || 0) > 0.1;     // (on the move: eyes front, where he's going)
+    if (going) { this.lookP = 0; this.lookY = 0; this.lookT = Math.min(this.lookT ?? 1, 1); }
+    else if (this.lookAt) { const a2 = Math.atan2(this.lookAt[0] - this.x, this.lookAt[1] - this.z) - this.face - this.torso.rotation.y; hy = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(a2), Math.cos(a2)))); }
     else if (this.panic) hy = Math.sin(this.t * 1.3) * 0.15;
     else {
       // LOOKING ABOUT, relaxed: every few seconds a glance somewhere else (the eyes go first, the head follows
