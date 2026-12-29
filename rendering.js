@@ -5320,7 +5320,7 @@ const marshalMats = {
 // a lot of drawing and nothing to see. Looked for once the track's built)
 let bigNoShadowT = 0;
 function bigSurfacesNoShadow(dt) {
-  if (bigNoShadowT > 2 || (bigNoShadowT += dt) < 2) return; bigNoShadowT = 3;
+  const now = performance.now(); if (bigNoShadowT < 0) return; if (!bigNoShadowT) { bigNoShadowT = now; return; } if (now - bigNoShadowT < 2000) return; bigNoShadowT = -1;
   scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.castShadow && o.geometry) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; if (n > 300000) o.castShadow = false; } });
 }
 let oldFigureGone = false;
