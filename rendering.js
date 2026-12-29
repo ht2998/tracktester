@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 278;
+const BUILD = 279;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5272,9 +5272,14 @@ const marshalMats = {
   helmet: new THREE.MeshPhysicalMaterial({ color: 0xf2f2f2, roughness: 0.25, clearcoat: 1 }), visor: new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.6, roughness: 0.1 }),
   glove: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 }), boot: driverMats.boot,
 };
+let oldFigureGone = false;
+function hideOldFigure() {   // (once the new body is in his seat, the car body's own old figure of him goes for good)
+  if (oldFigureGone || !f1Cockpit?.seatIn?.()) return;
+  const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = false; oldFigureGone = true;
+}
 function driverInCar(show) {
   if (IS_F1) { for (const m of carModel.car.userData.f1?.helmet || []) m.visible = show && cameraMode !== 'cockpit' && !WASHER; for (const m of f1Cockpit?.driverParts || []) m.visible = show && !WASHER;
-    const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = show && !WASHER; }   // (the body's own figure of him too)
+    const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = show && !WASHER && !f1Cockpit?.seatIn?.(); }   // (the body's own figure of him too; gone once his new body is in)
   else if (cockpit.driver) cockpit.driver.visible = show;
 }
 // (collide() tells this how hard the last big hit was)
@@ -6911,7 +6916,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1);
+  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure();
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);

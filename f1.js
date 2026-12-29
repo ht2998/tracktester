@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 256;
+export const BUILD = 257;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5437,6 +5437,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     handbrakePull: () => (handbrakeAt ? hbPull : null),   // (how far up he's pulled the lever: the car's lever follows his hand)
     lever,                  // (how far it's turned: a car using its model's own wheel turns that by it)
     driverParts: driverPartsList,   // (him, without the wheel: for climbing out)
+    seatIn: () => seatIn,           // (his new body is in: the car body's own old figure of him is hidden)
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever
     onShift(direction) { shift = shift < 1 ? Math.min(shift, 0.3) : 0;   // (another change while his hand's still on the lever: it stays there and carries on)
