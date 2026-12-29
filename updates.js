@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 210;
+export const BUILD = 211;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -35,10 +35,9 @@ export const UPDATES = [
     ],
   },
   {
-    id: 164, date: '29 Dec 2026', title: 'Leaves, grass, sky and better-built people',
+    id: 164, date: '29 Dec 2026', title: 'Leaves, sky and better-built people',
     items: [
       ['Trees', 'Each tree is lit as a rounded crown, so no more black leaves among green ones; deeper, more natural greens, the sun glowing through the leaves, and every tree now casts a proper shadow', 'new'],
-      ['Grass', 'Muddy brown at the roots, olive green through the middle, and light green tips that glow with the sun behind them', 'new'],
       ['Sky and clouds', 'A richer blue overhead; clouds lit by the sun, bright on the sunny side, soft grey underneath, with silver linings when the sun is behind them', 'new'],
       ['One-piece suits', 'Marshals, pit crew, medics and drivers now wear one seamless suit that fits closer to the body and never clips; drivers have a proper collar up into the helmet', 'new'],
       ['Shapes', 'Men are less top-heavy and women narrower at the hips, with the clothes taken in to match and the hips lining up with the trousers', 'fix'],
