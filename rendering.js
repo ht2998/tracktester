@@ -68,7 +68,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 266;
+const BUILD = 267;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3446,6 +3446,54 @@ function wallHit(prev, pos, vel, r = 0.15, bounce = 0.3) {
   }
   return false;
 }
+// THE EDGE OF THE WORLD: an invisible wall following the circuit 50 m out from its edge, all the
+// way round (the pit lane and garages are well inside). The car bounces softly off it, with no
+// damage, so it can't wander off across the fields forever. The scenery carries on past it as normal.
+const EDGE_OUT = 50, EDGE_HALF = 11;                // (metres past the track's edge; the track's widest half)
+const worldEdge = (() => {
+  const line = sepang?.line;
+  if (!line || !line.length) return null;
+  const R = EDGE_HALF + EDGE_OUT, C = 4;
+  // (a quick map of the squares surely inside: anything near a centre line point)
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of line) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  minX -= R + C; minZ -= R + C; maxX += R + C; maxZ += R + C;
+  const W = Math.ceil((maxX - minX) / C), H = Math.ceil((maxZ - minZ) / C), inside = new Uint8Array(W * H);
+  const sure = (R - C * 1.5) / C;
+  for (let i = 0; i < line.length; i++) {
+    const a = line[i], b = line[(i + 1) % line.length], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / C));
+    for (let k = 0; k < n; k++) {
+      const cx = (a.x + (b.x - a.x) * k / n - minX) / C, cz = (a.z + (b.z - a.z) * k / n - minZ) / C;
+      for (let gx = Math.floor(cx - sure); gx <= Math.ceil(cx + sure); gx++) for (let gz = Math.floor(cz - sure); gz <= Math.ceil(cz + sure); gz++) {
+        if (gx < 0 || gz < 0 || gx >= W || gz >= H || (gx - cx) ** 2 + (gz - cz) ** 2 > sure * sure) continue;
+        inside[gz * W + gx] = 1;
+      }
+    }
+  }
+  return function keepIn() {
+    const gx = Math.floor((physics.x - minX) / C), gz = Math.floor((physics.z - minZ) / C);
+    if (gx >= 0 && gz >= 0 && gx < W && gz < H && inside[gz * W + gx]) return;
+    // near the edge: how far from the nearest point of the centre line (between its points)?
+    let best = Infinity, bx = 0, bz = 0;
+    for (let i = 0; i < line.length; i++) {
+      const a = line[i], b = line[(i + 1) % line.length], vx = b.x - a.x, vz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((physics.x - a.x) * vx + (physics.z - a.z) * vz) / (vx * vx + vz * vz || 1)));
+      const px = a.x + vx * t, pz = a.z + vz * t, d = (physics.x - px) ** 2 + (physics.z - pz) ** 2;
+      if (d < best) { best = d; bx = px; bz = pz; }
+    }
+    const d = Math.sqrt(best);
+    if (d <= R) return;
+    // past it: back onto the wall, and the speed out through it turned round, softly
+    const nx = (physics.x - bx) / d, nz = (physics.z - bz) / d;
+    physics.x = bx + nx * (R - 0.02); physics.z = bz + nz * (R - 0.02);
+    const fx = Math.sin(physics.heading), fz = Math.cos(physics.heading);
+    let wx = fx * physics.vx + fz * physics.vy, wz = fz * physics.vx - fx * physics.vy;
+    const out = wx * nx + wz * nz;
+    if (out > 0) { wx -= nx * out * 1.3; wz -= nz * out * 1.3; }
+    physics.vx = wx * fx + wz * fz; physics.vy = wx * fz - wz * fx;
+  };
+})();
+
 function collide(now) {
   const toX = physics.x, toZ = physics.z;
   const fromX = sweptFromX, fromZ = sweptFromZ;
@@ -6353,7 +6401,7 @@ renderer.setAnimationLoop(() => {
       // through the car's physics, and walls push it through that too
       heavyPhys.update(dt / steps, input, (x, z) => physics.surfaceGrip(x, z));
       Object.assign(physics, { x: heavyPhys.x, z: heavyPhys.z, heading: heavyPhys.heading, vx: heavyPhys.vx, vy: heavyPhys.vy, yawRate: heavyPhys.yawRate, rpm: heavyPhys.rpm, engineLoad: input.throttle });
-      collide(clock.elapsedTime);
+      collide(clock.elapsedTime); worldEdge?.();
       Object.assign(heavyPhys, { x: physics.x, z: physics.z, vx: physics.vx, vy: physics.vy, yawRate: physics.yawRate });
     } else {
       const sp0 = WASHER ? Math.hypot(physics.vx, physics.vy) : 0;
@@ -6377,7 +6425,7 @@ renderer.setAnimationLoop(() => {
           physics.vx = fwd * Math.sqrt(Math.max(0, sp * sp - physics.vy * physics.vy));
         }
       }
-      collide(clock.elapsedTime);
+      collide(clock.elapsedTime); worldEdge?.();
     }
   }
   { const t = pt(); aiField?.update(dt, { player: physics, camera, playerMass: heavyMode ? 8720 : physics.spec.mass, wetness: rain.wetness }); perf.acc.ai += pt() - t; }

@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 15;
+export const BUILD = 16;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -215,10 +215,15 @@ function growTree(rand, kind, { lite = false } = {}) {
     const ox = s.x, oy = s.y - cy, oz = s.z;
     let L = 0.3; while (L < H && Math.hypot((ox + dir.x * L) / R, (oy + dir.y * L) / ry, (oz + dir.z * L) / R) < 0.92) L += 0.25;
     L *= 0.8 + rand() * 0.2;
-    const pts = [], BN = lite ? 2 : 4, br = Math.max(0.03, s.r * 0.55), bough = [];   // (bough: where its leaves are, for the far shape)
+    const pts = [], BN = lite ? 3 : 6, br = Math.max(0.03, s.r * 0.55), bough = [];   // (bough: where its leaves are, for the far shape)
+    // (a bough winds: arcing up then levelling out, wandering from side to side, a little kink at each joint)
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize(), arc = (0.6 + rand() * 0.8) * (kind === 'pine' ? 0.3 : 1);
+    const wob = (rand() - 0.5) * 2, phase = rand() * 6.28;
     for (let i = 0; i <= BN; i++) {
       const u = i / BN, droop = (sp.droop || 0) * u * u * L * 0.25 + (kind === 'pine' ? u * u * L * 0.08 : 0);
-      pts.push({ x: s.x + dir.x * L * u, y: s.y + dir.y * L * u - droop, z: s.z + dir.z * L * u, r: br * (1 - u * 0.8) });
+      const up = Math.sin(u * Math.PI * 0.8) * L * 0.12 * arc, sway = Math.sin(u * Math.PI * 1.6 + phase) * L * 0.09 * wob * u;
+      const kink = i > 0 && i < BN ? (rand() - 0.5) * L * 0.05 : 0;
+      pts.push({ x: s.x + dir.x * L * u + side.x * (sway + kink), y: s.y + dir.y * L * u - droop + up + kink * 0.5, z: s.z + dir.z * L * u + side.z * (sway + kink), r: br * (1 - u * 0.8) });
     }
     tube(trunkB, pts, lite ? 3 : 5, barkCol);
     // twigs off the bough's outer part, each ending in a cluster of leaves
@@ -228,12 +233,18 @@ function growTree(rand, kind, { lite = false } = {}) {
       const p = { x: pts[i].x + (pts[i + 1].x - pts[i].x) * f, y: pts[i].y + (pts[i + 1].y - pts[i].y) * f, z: pts[i].z + (pts[i + 1].z - pts[i].z) * f };
       const tw = new THREE.Vector3(rand() - 0.5, (rand() - 0.3) * 0.8 - (sp.droop || 0) * 0.6, rand() - 0.5).normalize().add(dir).normalize(), tl = L * (0.25 + rand() * 0.2);
       const end = { x: p.x + tw.x * tl, y: p.y + tw.y * tl, z: p.z + tw.z * tl };
-      if (!lite && j === 0) tube(trunkB, [{ ...p, r: br * 0.35 }, { ...end, r: br * 0.12 }], 3, barkCol);   // (one twig per bough drawn; the rest hidden in the leaves anyway)
-      cards.push(end, { x: (p.x + end.x) / 2, y: (p.y + end.y) / 2, z: (p.z + end.z) / 2 });
-      bough.push(end, { x: (p.x + end.x) / 2, y: (p.y + end.y) / 2, z: (p.z + end.z) / 2 });
+      // (a twig kinks halfway; leaves along it, not a fan at its end)
+      const mid = { x: (p.x + end.x) / 2 + (rand() - 0.5) * tl * 0.3, y: (p.y + end.y) / 2 + (rand() - 0.3) * tl * 0.2, z: (p.z + end.z) / 2 + (rand() - 0.5) * tl * 0.3 };
+      if (!lite && j === 0) tube(trunkB, [{ ...p, r: br * 0.35 }, { ...mid, r: br * 0.22 }, { ...end, r: br * 0.12 }], 3, barkCol);   // (one twig per bough drawn; the rest hidden in the leaves anyway)
+      const along = [0.4, 0.75, 1].map((t) => {
+        const a = t < 0.5 ? t * 2 : (t - 0.5) * 2, A = t < 0.5 ? p : mid, B = t < 0.5 ? mid : end;
+        return { x: A.x + (B.x - A.x) * a, y: A.y + (B.y - A.y) * a, z: A.z + (B.z - A.z) * a, d: tw };
+      });
+      cards.push(...along);
+      bough.push(...along);
     }
-    cards.push(pts[BN]);
-    bough.push(pts[BN]);
+    // (and along the bough's outer part)
+    for (const i of [Math.round(BN * 0.6), Math.round(BN * 0.8), BN]) { cards.push({ ...pts[i], d: dir }); bough.push(pts[i]); }
     boughs.push(bough);
   }
   if (kind === 'poplar' || kind === 'pine') cards.push(trunk[TN]);
@@ -244,12 +255,14 @@ function growTree(rand, kind, { lite = false } = {}) {
   const midB = new Builder(), diamond = new THREE.PlaneGeometry(1, 1).rotateZ(Math.PI / 4);
   let cardNo = 0;
   for (const c of cards) {
-    const n = Math.max(1, Math.round(sp.cards * (lite ? 0.5 : 1) * (0.6 + rand() * 0.6) / 4));       // (half as many cards as at first, each bigger)
+    const n = Math.max(1, Math.round(sp.cards * (lite ? 0.5 : 1) * (0.6 + rand() * 0.6) / 6));       // (fewer at each spot, more spots: along the branches)
     for (let m = 0; m < n; m++) {
-      const sz = sp.card * 1.35 * (0.75 + rand() * 0.5) * (lite ? 1.4 : 1);
-      const px = c.x + (rand() - 0.5) * sz * 0.8, py = c.y + (rand() - 0.5) * sz * 0.6, pz = c.z + (rand() - 0.5) * sz * 0.8;
+      const sz = sp.card * 1.2 * (0.75 + rand() * 0.5) * (lite ? 1.4 : 1);
+      const px = c.x + (rand() - 0.5) * sz * 0.6, py = c.y + (rand() - 0.5) * sz * 0.5, pz = c.z + (rand() - 0.5) * sz * 0.6;
       const tone = leafCols[Math.floor(rand() * leafCols.length)];
-      const mtx = M(px, py, pz, sz, sz, sz, (rand() - 0.5) * 2.4, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
+      // (lying along its branch, tilted a little, rather than spun every way into a star)
+      const yaw = c.d ? Math.atan2(c.d.x, c.d.z) + (rand() - 0.5) * 1.0 : rand() * Math.PI * 2;
+      const mtx = M(px, py, pz, sz, sz, sz, (rand() - 0.5) * 1.3, yaw, (rand() - 0.5) * 0.8);
       leafB.add(quad, mtx, (x, y, z) => { const rim = Math.min(1, Math.hypot(x / R, (y - cy) / ry, z / R)); return shade(tone, y, base - 1, H, 0.45 + 0.35 * rim); });
       if (cardNo++ % 3 === 0) midB.add(diamond, mtx.clone().multiply(new THREE.Matrix4().makeScale(1.75, 1.75, 1.75)), (x, y, z) => { const rim = Math.min(1, Math.hypot(x / R, (y - cy) / ry, z / R)); return shade(tone, y, base - 1, H, 0.45 + 0.35 * rim); });
     }
