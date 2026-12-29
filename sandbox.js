@@ -1,0 +1,529 @@
+// =====================================================================
+// SANDBOX: an admin playground, opened only from the hidden menu. Spawn
+// people and things, grab and drag anything (people go limp and swing
+// from where you hold them, props tumble, cars slide) and throw it, fling
+// it, blast it, delete it. Take over a person and walk them about in
+// first or third person. Slow time down, see the wireframe and the
+// triangle count.
+//
+//   As a person:  W A S D move, Space jump, Shift sprint, C crouch,
+//                 V first/third person, mouse looks (crosshair in the
+//                 middle), Tab frees the mouse for the buttons (Tab again
+//                 locks it), Exit button: back to the car
+// =====================================================================
+
+import * as THREE from 'three';
+
+// Version stamp: goes up by one every time this file changes, so the game
+// can tell if your browser loaded an old saved copy (see updates.js)
+export const BUILD = 1;
+
+const GRAV = 9.81;
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+
+export class Sandbox {
+  // ctx: { scene, camera, renderer, groundAt(x,z), Person, POSES, mats: { marshal }, player(): { physics, obj },
+  //        aiCars(): [{ physics, obj }], setFreeCam(on) }
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.open = false;
+    this.tool = 'drag';
+    this.timeScale = 1;
+    this.people = [];        // the sandbox's own people
+    this.props = [];         // the sandbox's own things
+    this.held = null;        // what the mouse is holding
+    this.me = null;          // the person you're being
+    this.view = 3;           // 1st or 3rd person
+    this.look = { yaw: 0, pitch: -0.1 };
+    this.keys = new Set();
+    this.jump = { y: 0, v: 0 };
+    this.crouch = false;
+    this.spawnKind = 'marshal';
+    this.wire = null;
+    this.mats = this.makeMats();
+    this.buildUI();
+    this.hookInput();
+    const P = ctx.POSES;
+    if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.36, lean: 0.38, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.65, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.25 };
+  }
+
+  // ---------------------------------------------------------------- looks
+  makeMats() {
+    const M = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    const boot = M(0x18191b, 0.6), glove = M(0x2a2a2a, 0.7);
+    const helmet = new THREE.MeshPhysicalMaterial({ color: 0xf2f2f2, roughness: 0.25, clearcoat: 1 });
+    const visor = new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.6, roughness: 0.1 });
+    return {
+      marshal: this.ctx.mats?.marshal || { look: 'marshal', suits: [M(0xff7a12)], helmet, visor, glove, boot },
+      crew: { look: 'crew', suits: [M(0x1d2a66, 0.8)], helmet, visor, glove, boot },
+      medic: { look: 'medic', suits: [M(0xf4f4f0, 0.8)], helmet, visor, glove, boot },
+      prop: {
+        cone: M(0xff6a13, 0.6), tyre: M(0x151515, 0.9), barrel: M(0x2f6fb5, 0.5), crate: M(0x9a7b4f, 0.85), ball: M(0xd8262c, 0.4),
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- the panel
+  buildUI() {
+    const css = (el, s) => { el.style.cssText = s; return el; };
+    const panel = this.panel = css(document.createElement('div'), 'position:fixed;right:10px;top:60px;z-index:40;display:none;flex-direction:column;gap:6px;width:200px;max-height:80vh;overflow-y:auto;padding:10px;border-radius:12px;background:rgba(18,22,16,0.92);color:#eee;font:600 12px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.5)');
+    const head = document.createElement('div'); head.textContent = 'SANDBOX'; head.style.cssText = 'font-size:13px;letter-spacing:1px;color:#f5b642'; panel.appendChild(head);
+    const row = () => { const r = css(document.createElement('div'), 'display:flex;flex-wrap:wrap;gap:4px'); panel.appendChild(r); return r; };
+    const label = (t) => { const l = document.createElement('div'); l.textContent = t; l.style.cssText = 'margin-top:4px;color:#aab'; panel.appendChild(l); };
+    const btn = (r, text, fn, id) => {
+      const b = css(document.createElement('button'), 'flex:1 1 auto;padding:6px 7px;border:0;border-radius:7px;background:#3a4034;color:#eee;font:600 12px system-ui,sans-serif;cursor:pointer');
+      b.type = 'button'; b.textContent = text; b.addEventListener('pointerdown', (e) => { e.stopPropagation(); }); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+      if (id) b.dataset.id = id; r.appendChild(b); return b;
+    };
+    this.toolBtns = [];
+    label('Mouse does');
+    const tr = row();
+    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
+    label('Place what');
+    const sr = row(); this.spawnBtns = [];
+    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
+    label('Time');
+    const tm = row(); this.timeBtns = [];
+    for (const [s, t] of [[1, '1×'], [0.5, '½×'], [0.2, '⅕×'], [0, 'Stop']]) this.timeBtns.push(btn(tm, t, () => { this.timeScale = s; this.paint(); }, String(s)));
+    label('View');
+    const vw = row();
+    this.freeBtn = btn(vw, 'Free camera', () => { this.free = !this.free; if (this.me) this.leave(); this.ctx.setFreeCam(this.free); this.paint(); });
+    this.wireBtn = btn(vw, 'Wireframe', () => this.toggleWire());
+    this.info = css(document.createElement('div'), 'color:#cfd;font:500 11px ui-monospace,monospace;white-space:pre'); panel.appendChild(this.info);
+    label('');
+    const end = row();
+    btn(end, 'Clear all', () => this.clear());
+    btn(end, 'Close', () => this.close());
+    document.body.appendChild(panel);
+
+    // being someone: the crosshair, the hint, the way out, and buttons for phones
+    this.cross = css(document.createElement('div'), 'position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;z-index:39;display:none;pointer-events:none;background:radial-gradient(circle,#fff 0 1.5px,transparent 2px),linear-gradient(#fff,#fff) center/2px 18px no-repeat,linear-gradient(#fff,#fff) center/18px 2px no-repeat;opacity:0.85;mix-blend-mode:difference');
+    document.body.appendChild(this.cross);
+    this.hint = css(document.createElement('div'), 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:39;display:none;padding:6px 12px;border-radius:8px;background:rgba(0,0,0,0.55);color:#eee;font:600 12px system-ui,sans-serif;pointer-events:none');
+    document.body.appendChild(this.hint);
+    this.exitBtn = css(document.createElement('button'), 'position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:41;display:none;padding:9px 14px;border-radius:9px;border:0;font:600 14px system-ui,sans-serif;color:#f0ecd8;background:rgba(51,54,44,0.9);cursor:pointer');
+    this.exitBtn.type = 'button'; this.exitBtn.textContent = 'Exit person';
+    this.exitBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.leave(); });
+    document.body.appendChild(this.exitBtn);
+    this.pad = css(document.createElement('div'), 'position:fixed;left:14px;bottom:14px;z-index:41;display:none;grid-template-columns:repeat(3,52px);gap:6px');
+    const pk = (t, code) => { const b = css(document.createElement('button'), 'height:52px;border:0;border-radius:10px;background:rgba(40,44,36,0.8);color:#eee;font:700 13px system-ui;touch-action:none'); b.textContent = t;
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.press(code, true); }); const up = () => this.press(code, false); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up); return b; };
+    const sp = () => document.createElement('div');
+    for (const b of [pk('Run', 'ShiftLeft'), pk('▲', 'KeyW'), pk('Jump', 'Space'), pk('◀', 'KeyA'), pk('▼', 'KeyS'), pk('▶', 'KeyD'), sp(), pk('Duck', 'KeyC'), sp()]) this.pad.appendChild(b);
+    document.body.appendChild(this.pad);
+    this.paint();
+  }
+  paint() {
+    const on = (b, yes) => { b.style.background = yes ? '#c98a1c' : '#3a4034'; b.style.color = yes ? '#111' : '#eee'; };
+    for (const b of this.toolBtns) on(b, b.dataset.id === this.tool);
+    for (const b of this.spawnBtns) on(b, b.dataset.id === this.spawnKind);
+    for (const b of this.timeBtns) on(b, Number(b.dataset.id) === this.timeScale);
+    on(this.freeBtn, !!this.free); on(this.wireBtn, !!this.wire);
+  }
+  setTool(t) { this.tool = t; this.paint(); }
+  show() { this.open = true; this.panel.style.display = 'flex'; this.paint(); }
+  close() {
+    if (this.me) this.leave();
+    if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
+    if (this.wire) this.toggleWire();
+    this.timeScale = 1; this.open = false; this.panel.style.display = 'none';
+  }
+  toggleWire() {
+    const s = this.ctx.scene;
+    if (this.wire) { s.overrideMaterial = null; this.wire = null; }
+    else { this.wire = new THREE.MeshBasicMaterial({ color: 0x7cf3a0, wireframe: true }); s.overrideMaterial = this.wire; }
+    this.paint();
+  }
+
+  // ---------------------------------------------------------------- input
+  hookInput() {
+    const el = this.ctx.renderer.domElement;
+    // (being someone: the keys are theirs, not the car's; captured before the game sees them)
+    const MINE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyV', 'Tab', 'KeyE', 'KeyQ', 'KeyX', 'KeyF', 'KeyR']);
+    window.addEventListener('keydown', (e) => {
+      if (!this.me || !MINE.has(e.code)) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (e.code === 'Tab') { this.toggleLock(); return; }
+      if (e.code === 'KeyV') { this.view = this.view === 1 ? 3 : 1; return; }
+      if (e.code === 'KeyC') { this.crouch = !this.crouch; return; }
+      this.press(e.code, true);
+    }, true);
+    window.addEventListener('keyup', (e) => { if (this.me && MINE.has(e.code)) { e.stopImmediatePropagation(); this.press(e.code, false); } }, true);
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; this.cross.style.display = this.me ? 'block' : 'none'; this.hintText(); });
+    // the mouse: looking about (locked), or the tools
+    window.addEventListener('mousemove', (e) => {
+      if (!this.me) return;
+      if (this.locked) { this.look.yaw -= e.movementX * 0.0025; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - e.movementY * 0.0025)); }
+    });
+    el.addEventListener('pointerdown', (e) => {
+      if (!this.open) return;
+      if (this.me) {
+        // (a person, unlocked: a click on the world locks the mouse again; on a phone, a drag looks round)
+        if (e.pointerType === 'mouse') { if (!this.locked) this.toggleLock(); }
+        else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        e.stopImmediatePropagation(); return;
+      }
+      if (this.pointerDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (this.touchLook && e.pointerId === this.touchLook.id) {
+        this.look.yaw -= (e.clientX - this.touchLook.x) * 0.005; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - (e.clientY - this.touchLook.y) * 0.005));
+        this.touchLook.x = e.clientX; this.touchLook.y = e.clientY; return;
+      }
+      if (this.held && e.pointerId === this.held.id) { this.held.sx = e.clientX; this.held.sy = e.clientY; e.stopImmediatePropagation(); }
+    }, true);
+    const up = (e) => {
+      if (this.touchLook && e.pointerId === this.touchLook.id) this.touchLook = null;
+      if (this.held && e.pointerId === this.held.id) { this.drop(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  }
+  press(code, down) {
+    const map = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD', ShiftRight: 'ShiftLeft' };
+    code = map[code] || code;
+    if (code === 'KeyC') { if (down) this.crouch = !this.crouch; return; }
+    if (down) this.keys.add(code); else this.keys.delete(code);
+    if (code === 'Space' && down && this.jump.y <= 0.001 && this.me && !this.me.p.rag) this.jump.v = this.crouch ? 3.2 : 4.2;
+  }
+  toggleLock() {
+    const el = this.ctx.renderer.domElement;
+    if (document.pointerLockElement === el) document.exitPointerLock();
+    else { try { const r = el.requestPointerLock(); if (r?.catch) r.catch(() => {}); } catch (e) { /* not allowed here */ } }
+  }
+  hintText() {
+    if (!this.me) { this.hint.style.display = 'none'; return; }
+    this.hint.style.display = 'block';
+    this.hint.textContent = this.locked ? 'WASD move · Space jump · Shift sprint · C crouch · V view · Tab free the mouse'
+      : 'Tab or click the world to lock the mouse · WASD move · Space jump · Shift sprint · C crouch · V view';
+  }
+
+  // ---------------------------------------------------------------- picking
+  ray(sx, sy) {
+    const el = this.ctx.renderer.domElement, r = el.getBoundingClientRect();
+    _ndc.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
+    _ray.setFromCamera(_ndc, this.ctx.camera);
+    return _ray;
+  }
+  // everything that can be picked: [object, entity]
+  pickables() {
+    const out = [];
+    for (const p of this.ctx.Person.all) if (p.root.parent && p.root.visible) out.push([p.root, { kind: 'person', p }]);
+    for (const q of this.props) out.push([q.mesh, { kind: 'prop', q }]);
+    const pl = this.ctx.player(); if (pl?.obj) out.push([pl.obj, { kind: 'car', c: pl }]);
+    for (const c of this.ctx.aiCars()) if (c.obj?.visible) out.push([c.obj, { kind: 'car', c }]);
+    return out;
+  }
+  pick(sx, sy) {
+    const ray = this.ray(sx, sy), list = this.pickables(), map = new Map(list);
+    let best = null;
+    for (const [o, ent] of list) {
+      // (cheap first: is it anywhere near the ray?)
+      o.getWorldPosition(_v); if (ray.ray.distanceSqToPoint(_v) > 36) continue;
+      const hits = ray.intersectObject(o, true);
+      if (hits.length && (!best || hits[0].distance < best.hit.distance)) best = { ent, hit: hits[0] };
+    }
+    // (people are thin: near enough the ray counts)
+    if (!best) for (const [o, ent] of list) {
+      if (ent.kind !== 'person') continue;
+      o.getWorldPosition(_v); _v.y += 0.9;
+      const d = ray.ray.distanceSqToPoint(_v);
+      if (d < 0.3 && (!best || d < best.d)) best = { ent, d, hit: { point: ray.ray.closestPointToPoint(_v, new THREE.Vector3()), distance: _v.distanceTo(ray.ray.origin) } };
+    }
+    void map;
+    return best;
+  }
+  // where the ray from the screen meets the ground
+  groundHit(sx, sy) {
+    const r = this.ray(sx, sy).ray, g = this.ctx.groundAt;
+    let t0 = 0, t = 0;
+    for (let i = 0; i < 300; i++) {
+      t = t0 + 1.5; r.at(t, _w);
+      if (_w.y < g(_w.x, _w.z)) { let a = t0, b = t; for (let k = 0; k < 12; k++) { const m = (a + b) / 2; r.at(m, _w); if (_w.y < g(_w.x, _w.z)) b = m; else a = m; } r.at(b, _w); return _w.clone(); }
+      t0 = t;
+    }
+    return null;
+  }
+
+  pointerDown(e) {
+    const sx = e.clientX, sy = e.clientY;
+    if (this.tool === 'spawn') { const g = this.groundHit(sx, sy); if (g) this.spawn(this.spawnKind, g); return !!g; }
+    if (this.tool === 'blast') { const g = this.groundHit(sx, sy); if (g) this.blast(g, 9, 18); return !!g; }
+    const got = this.pick(sx, sy);
+    if (!got) return false;
+    const { ent, hit } = got, cam = this.ctx.camera;
+    if (this.tool === 'delete') { this.remove(ent); return true; }
+    if (this.tool === 'control') { if (ent.kind === 'person') this.become(ent.p); return true; }
+    _v.copy(hit.point).sub(cam.position).normalize();
+    if (this.tool === 'fling') { this.push(ent, hit.point, _v.x * 16, 6, _v.z * 16); return true; }
+    // grab
+    const h = this.held = { ent, id: e.pointerId, sx, sy, depth: hit.distance, last: hit.point.clone(), vel: new THREE.Vector3() };
+    if (ent.kind === 'person') {
+      const p = ent.p; if (!p.rag || p.rag.up > 0) p.knock(0, 0.2, 0);
+      const P = p.rag.pos, loc = this.toLocal(p, hit.point);
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < P.length / 3; i++) { const d = (P[i * 3] - loc.x) ** 2 + (P[i * 3 + 1] - loc.y) ** 2 + (P[i * 3 + 2] - loc.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+      h.point = bi;
+    } else if (ent.kind === 'prop') { h.off = ent.q.mesh.position.clone().sub(hit.point); ent.q.held = true; }
+    else { const P = ent.c.physics; h.off = new THREE.Vector3(P.x - hit.point.x, 0, P.z - hit.point.z); }
+    return true;
+  }
+  toLocal(p, w) { const par = p.root.parent; return par ? par.worldToLocal(w.clone()) : w.clone(); }
+  holdTarget() {
+    const h = this.held, r = this.ray(h.sx, h.sy).ray;
+    return r.at(h.depth, new THREE.Vector3());
+  }
+  drop() {
+    const h = this.held; this.held = null;
+    if (!h) return;
+    if (h.ent.kind === 'prop') { h.ent.q.held = false; h.ent.q.v.copy(h.vel); }
+    if (h.ent.kind === 'car') this.carVel(h.ent.c.physics, h.vel.x, h.vel.z, true);
+  }
+
+  // ---------------------------------------------------------------- doing things to things
+  carVel(P, vx, vz, set) {
+    const s = Math.sin(P.heading), c = Math.cos(P.heading);
+    const f = vx * s + vz * c, l = vx * c - vz * s;     // (into the car's own frame: along it, across it)
+    if (set) { P.vx = f; P.vy = l; } else { P.vx += f; P.vy += l; }
+  }
+  push(ent, at, vx, vy, vz) {
+    if (ent.kind === 'person') { const par = ent.p.root.parent; if (par) { par.updateMatrixWorld(); const m = new THREE.Matrix3().setFromMatrix4(par.matrixWorld).invert(); _w.set(vx, vy, vz).applyMatrix3(m); ent.p.knock(_w.x, _w.y, _w.z); } else ent.p.knock(vx, vy, vz); if (ent.p === this.me) this.jump.y = 0; }
+    else if (ent.kind === 'prop') { const q = ent.q; q.v.x += vx * 40 / q.m * 0.5; q.v.y += vy * 40 / q.m * 0.5; q.v.z += vz * 40 / q.m * 0.5; q.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(12); }
+    else this.carVel(ent.c.physics, vx * 0.6, vz * 0.6, false);
+  }
+  blast(at, R, power) {
+    for (const [o, ent] of this.pickables()) {
+      o.getWorldPosition(_v); const d = _v.distanceTo(at); if (d > R) continue;
+      const k = power * (1 - d / R) ** 1.2; _w.copy(_v).sub(at).setY(0); if (_w.lengthSq() < 1e-4) _w.set(Math.random() - 0.5, 0, Math.random() - 0.5); _w.normalize();
+      this.push(ent, _v, _w.x * k, k * 0.55, _w.z * k);
+    }
+  }
+  remove(ent) {
+    if (ent.kind === 'person') {
+      const p = ent.p; if (p === this.me) this.leave();
+      if (!this.people.includes(p)) { p.root.visible = false; return; }      // (one of the game's own: hidden, not torn out of its job)
+      p.root.removeFromParent(); this.ctx.Person.all.delete(p); this.people = this.people.filter((x) => x !== p);
+    } else if (ent.kind === 'prop') { ent.q.mesh.removeFromParent(); this.props = this.props.filter((x) => x !== ent.q); }
+  }
+  clear() {
+    if (this.me) this.leave();
+    for (const p of this.people) { p.root.removeFromParent(); this.ctx.Person.all.delete(p); }
+    for (const q of this.props) q.mesh.removeFromParent();
+    this.people = []; this.props = [];
+  }
+  spawn(kind, at) {
+    if (this.mats[kind]) {
+      const p = new this.ctx.Person(this.mats[kind], 0);
+      const cam = this.ctx.camera.position;
+      p.place(at.x, at.z, Math.atan2(cam.x - at.x, cam.z - at.z));
+      this.ctx.scene.add(p.root); p.sandbox = true; this.people.push(p);
+      return p;
+    }
+    const M = this.mats.prop[kind];
+    const shapes = {
+      cone: () => [new THREE.ConeGeometry(0.17, 0.5, 14).translate(0, 0, 0), 0.25, 1.2],
+      tyre: () => [new THREE.TorusGeometry(0.24, 0.12, 10, 20).rotateX(Math.PI / 2), 0.36, 9],
+      barrel: () => [new THREE.CylinderGeometry(0.29, 0.29, 0.88, 16), 0.45, 25],
+      crate: () => [new THREE.BoxGeometry(0.6, 0.6, 0.6), 0.36, 20],
+      ball: () => [new THREE.SphereGeometry(0.22, 16, 12), 0.22, 0.45],
+    };
+    const [geo, r, m] = shapes[kind]();
+    const mesh = new THREE.Mesh(geo, M); mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.position.set(at.x, at.y + r + 0.4, at.z);
+    this.ctx.scene.add(mesh);
+    const q = { mesh, r, m, kind, v: new THREE.Vector3(), w: new THREE.Vector3(), held: false };
+    this.props.push(q);
+    return q;
+  }
+
+  // ---------------------------------------------------------------- being someone
+  become(p) {
+    if (!this.people.includes(p)) {
+      // (one of the game's own people has a job; you take over a copy standing where they are)
+      p.root.getWorldPosition(_v);
+      p = this.spawn('marshal', _v);
+    }
+    if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
+    this.me = p; p.queue.length = 0; p.want = 'STAND';
+    this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.crouch = false;
+    this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
+    if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.toggleLock();
+    this.hintText(); this.paint();
+  }
+  leave() {
+    const p = this.me; this.me = null;
+    if (p) { p.queue.length = 0; p.want = 'STAND'; if (p.head) p.head.visible = true; }
+    this.keys.clear(); this.crouch = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.pad.style.display = 'none';
+    this.hintText();
+  }
+  driveMe(dt) {
+    const p = this.me, k = this.keys;
+    if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; return; }       // (knocked down: nothing to do till he's up)
+    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    // (the way the camera looks, flattened: forward and right)
+    const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
+    let mx = fx * fwd + rx * side, mz = fz * fwd + rz * side;
+    const len = Math.hypot(mx, mz);
+    const sprint = k.has('ShiftLeft') && !this.crouch && fwd > 0;
+    if (len > 0.01) {
+      mx /= len; mz /= len;
+      const v = this.crouch ? 0.9 : sprint ? 6.2 : 1.7;
+      p.queue.length = 0;
+      p.queue.push(sprint ? { go: [p.x + mx * 2, p.z + mz * 2], run: true } : { go: [p.x + mx * 2, p.z + mz * 2], v });
+      if (sprint) p.gait.spd = 6.2 / 4.6; else p.gait.spd = 1;
+      // (first person, walking sideways or back: he keeps facing where you look)
+      if (this.view === 1 && fwd <= 0) { p.queue[0].sidestep = true; p.face = Math.atan2(fx, fz); }
+    } else {
+      p.queue.length = 0;
+      if (this.view === 1) p.face = Math.atan2(fx, fz);
+    }
+    p.want = this.crouch ? 'SB_CROUCH' : 'STAND';
+  }
+  // after his update: the jump on top of where his feet are
+  afterMe(dt) {
+    const p = this.me, j = this.jump;
+    if (p.rag) return;
+    if (j.v !== 0 || j.y > 0) {
+      j.v -= GRAV * dt; j.y += j.v * dt;
+      if (j.y <= 0) { j.y = 0; j.v = 0; }
+    }
+    p.root.position.y += j.y;
+    if (p.head) p.head.visible = this.view !== 1;
+  }
+  // the camera, while you're someone (true: it's been placed)
+  cameraFrame(camera, dt) {
+    if (!this.me) return false;
+    const p = this.me;
+    p.root.updateMatrixWorld(true);
+    // (the head: from the body as it is now, even lying on the ground)
+    if (p.head) p.head.getWorldPosition(_v); else p.root.getWorldPosition(_v).setY(_v.y + 1.6);
+    if (p.rag) _v.y += 0.1; else _v.y += 0.1;
+    const y = this.look.yaw, pi = this.look.pitch;
+    const dx = -Math.sin(y) * Math.cos(pi), dy = Math.sin(pi), dz = -Math.cos(y) * Math.cos(pi);
+    if (this.view === 1) {
+      camera.position.copy(_v).addScaledVector(_w.set(dx, 0, dz), 0.12);
+    } else {
+      const want = _w.set(_v.x - dx * 3.4 + Math.cos(y) * 0.45, _v.y - dy * 3.4 + 0.35, _v.z - dz * 3.4 - Math.sin(y) * 0.45);
+      const g = this.ctx.groundAt(want.x, want.z) + 0.3; if (want.y < g) want.y = g;
+      if (!this.camAt) this.camAt = want.clone();
+      this.camAt.lerp(want, Math.min(1, dt * 14));
+      camera.position.copy(this.camAt);
+    }
+    camera.rotation.set(pi, y, 0, 'YXZ');
+    return true;
+  }
+
+  // ---------------------------------------------------------------- every frame
+  update(dt) {
+    if (!this.open && !this.people.length && !this.props.length) return;
+    const g = this.ctx.groundAt, cam = this.ctx.camera;
+    // what the mouse is holding
+    const h = this.held;
+    if (h) {
+      const t = this.holdTarget();
+      h.vel.copy(t).sub(h.last).divideScalar(Math.max(dt, 1e-3)); h.last.copy(t);
+      if (h.vel.length() > 40) h.vel.setLength(40);
+      if (h.ent.kind === 'person') {
+        const p = h.ent.p, r = p.rag;
+        if (!r || r.up > 0) p.knock(0, 0, 0);
+        const R = p.rag, i = h.point * 3, L = this.toLocal(p, t);
+        // (the point you hold goes where the mouse is; the rest of him hangs from it)
+        R.prev[i] = R.pos[i]; R.prev[i + 1] = R.pos[i + 1]; R.prev[i + 2] = R.pos[i + 2];
+        R.pos[i] = L.x; R.pos[i + 1] = L.y; R.pos[i + 2] = L.z; R.rest = 0;
+      } else if (h.ent.kind === 'prop') {
+        const q = h.ent.q; q.mesh.position.copy(t).add(h.off); q.v.copy(h.vel); q.w.multiplyScalar(0.9);
+      } else {
+        const P = h.ent.c.physics; P.x = t.x + h.off.x; P.z = t.z + h.off.z; P.vx = 0; P.vy = 0;
+        // (a car's held on the ground: the mouse's ray at the ground, not up in the air)
+        const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)); h.gl = gh; }
+      }
+    }
+    // you, as someone
+    if (this.me) this.driveMe(dt);
+    // the sandbox's people: their own lives, and a little sense
+    const car = this.ctx.player()?.physics;
+    for (const p of this.people) {
+      if (p !== this.me && !p.rag && car) this.instinct(p, car);
+      p.update(dt, g, {});
+      if (p === this.me) this.afterMe(dt);
+      // (anyone held up in the air by the mouse doesn't lie still and get up)
+    }
+    // the things
+    this.props.forEach((q, i) => this.stepProp(q, dt, i));
+    // the readout
+    if (this.open && (this.infoT = (this.infoT || 0) + dt) > 0.5) {
+      this.infoT = 0; const info = this.ctx.renderer.info;
+      this.info.textContent = `tris ${(info.render.triangles / 1e6).toFixed(2)}M  calls ${info.render.calls}\npeople ${this.people.length}  things ${this.props.length}\ncam ${cam.position.x.toFixed(0)}, ${cam.position.y.toFixed(0)}, ${cam.position.z.toFixed(0)}`;
+    }
+  }
+  // a car coming straight at him, fast and close: he gets out of the way (or tries to)
+  instinct(p, car) {
+    if (p.queue.length) return;
+    const s = Math.sin(car.heading), c = Math.cos(car.heading);
+    const wvx = s * car.vx + c * car.vy, wvz = c * car.vx - s * car.vy, sp = Math.hypot(wvx, wvz);
+    if (sp < 6) return;
+    const dx = p.x - car.x, dz = p.z - car.z, along = (dx * wvx + dz * wvz) / sp, across = (dx * -wvz + dz * wvx) / sp;
+    if (along < 0 || along / sp > 1.4 || Math.abs(across) > 2.6) return;
+    const side = across >= 0 ? 1 : -1, nx = -wvz / sp * side, nz = wvx / sp * side;
+    if (along / sp < 0.45) p.run([{ dive: [p.x + nx * 2.4, p.z + nz * 2.4] }, { wait: 1.6 }, { pose: 'STAND' }]);
+    else p.run([{ go: [p.x + nx * 3.5, p.z + nz * 3.5], panic: true }, { face: [car.x, car.z] }]);
+  }
+  stepProp(q, dt, i) {
+    const m = q.mesh, g = this.ctx.groundAt;
+    if (!q.held) {
+      q.v.y -= GRAV * dt;
+      m.position.addScaledVector(q.v, dt);
+      const gy = g(m.position.x, m.position.z) + q.r * 0.8;
+      if (m.position.y < gy) {
+        m.position.y = gy;
+        if (q.v.y < 0) q.v.y = q.v.y < -2 ? -q.v.y * (q.kind === 'ball' ? 0.7 : 0.3) : 0;
+        const fr = Math.max(0, 1 - dt * (q.kind === 'ball' ? 0.6 : 3.5));
+        q.v.x *= fr; q.v.z *= fr; q.w.multiplyScalar(Math.max(0, 1 - dt * 3));
+        if (q.kind === 'ball' || q.kind === 'tyre') q.w.set(q.v.z / q.r, q.w.y, -q.v.x / q.r);     // (rolling)
+      }
+    }
+    if (q.w.lengthSq() > 1e-6) { const a = q.w.length() * dt; m.rotateOnWorldAxis(_w.copy(q.w).normalize(), a); }
+    // into each other
+    for (let k = i + 1; k < this.props.length; k++) {
+      const o = this.props[k]; _v.copy(o.mesh.position).sub(m.position); const d = _v.length(), min = q.r + o.r;
+      if (d > 1e-4 && d < min) {
+        _v.divideScalar(d); const push = (min - d) / 2;
+        m.position.addScaledVector(_v, -push); o.mesh.position.addScaledVector(_v, push);
+        const rel = _w.copy(o.v).sub(q.v).dot(_v);
+        if (rel < 0) { const j = -1.4 * rel / (1 / q.m + 1 / o.m); q.v.addScaledVector(_v, -j / q.m); o.v.addScaledVector(_v, j / o.m); }
+      }
+    }
+    // into people: fast and heavy enough, it knocks them over
+    const sp = q.v.length();
+    if (sp > 3.5 && !q.held) {
+      for (const p of this.ctx.Person.all) {
+        if (!p.root.parent || !p.root.visible) continue;
+        p.root.getWorldPosition(_v);
+        if ((_v.x - m.position.x) ** 2 + (_v.z - m.position.z) ** 2 > (q.r + 0.3) ** 2 || m.position.y < _v.y - 0.2 || m.position.y > _v.y + 1.9) continue;
+        const k = Math.min(1, q.m / 30) * 0.8;
+        if (sp * k > 1.5) this.push({ kind: 'person', p }, _v, q.v.x * k, 1.5 * k, q.v.z * k);
+        q.v.multiplyScalar(0.5);
+      }
+    }
+    // into cars: shoved by them, and shoving back if it's heavy
+    for (const c of [this.ctx.player(), ...this.ctx.aiCars()]) {
+      const P = c?.physics; if (!P) continue;
+      const s = Math.sin(P.heading), co = Math.cos(P.heading), dx = m.position.x - P.x, dz = m.position.z - P.z;
+      const a = dx * s + dz * co, b = dx * co - dz * s, L = 2.3 + q.r, W = 0.95 + q.r;
+      if (Math.abs(a) > L || Math.abs(b) > W || m.position.y > g(P.x, P.z) + 1.3 + q.r) continue;
+      // (out of the nearer side)
+      const outA = L - Math.abs(a), outB = W - Math.abs(b);
+      const nx = outA < outB ? s * Math.sign(a) : co * Math.sign(b), nz = outA < outB ? co * Math.sign(a) : -s * Math.sign(b);
+      m.position.x += nx * Math.min(outA, outB); m.position.z += nz * Math.min(outA, outB);
+      const cvx = s * P.vx + co * P.vy, cvz = co * P.vx - s * P.vy;
+      const rel = (q.v.x - cvx) * nx + (q.v.z - cvz) * nz;
+      if (rel < 0) {
+        q.v.x -= 1.4 * rel * nx; q.v.z -= 1.4 * rel * nz; q.v.y += Math.min(6, -rel * 0.25);
+        q.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(-rel * 1.5);
+        this.carVel(P, rel * nx * q.m / 700, rel * nz * q.m / 700, false);
+      }
+    }
+  }
+}

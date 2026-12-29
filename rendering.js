@@ -64,12 +64,13 @@ import * as sceneryFile from './scenery.js';
 import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
+import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 269;
+const BUILD = 270;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -77,7 +78,7 @@ const updateScreen = startUpdates({
   'input.js': inputFile.BUILD, 'physics.js': physicsFile.BUILD, 'sound.js': soundFile.BUILD,
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
-  'sky.js': skyFile.BUILD, 'wake.js': WAKE_BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
+  'sky.js': skyFile.BUILD, 'wake.js': WAKE_BUILD, 'sandbox.js': SANDBOX_BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
   'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD, 'lod.js': LOD_BUILD,
 });
 
@@ -1751,11 +1752,23 @@ const menuButton = (label, onTap, dim) => {
   b.addEventListener('click', (e) => { e.stopPropagation(); onTap(); });
   return b;
 };
+// THE SANDBOX (sandbox.js): only from this menu; made the first time it's opened
+let sandbox = null;
+function openSandbox() {
+  if (!sandbox) sandbox = new Sandbox({
+    scene, camera, renderer, groundAt, Person: PersonFigure, POSES: PERSON_POSES, mats: { marshal: marshalMats },
+    player: () => ({ physics, obj: carModel.car }),
+    aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
+    setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
+  });
+  sandbox.show();
+}
 function openVehicleMenu() {
   vehicleMenu.innerHTML = '';
   if (!packed) return;
   vehicleMenu.appendChild(menuButton(heavyMode ? `${packed.NAME}  ✓` : packed.NAME, () => { if (!heavyMode) enterCode('SWAP'); vehicleMenu.style.display = 'none'; }));
   if (heavyMode) vehicleMenu.appendChild(menuButton('Back to the car', () => { enterCode('SWAP'); vehicleMenu.style.display = 'none'; }, true));
+  vehicleMenu.appendChild(menuButton('Sandbox', () => { openSandbox(); vehicleMenu.style.display = 'none'; }));
   vehicleMenu.appendChild(menuButton('Close', () => { vehicleMenu.style.display = 'none'; }, true));
   vehicleMenu.style.maxHeight = '86vh';
   vehicleMenu.style.overflowY = 'auto';
@@ -4460,6 +4473,7 @@ function updateCamera(dt) {
   forward.set(Math.sin(physics.heading), 0, Math.cos(physics.heading));
   // (the washing machine's win: a camera out front, looking back at it and him)
   if (craneCamera(camera, dt)) return;
+  if (sandbox?.cameraFrame(camera, dt)) return;   // (being someone in the sandbox)
   if (cameraMode !== 'spectator') spec.on = false;
   if (cameraMode === 'spectator') { spectatorCamera(dt); return; }
   if (washerParty?.cam) {
@@ -6429,7 +6443,7 @@ setInterval(() => { if (perf.on) perfShow(); }, 500);
 renderer.setAnimationLoop(() => {
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
-  const dt = Math.min(clock.getDelta(), 0.05);   // avoid huge jumps after a pause
+  const dt = Math.min(clock.getDelta(), 0.05) * (sandbox ? Math.max(1e-4, sandbox.timeScale) : 1);   // avoid huge jumps after a pause (and the sandbox's slow motion)
   // (THE LOADING SCREEN: lifted once a few frames are drawn and the car's body has arrived, or after 15 s at most)
   { const L = (window.__ld ??= { n: 0, t: performance.now(), el: document.getElementById('loading') }); if (L.el) { L.n++;
       const body = carModel.car.userData.bodyLoading, ready = !body || carModel.car.userData.bodyShown2 || carModel.car.userData.bodyShown;
@@ -6497,6 +6511,7 @@ renderer.setAnimationLoop(() => {
   if (aiField?.holdPlayer && !(input.throttle > 0.05 && !input.clutch)) input.brake = 1;
   if (driverOut || driverDead || washerParty) { input.throttle = 0; input.brake = 1; input.steer = 0; }     // (nobody in it, or nobody alive, or he's out with his trophy)
   craneInput(input);
+  if (sandbox?.me) { input.throttle = 0; input.brake = 1; input.steer = 0; }   // (you're someone in the sandbox: the car waits)
   if (cameraMode === 'spectator' && !crane) { input.throttle = 0; input.brake = 1; input.steer = 0; }     // (flying about: the car waits)
   if (WASHER) { physics.damageOff = true; if (!physics.spec.washer) physics.spec = washerTuned(physics.spec); }      // (the washing machine can't be hurt, and grips like nothing else)
   // the pit lane: the limiter, the team guiding you in, the car held on its marks
@@ -6748,6 +6763,7 @@ renderer.setAnimationLoop(() => {
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
     updateWake(viewAt);
+    sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
   physics.trackWetness = rain.wetness;
