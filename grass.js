@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 18;
+export const BUILD = 19;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -386,7 +386,7 @@ const GRASS_VERT_HEAD = /* glsl */`
 uniform vec2 uWind; uniform float uTime;
 uniform highp sampler2D uMask; uniform float uMaskN;
 uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
-uniform vec3 uCam; uniform float uPx; uniform float uDetail;
+uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetail;
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
 uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide;
 varying float vTip;
@@ -412,7 +412,7 @@ const GRASS_VERT_BODY = /* glsl */`
   vec2 gm = gMask(gRoot);
   float gGround = gm.y;
   vec3 gRoot3 = vec3(gRoot.x, gGround, gRoot.y);
-  float gD = distance(gRoot, uCam.xz), gD3 = distance(gRoot3, uCam);
+  float gD = distance(gRoot, uCentre), gD3 = distance(gRoot3, uCam);   // (the rings round the bubble's centre: a little ahead of the camera)
   // how much of the grass this ring grows here: fading in where the ring inside it fades out,
   // fading out at its own edge, thinning with distance, and with how small a tuft looks on screen
   float keep = smoothstep(uRout, uRout * 0.7, gD);
@@ -537,7 +537,7 @@ export class GrassField {
       uWind: { value: new THREE.Vector2() }, uTime: { value: 0 },
       uMask: { value: this.maskTex }, uMaskN: { value: this.maskN },
       uCrush: { value: this.crushTex },
-      uCam: { value: new THREE.Vector3() }, uPx: { value: 400 }, uDetail: { value: 1 },
+      uCam: { value: new THREE.Vector3() }, uCentre: { value: new THREE.Vector2() }, uPx: { value: 400 }, uDetail: { value: 1 },
       uTrans: { value: 0.55 },
     };
     this.rings = rings.map((r, k) => {
@@ -650,7 +650,12 @@ export class GrassField {
     const S = this.shared;
     S.uCam.value.set(x, y ?? this.groundY + groundAt(x, z) + 1.5, z);
     S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));   // (a tuft's size on screen per metre, ~ at 1000 dots across)
-    for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(x / r.s) - r.n / 2, Math.floor(z / r.s) - r.n / 2);
+    // The bubble's centre: ahead of the camera the way it looks (in the chase view the car sits in
+    // the middle of the thickest grass, not at its front edge with the lushest patch trailing behind)
+    const fl = Math.hypot(dx, dz) || 1, ahead = this.rings[0].R * 0.6;
+    const cx = x + (dx / fl) * ahead, cz = z + (dz / fl) * ahead;
+    S.uCentre.value.set(cx, cz);
+    for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(cx / r.s) - r.n / 2, Math.floor(cz / r.s) - r.n / 2);
     this._moveMask(x, z);
     this._moveCrush(x, z);
   }
