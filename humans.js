@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 16;
+export const BUILD = 17;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -74,7 +74,16 @@ function helmetOn(head, S, col) {
   const dark = HELMET.dark && new THREE.Mesh(HELMET.dark, new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
   const out = [shell, visor, dark].filter(Boolean);
   for (const m of out) { m.position.copy(at); m.castShadow = true; head.add(m); }
-  return out;
+  // (further off, the same helmet in far fewer triangles: a rounded shell and its visor band; then just the shell)
+  if (!HELMET.lo) {
+    HELMET.shell.computeBoundingBox(); const bb = HELMET.shell.boundingBox, sz = bb.getSize(new THREE.Vector3()), cc = bb.getCenter(new THREE.Vector3());
+    const ball = (w, h) => new THREE.SphereGeometry(0.5, w, h).scale(sz.x, sz.y, sz.z).translate(cc.x, cc.y, cc.z);
+    HELMET.lo = [ball(16, 12), new THREE.SphereGeometry(0.5, 12, 4, -0.95 + Math.PI / 2, 1.9, 1.2, 0.55).scale(sz.x * 1.02, sz.y * 1.02, sz.z * 1.02).translate(cc.x, cc.y, cc.z), ball(9, 6)];
+  }
+  const loS = new THREE.Mesh(HELMET.lo[0], shell.material), loV = new THREE.Mesh(HELMET.lo[1], visor ? visor.material : shell.material), farS = new THREE.Mesh(HELMET.lo[2], shell.material);
+  for (const m of [loS, loV, farS]) { m.position.copy(at); m.visible = false; head.add(m); }
+  loS.castShadow = true;
+  return { levels: [out, [loS, loV], [farS]] };
 }
 
 // ------------------------------------------------------------ shared shapes and pictures
@@ -309,8 +318,8 @@ export function dress(p) {
   for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
   // the pit crew's helmet, in place of the head, in their helmet colour
   // (shown at every distance: under it there's no head)
-  if (look.helmet) helmetOn(head, S, mats.helmet?.color || new THREE.Color(0xf2f2f2));
-  p.body = { s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
+  const helmet = look.helmet ? helmetOn(head, S, mats.helmet?.color || new THREE.Color(0xf2f2f2)) : null;
+  p.body = { helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
 }
 // the eyes, and the lids over them: blinking every few seconds (the eye drawn in his skin's colour for a moment)
@@ -577,6 +586,7 @@ export function updateHumans(camera, Person, quality = 1) {
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
       B.rig.visible = lod >= 0;
+      if (B.helmet?.levels) B.helmet.levels.forEach((L, i) => { for (const m of L) m.visible = i === lod; });
       B.shell.visible = lod === 0; if (B.vest) B.vest.visible = lod === 0;
       if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; if (B.vc) B.vc.on = false; }
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
