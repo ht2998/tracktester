@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 21;
+export const BUILD = 22;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -755,10 +755,10 @@ export class Sandbox {
       }
       p.x += nx * push; p.z += nz * push; p.root.position.x = p.x; p.root.position.z = p.z;
       // walking into a fence or a tree: up it you go
-      if ((s.kind === 'fence' || s.kind === 'tree') && !this.jump.state && (mx * nx + mz * nz) < -0.5) {
+      if ((s.kind === 'fence' || s.kind === 'tree' || s.kind === 'concrete') && !this.jump.state && (mx * nx + mz * nz) < -0.5) {
         const g = this.ctx.groundAt(p.x, p.z);
         this.jump.state = 'climb'; this.jump.y = Math.max(0, feet - g); this.jump.v = 0;
-        this.climb = { nx, nz, kind: s.kind, max: s.kind === 'tree' ? 6 : Math.max(1, s.top - g - 0.35), ob: o, ph: 0 };
+        this.climb = { nx, nz, kind: s.kind, top: s.top, max: s.kind === 'tree' ? 6 : s.kind === 'concrete' ? Math.max(0.3, s.top - g) : Math.max(1, s.top - g - 0.35), ob: o, ph: 0 };
       }
     }
   }
@@ -775,6 +775,9 @@ export class Sandbox {
       j.y = c.max;
       // (a fence: over the top and dropping down the other side; a tree: as high as it goes)
       if (c.kind === 'fence' && W.fwd > 0.2) { p.x -= c.nx * 0.9; p.z -= c.nz * 0.9; p.root.position.x = p.x; p.root.position.z = p.z; this.letGo(true); }
+      // (a concrete wall: up and onto the top of it, standing there)
+      if (c.kind === 'concrete' && W.fwd > 0.2) { p.x -= c.nx * 0.45; p.z -= c.nz * 0.45; p.root.position.x = p.x; p.root.position.z = p.z;
+        this.climb = null; j.state = null; j.y = 0; j.v = 0; this.lastSup = c.top; }
     }
   }
   letGo(over = false) {

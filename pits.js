@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 46;
+export const BUILD = 47;
 
 import * as THREE from 'three';
 
@@ -810,9 +810,10 @@ export class Person {
     if (this.moving > 0.02 && !this.stagger && !this.keyed && !this.rag) {
       const M = this.moving, ph = this.phase, run = rk;
       const stance = -Math.sin(ph);                                  // (+: his weight's on the left foot)
-      this.hips.position.x = stance * (0.012 + 0.016 * run) * M;
-      this.swayZ = -stance * (0.025 + 0.03 * run) * M;
-      this.torso.rotation.z += stance * (0.03 + 0.04 * run) * M;
+      // (walking: a little more side to side, the weight going well over each foot)
+      this.hips.position.x = stance * (0.017 + 0.011 * run) * M;
+      this.swayZ = -stance * (0.034 + 0.021 * run) * M;
+      this.torso.rotation.z += stance * (0.04 + 0.03 * run) * M;
       this.torso.rotation.x += (Math.min(0.22, Math.max(0, speed - 4) * 0.09) * rk + Math.min(0.05, speed * 0.025) * (1 - rk)) * M;   // (sprinting: well forward)
     } else if (!this.rag) { this.hips.position.x *= 0.85; this.swayZ = (this.swayZ || 0) * 0.85; }
     // STANDING AT EASE: the weight on one leg (that hip a touch out, the other knee soft), arms hanging loose

@@ -28,7 +28,7 @@
     "ai.js": 21,
     "f1.js": 258,
     "garage.js": 70,
-    "pits.js": 46,
+    "pits.js": 47,
     "trackside.js": 17,
     "assets.js": 1,
     "racecontrol.js": 13,
@@ -37,8 +37,8 @@
     "globe.js": 1,
     "lod.js": 2,
     "wake.js": 1,
-    "sandbox.js": 21,
+    "sandbox.js": 22,
     "humans.js": 52
   },
-  "updated": "29 Dec 22:18"
+  "updated": "29 Dec 22:19"
 }
