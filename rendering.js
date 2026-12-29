@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 288;
+const BUILD = 289;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5316,6 +5316,13 @@ const marshalMats = {
   helmet: new THREE.MeshPhysicalMaterial({ color: 0xf2f2f2, roughness: 0.25, clearcoat: 1 }), visor: new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.6, roughness: 0.1 }),
   glove: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 }), boot: driverMats.boot,
 };
+// (the big track surfaces, half a million triangles each, cast no shadow: they only ever shaded themselves, for
+// a lot of drawing and nothing to see. Looked for once the track's built)
+let bigNoShadowT = 0;
+function bigSurfacesNoShadow(dt) {
+  if (bigNoShadowT > 2 || (bigNoShadowT += dt) < 2) return; bigNoShadowT = 3;
+  scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.castShadow && o.geometry) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position?.count || 0) / 3; if (n > 300000) o.castShadow = false; } });
+}
 let oldFigureGone = false;
 let sbDriverOut = false;     // (the sandbox has him out of the car: nothing may put him back in his seat meanwhile)
 function hideOldFigure() {   // (once the new body is in his seat, the car body's own old figure of him goes for good)
@@ -6962,7 +6969,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure();
+  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure(); bigSurfacesNoShadow(dt);
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);

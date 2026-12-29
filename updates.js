@@ -21,11 +21,19 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 209;
+export const BUILD = 210;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 165, date: '29 Dec 2026', title: 'Gloves and a steadier cockpit',
+    items: [
+      ['Gripping gloves', 'Drivers have their jointed gloves back, now in black, wrapping round the wheel, the gear lever and the handbrake instead of resting a palm on them', 'new'],
+      ['A steadier view', 'The view from the cockpit still moves with the driver\'s head, but smoothed, the way your eyes stay steady while your head is thrown about', 'fix'],
+      ['Faster', 'The big track surfaces no longer draw shadows onto themselves, which cost a lot for nothing you could see', 'fix'],
+    ],
+  },
   {
     id: 164, date: '29 Dec 2026', title: 'Leaves, grass, sky and better-built people',
     items: [
