@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 40;
+export const BUILD = 41;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -175,7 +175,7 @@ uniform float uPiece; uniform vec4 uCrease; uniform vec4 uBendL; uniform vec4 uB
 // nose and chin, warm cheeks, the lips. And their mood moving it: uMood = (smile, brows up, brows knit, mouth
 // open). uFace = (the eyes' height, how far apart, the face's middle front z, mouth drop). Far off (uPaintEyes)
 // the eyeballs aren't drawn: the eyes are painted in as they read from a distance, dark, not white
-uniform vec4 uMood; uniform vec4 uFace; uniform float uPaintEyes; uniform float uShades;
+uniform vec4 uMood; uniform vec4 uFace; uniform float uPaintEyes; uniform float uShades; uniform float uHelmet; uniform float uNeckY;
 vec3 facePaint(vec3 c, vec3 p, vec3 n) {
   if (n.z < 0.1) return c;
   float ey = uFace.x, sep = uFace.y, ax = abs(p.x), dy = p.y - ey;
