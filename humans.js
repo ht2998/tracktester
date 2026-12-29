@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 14;
+export const BUILD = 15;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=8')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=9')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -423,7 +423,7 @@ function clothes(p, dt) {
   p.root.getWorldPosition(_a); _a.add(_b.copy(p.hips.position).applyQuaternion(_rq));
   B.soft = B.soft || {};
   const off = spring(B.soft, _a, dt, 220, 9, 0.03);
-  B.look.softV.copy(off).multiplyScalar(0.7).applyQuaternion(_ri);
+  B.look.softV.copy(off).multiplyScalar(0.38).applyQuaternion(_ri);   // (a little: firm, not wobbly)
 }
 // breathing (slow standing still, faster on the move, fast after running) and blinking
 function life(p, dt, t) {
