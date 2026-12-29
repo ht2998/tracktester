@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 47;
+export const BUILD = 48;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -129,10 +129,21 @@ function geo(A, p, uv) {
   g.computeBoundingSphere();
   return g;
 }
+// how much narrower at each height: the full 15% from the top of the pelvis down through the hips and the
+// tops of the thighs, easing back to nothing at the waist above and towards the knees below
+function pelvisNarrow(waistY, pelvisY, hipJointY, kneeY) {
+  const top = pelvisY + 0.06, bot = hipJointY - 0.08; waistY = Math.max(waistY, top + 0.02);
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return (y) => 1 - 0.15 * (y > top ? 1 - ss(top, waistY + 0.04, y) : y < bot ? ss(kneeY + 0.12, bot, y) : 1);
+}
 function prepare(s) {
   const D = DATA['body_' + s], A = D.A;
   const J = D.joints.map((j) => new THREE.Vector3(j[0], j[1], j[2]));
   const idx = Object.fromEntries(D.bones.map((b, i) => [b, i]));
+  // THE WOMEN'S PELVIS: about 15% narrower across the hips, the thighs to match (easing out up towards the
+  // waist and down towards the knees). The hip joints come in with it, so the legs turn where they should
+  const narrow = s === 'f' ? pelvisNarrow(J[idx.spine_01].y, J[idx.pelvis].y, J[idx.thigh_l].y, J[idx.calf_l].y) : null;
+  if (narrow) for (const b of ['thigh_l', 'thigh_r']) J[idx[b]].x *= narrow(J[idx[b]].y);
   // the arms made as long as the old figures' (0.29 m a bone), so what they hold sits in their hands
   const off = J.map((j, i) => (D.parents[i] < 0 ? j.clone() : j.clone().sub(J[D.parents[i]])));
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
@@ -159,18 +170,15 @@ function prepare(s) {
     creases: new THREE.Vector4(Math.abs(J[idx.lowerarm_l].x), J[idx.calf_l].y, J[idx.pelvis].y + 0.05, J[idx.foot_l].y), chestY: J[idx.spine_03].y,
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
-  // THE WOMEN'S WAIST: taken in about 15% at its narrowest (the natural waist, above the hips), easing back out
-  // above and below; the body and every garment the same, so the clothes still fit as they did
-  if (s === 'f') {
-    const S = SH.f, y0 = (J[idx.spine_01].y + J[idx.spine_02].y) / 2, cz = J[idx.spine_01].z, done = new Set();
+  // (the pelvis and thighs taken in: the body and every garment the same, so the clothes still fit as they did)
+  if (narrow) {
+    const S = SH.f, done = new Set();
     for (const g of [...S.lods, S.shirt, S.pants, S.tee, S.singlet, S.shorts, S.skirtGeo, S.vestGeo]) {
       const a = g?.attributes.position; if (!a || done.has(a.array)) continue; done.add(a.array);
-      for (let i = 0; i < a.count; i++) {
-        const y = a.getY(i), k = 1 - 0.15 * Math.exp(-(((y - y0) / 0.085) ** 2));
-        a.setX(i, a.getX(i) * k); a.setZ(i, cz + (a.getZ(i) - cz) * (0.5 + 0.5 * k));     // (mostly from the sides, a little front to back)
-      }
+      for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * narrow(a.getY(i)));
       a.needsUpdate = true; g.computeBoundingSphere();
     }
+    S.hipX *= narrow(J[idx.pelvis].y + 0.05);
   }
 }
 
