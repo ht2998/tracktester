@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -66,6 +66,7 @@ export class Sandbox {
       marshal: this.ctx.mats?.marshal || { look: 'marshal', suits: [M(0xff7a12)], helmet, visor, glove, boot },
       crew: { look: 'crew', suits: [M(0x1d2a66, 0.8)], helmet, visor, glove, boot },
       medic: { look: 'medic', suits: [M(0xf4f4f0, 0.8)], helmet, visor, glove, boot },
+      fan: { look: 'fan', suits: [M(0x777777, 0.8)], helmet, visor, glove, boot },
       prop: {
         cone: M(0xff6a13, 0.6), tyre: M(0x151515, 0.9), barrel: M(0x2f6fb5, 0.5), crate: M(0x9a7b4f, 0.85), ball: M(0xd8262c, 0.4),
       },
@@ -98,7 +99,7 @@ export class Sandbox {
     for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
-    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
+    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['fan', 'Spectator'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
     label('Time');
     const tm = row(); this.timeBtns = [];
     for (const [s, t] of [[1, '1×'], [0.5, '½×'], [0.2, '⅕×'], [0, 'Stop']]) this.timeBtns.push(btn(tm, t, () => { this.timeScale = s; this.paint(); }, String(s)));
@@ -412,9 +413,10 @@ export class Sandbox {
     for (const q of this.props) q.mesh.removeFromParent();
     this.people = []; this.props = [];
   }
-  spawn(kind, at) {
-    if (this.mats[kind]) {
-      const p = new this.ctx.Person(this.mats[kind], 0);
+  spawn(kind, at, sex) {
+    if (this.mats[kind] || typeof kind === 'object') {
+      const p = new this.ctx.Person(typeof kind === 'object' ? kind : this.mats[kind], 0);
+      if (sex) p.sex = sex;
       const cam = this.ctx.camera.position;
       p.place(at.x, at.z, Math.atan2(cam.x - at.x, cam.z - at.z));
       this.ctx.scene.add(p.root); p.sandbox = true; this.people.push(p);
@@ -443,7 +445,7 @@ export class Sandbox {
     if (!this.people.includes(p)) {
       // (one of the game's own people has a job; you take over a copy standing where they are)
       p.root.getWorldPosition(_v);
-      p = this.spawn('marshal', _v);
+      p = this.spawn(p.mats?.look === 'fan' || p.mats?.look === 'medic' ? p.mats : 'marshal', _v, p.sex);
     }
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     this.me = p; p.queue.length = 0; p.want = 'STAND';
