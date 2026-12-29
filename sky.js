@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -247,6 +247,29 @@ export class SkySystem {
 
     this.sunDir = new THREE.Vector3();
     this.skyColour = new THREE.Color();
+    // --- The sky dome: deeper blue overhead, paler and hazier down at the horizon (the colour the
+    // distance fades into: see the haze in rendering.js), and a glow round the sun ---
+    this.zenith = new THREE.Color(); this.horizon = new THREE.Color();
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
+      uniforms: { uZenith: { value: this.zenith }, uHorizon: { value: this.horizon }, uSunDir: { value: this.sunDir },
+        uSunCol: { value: new THREE.Color() }, uGlow: { value: 1 } },
+      vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uGlow; varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float t = pow(1.0 - clamp(d.y, 0.0, 1.0), 3.0);                 // 1 at the horizon, 0 overhead
+          vec3 col = mix(uZenith, uHorizon, t);
+          float s = max(dot(d, normalize(uSunDir)), 0.0);
+          col += uSunCol * (pow(s, 6.0) * 0.22 + pow(s, 64.0) * 0.35 + pow(s, 900.0) * 2.0) * uGlow;   // haze round the sun, the sun's own glow, its disc
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
+      side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+    }));
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = -1000;
+    this.dome.layers.enableAll();
+    scene.add(this.dome);
     this._c = new THREE.Color();
     this.envFactor = 1;
     this.lastEnv = -1;
@@ -544,7 +567,14 @@ export class SkySystem {
     sky.multiplyScalar(1 - 0.55 * this.gloom);                      // heavy rain: a dark, gloomy sky
     if (this.flash > 0) sky.lerp(C.white, Math.min(0.85, this.flash * 0.8));   // lightning
     this.scene.background.copy(sky);
-    if (this.scene.fog) this.scene.fog.color.copy(sky);
+    // (the dome: overhead a little deeper; at the horizon paler, the haze, less so when it's grey)
+    this.zenith.copy(sky).multiplyScalar(0.8);
+    this._c.setRGB(0.9, 0.92, 0.95).multiplyScalar(0.25 + 0.75 * day);
+    this.horizon.copy(sky).lerp(this._c, 0.32 * (1 - cloud) * (1 - this.gloom));
+    this.dome.material.uniforms.uSunCol.value.copy(this.sun.color).multiplyScalar(smooth(-0.05, 0.1, el) * (1 - 0.8 * cloud));
+    if (camera) { camera.getWorldPosition(this.dome.position); this.dome.scale.setScalar(camera.far * 0.9); }
+    else { this.dome.position.set(centre.x, centre.y ?? 0, centre.z); this.dome.scale.setScalar(900); }
+    if (this.scene.fog) this.scene.fog.color.copy(this.horizon);
 
     // --- Reflections: the paint and metal reflect a bright studio, which
     // must fade at night or the car would glow ---

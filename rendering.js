@@ -141,6 +141,22 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec9ef);   // sky blue
 scene.fog = new THREE.Fog(0x9ec9ef, 40, 160);   // distant things fade into the sky
+// HAZE: the distance fades into the horizon's colour (see the sky dome in sky.js) the way air does:
+// building quickly through the middle distance, then slowly; thicker for things below the camera
+// (valleys, the far side of a dip) than above it (hilltops stand out against the sky)
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying float vFogY;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogY = (inverse(viewMatrix) * mvPosition).y;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying float vFogY;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp(- fogDensity * fogDensity * vFogDepth * vFogDepth);
+  #else
+    float fogT = clamp((vFogDepth - fogNear) / (fogFar - fogNear), 0.0, 1.0);
+    float fogFactor = (1.0 - exp(-1.2 * fogT)) / (1.0 - exp(-1.2));
+  #endif
+  fogFactor = min(1.0, fogFactor * clamp(1.0 - (vFogY - cameraPosition.y) / 80.0, 0.5, 1.25));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+#endif`;
 
 // WHICH PLACE TO DRIVE: the test area (gravel trap, grass, slalom, cones,
 // garages and barriers) or Sepang (a flat mock-up of the real circuit).
