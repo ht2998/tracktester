@@ -456,7 +456,8 @@ function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughne
 // the usual number of plants.
 // forest: just trees, lots of them, in simpler shapes (for the thick woods
 // further out, where you only see them from a distance)
-export function buildFlora(scene, { isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false }) {
+// size: how big the trees grow (1 full-grown; less for saplings)
+export function buildFlora(scene, { isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false, size = 1 }) {
   const uniforms = { uWind: { value: new THREE.Vector2() }, uTime: { value: 0 } };
   const rand = seeded(seed ?? (style === 'tropical' ? 1234 : 4321));
   const L1 = forest ? 0 : 1;          // (by the track: full trees near, simple shapes far; the far forest is simple already)
@@ -562,7 +563,7 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
       const want = !groves || (isTree ? g > -0.1 : kind.name === 'grass' ? g < 0.6 : g > -0.6);
       const r1 = rand(), r2 = rand(), r3 = rand();
       if (!want || !canPlace(x, z, kind.clear, isTree)) continue;
-      const s = isTree ? 0.8 + r1 * 0.45 : 0.7 + r1 * 0.6;
+      const s = (isTree ? 0.8 + r1 * 0.45 : 0.7 + r1 * 0.6) * (isTree ? size : 1);
       q.setFromAxisAngle(up, r2 * Math.PI * 2);
       m4.compose(p.set(x, 0, z), q, sc.set(s, s * (0.9 + r3 * 0.2), s));
       tint.setHSL(0, 0, 0.85 + r3 * 0.3);

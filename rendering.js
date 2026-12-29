@@ -648,7 +648,19 @@ const flora = (() => {
         return e > 12 && e < 65 && !underRoof(x, z) && !nearSolid(x, z, 4);
       },
     });
-    return { count: near.count + woods.count + belt.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); } };
+    // saplings and bushes along the woods' edge, so the trees step down to the grass instead of
+    // standing in a wall of trunks
+    const edge = buildFlora(scene, {
+      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 133, density: Q(0.6, 0.9), size: 0.42,
+      area: { minX: minX - 60, maxX: maxX + 60, minZ: minZ - 60, maxZ: maxZ + 60 },
+      colliders,
+      canPlace: (x, z) => {
+        if (S(x, z) !== 'grass') return false;
+        const e = sepang.edgeDist(x, z);
+        return e > 8 && e < 16 && !underRoof(x, z) && !nearSolid(x, z, 2.5);
+      },
+    });
+    return { count: near.count + woods.count + belt.count + edge.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); edge.setWind(x, z, t); } };
   }
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
