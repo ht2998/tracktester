@@ -203,7 +203,7 @@ function growTree(rand, kind, { lite = false } = {}) {
   const trunkAt = (y) => { const t = Math.min(1, y / topY); const i = Math.min(TN - 1, Math.floor(t * TN)), f = t * TN - i; const a = trunk[i], b = trunk[i + 1]; return { x: a.x + (b.x - a.x) * f, y, z: a.z + (b.z - a.z) * f, r: a.r + (b.r - a.r) * f }; };
   // where the envelope's edge is, from its middle, in a direction
   const reach = (dx, dy, dz) => { const L = Math.hypot(dx / R, dy / ry, dz / R); return 1 / (L || 1); };
-  const cards = [];
+  const cards = [], boughs = [];
   const nB = Math.round((sp.boughs[0] + rand() * (sp.boughs[1] - sp.boughs[0])) * (lite ? 0.6 : 1));
   for (let k = 0; k < nB; k++) {
     const t = (k + 0.5) / nB, y0 = base + (topY - base) * (0.05 + 0.9 * t) * (kind === 'pine' ? 1 : 0.92);
@@ -215,7 +215,7 @@ function growTree(rand, kind, { lite = false } = {}) {
     const ox = s.x, oy = s.y - cy, oz = s.z;
     let L = 0.3; while (L < H && Math.hypot((ox + dir.x * L) / R, (oy + dir.y * L) / ry, (oz + dir.z * L) / R) < 0.92) L += 0.25;
     L *= 0.8 + rand() * 0.2;
-    const pts = [], BN = lite ? 2 : 4, br = Math.max(0.03, s.r * 0.55);
+    const pts = [], BN = lite ? 2 : 4, br = Math.max(0.03, s.r * 0.55), bough = [];   // (bough: where its leaves are, for the far shape)
     for (let i = 0; i <= BN; i++) {
       const u = i / BN, droop = (sp.droop || 0) * u * u * L * 0.25 + (kind === 'pine' ? u * u * L * 0.08 : 0);
       pts.push({ x: s.x + dir.x * L * u, y: s.y + dir.y * L * u - droop, z: s.z + dir.z * L * u, r: br * (1 - u * 0.8) });
@@ -230,8 +230,11 @@ function growTree(rand, kind, { lite = false } = {}) {
       const end = { x: p.x + tw.x * tl, y: p.y + tw.y * tl, z: p.z + tw.z * tl };
       if (!lite && j === 0) tube(trunkB, [{ ...p, r: br * 0.35 }, { ...end, r: br * 0.12 }], 3, barkCol);   // (one twig per bough drawn; the rest hidden in the leaves anyway)
       cards.push(end, { x: (p.x + end.x) / 2, y: (p.y + end.y) / 2, z: (p.z + end.z) / 2 });
+      bough.push(end, { x: (p.x + end.x) / 2, y: (p.y + end.y) / 2, z: (p.z + end.z) / 2 });
     }
     cards.push(pts[BN]);
+    bough.push(pts[BN]);
+    boughs.push(bough);
   }
   if (kind === 'poplar' || kind === 'pine') cards.push(trunk[TN]);
   // the leaves: at each cluster point a few cards, turned every way, each its own green; darker
@@ -252,9 +255,18 @@ function growTree(rand, kind, { lite = false } = {}) {
     }
   }
   // the simple shape, for far off: the trunk and the crown as one blob, in the tree's own colours
-  const far = new Builder(), lg = leafCols[0];
-  far.add(new THREE.CylinderGeometry(r0 * 0.5, r0 * 1.2, base + 0.5, 5, 1), M(0, (base + 0.5) / 2, 0), () => bark);
-  far.add(new THREE.IcosahedronGeometry(1, 1), M(0, cy, 0, R * 0.95, ry * 0.95, R * 0.95), (x, y) => shade(lg, y, base, H, 0.5));
+  // (far off: still a rough tree, not a ball on a post. The trunk runs up into the crown, and each
+  // bough's leaves become one low blob, sitting where they are and as big as they spread, so the
+  // far tree keeps the near one's shape; ~100 triangles. Turned by the tree's own size, not a new
+  // random number, so every tree after it grows just as before)
+  const far = new Builder(), lg = leafCols[0], spin = (H * 7.31 + R * 3.7) % (Math.PI * 2);
+  far.add(new THREE.CylinderGeometry(r0 * 0.3, r0 * 1.2, topY * 0.9, 5, 1), M(0, topY * 0.45, 0), () => bark);
+  const blob = new THREE.OctahedronGeometry(1, 0), crown = (x, y) => shade(lg, y, base, H, 0.5);
+  boughs.forEach((b, k) => {
+    const c = b.reduce((a, p) => ({ x: a.x + p.x / b.length, y: a.y + p.y / b.length, z: a.z + p.z / b.length }), { x: 0, y: 0, z: 0 });
+    const spread = Math.max(...b.map((p) => Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z))) + sp.card * 0.7;
+    far.add(blob, M(c.x, c.y, c.z, spread, spread * 0.75, spread, 0.3, spin + k * 2.4, 0.2), crown);
+  });
   return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build() };
 }
 
