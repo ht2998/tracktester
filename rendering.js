@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 280;
+const BUILD = 281;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6873,7 +6873,7 @@ renderer.setAnimationLoop(() => {
   engineSound.setMud?.(mudUnder, carSpeed);
 
   hud.setRevScale?.(heavyMode ? 2700 : physics.spec.redline);   // (the heavy's diesel is governed at 2,700)
-  hud.setTyreWear?.(!heavyMode);                            // (no tyres on a heavy)
+  hud.setTyreWear?.(true, heavyMode);                       // (a heavy: the box still there, but no tyres in it)
   hud.update(lastHudArgs = {
     sky: { clock: sky.clock, hours: sky.hours, speed: sky.speed, locked: sky.locked,
            weather: sky.weather, changing: sky.changing, now: sky.weatherNow },

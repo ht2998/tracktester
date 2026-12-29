@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 23;
+export const BUILD = 24;
 
 const COLORS = {
   face: '#15181c',
@@ -647,6 +647,7 @@ class TyreBars {
     g.fillStyle = 'rgba(14, 16, 19, 0.72)';
     roundRect(g, 0, 0, this.w, this.h, this.h * 0.08);
     g.fill();
+    if (this.empty) return;           // (nothing on wheels to show)
     const gapX = this.w * 0.16, gapY = this.h * 0.08;
     const bw = (this.w - 2 * pad - gapX) / 2;
     const bh = (this.h - 2 * pad - labelH - gapY) / 2;
@@ -1155,8 +1156,9 @@ export class Hud {
   showEngines(on) { if (this.engineHeading) this.engineHeading.style.display = this.engineBox.style.display = on ? '' : 'none'; }
 
   // Show or hide the tyre wear bars (a tracked vehicle has no tyres)
-  setTyreWear(show) {
+  setTyreWear(show, empty = false) {
     this.tyreBars.canvas.style.display = show ? '' : 'none';
+    this.tyreBars.empty = empty;      // (shown, but with no tyres to show: just its plate)
   }
 
   update({ speedKmh, rpm, gearLabel, limiter, transmission, engineHealth = 1, oilLevel = 1,
