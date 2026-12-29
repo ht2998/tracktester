@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 43;
+export const BUILD = 44;
 
 import * as THREE from 'three';
 
@@ -669,7 +669,8 @@ export class Person {
     if (!idle) { this.idleAct = null; this.idleT = Math.max(this.idleT || 0, 2 + Math.random() * 4); }
     else if ((this.idleT = (this.idleT ?? 4) - dt) <= 0) {
       if (this.idleAct) { this.idleAct = null; this.idleT = 3 + Math.random() * 8; }
-      else { const L = this.want === 'SEAT' ? IDLE_SEAT : IDLE_BY[this.mats?.look] || IDLE, [a, lo, hi] = L[Math.floor(Math.random() * L.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
+      // (no idle actions any more: standing about is the sway and the looking around, nothing else)
+      else { this.idleAct = null; this.idleT = 5; }
     }
     if (idle && this.idleAct && (this.want === 'SEAT') !== this.idleAct.startsWith('SEAT_')) this.idleAct = null;
     // REACTING TO THE CARS as anyone would: (anyone not busy) the head turns to follow one coming past; one

@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 15;
+export const BUILD = 16;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -1036,11 +1036,11 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
     fanClock -= dt;
     if (fanClock <= 0) {
       fanClock = 0.6;
-      const max = isMobile ? 6 : 16, cand = [];
+      const max = isMobile ? 2 : 5, cand = [];
       for (const C of crowds) {
         if (!C.meshes || (C.x - cx) ** 2 + (C.z - cz) ** 2 > 90 * 90) { for (const q of C.seats) if (q.live) { q.live.seat = null; q.live.person.root.visible = false; q.live = null; } continue; }
         C.g.updateMatrixWorld();
-        for (const q of C.seats) { if (q.gone) continue; _sw.set(q.x, q.y + 0.9, q.z).applyMatrix4(C.g.matrixWorld); const d = (_sw.x - cx) ** 2 + (_sw.y - cy) ** 2 + (_sw.z - cz) ** 2; if (d < 35 * 35) cand.push({ C, q, d }); }
+        for (const q of C.seats) { if (q.gone) continue; _sw.set(q.x, q.y + 0.9, q.z).applyMatrix4(C.g.matrixWorld); const d = (_sw.x - cx) ** 2 + (_sw.y - cy) ** 2 + (_sw.z - cz) ** 2; if (d < 18 * 18) cand.push({ C, q, d }); }
       }
       cand.sort((a, b) => a.d - b.d);
       const want = new Set(cand.slice(0, max).map((e) => e.q));

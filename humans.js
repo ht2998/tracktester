@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 36;
+export const BUILD = 37;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -713,7 +713,7 @@ function clothEdges(src) {
   }
   return (src.userData.E = new Float32Array(E));
 }
-function vestCloth(p, dt, v = p.body.vest) {
+function vestCloth(p, dt, v = p.body.vest, rigid = false) {
   const B = p.body, S = B.S; if (!v || !v.parent) return;
   const src = v.userData.geo || S.vestGeo, skirt = !!v.userData.skirt, U = v.userData;
   const g = v.geometry, n = g.attributes.position.count, R = src.attributes.position.array, NR = src.attributes.normal.array;
@@ -738,6 +738,9 @@ function vestCloth(p, dt, v = p.body.vest) {
     T[i * 3] = tx; T[i * 3 + 1] = ty; T[i * 3 + 2] = tz; N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
   }
   if (!C.on) { X.set(T); P.set(T); C.S = Float32Array.from(T); C.on = true; }
+  // (past the few nearest: no cloth sim, the piece just carried on the body as it hangs at rest — cheap)
+  if (rigid) { X.set(T); P.set(T); g.attributes.position.array.set(T); g.attributes.position.needsUpdate = true;
+    if (g.attributes.normal) { g.attributes.normal.array.set(N); g.attributes.normal.needsUpdate = true; } return; }
   // (the surface it lies on moves exactly as the shirt under it does: its soft tissue and breathing too, so the
   // vest can never sink into it; any smoothness in the vest's movement comes from its own weight and the air)
   { const SO = src.attributes.aSoft?.array, L = B.look;
@@ -833,14 +836,17 @@ function hair(p, dt) {
 }
 
 // how near each detail level reaches; past the last, not drawn at all
-const NEAR = [26, 75, 260];
+// (full detail only close by and only a few at once: that's where the cost is. Phones fewer still)
+const MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const NEAR = [16, 60, 220], FULL_MAX = MOBILE ? 3 : 6, SIM_MAX = MOBILE ? 1 : 3;
+let simmed = 0;
 let frame = 0, lastT = 0;
 export function updateHumans(camera, Person, quality = 1) {
   frame++;
   const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000)); lastT = now;
   hairTime.value = now / 1000;
   _f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  let full = 0;
+  let full = 0; simmed = 0;
   for (const p of Person.all) {
     if (!p.body) { if (SH.m && HELMET_TRIED && p.mats) dress(p); if (!p.body) continue; }
     const B = p.body;
@@ -850,7 +856,7 @@ export function updateHumans(camera, Person, quality = 1) {
     const d = shown ? _p.distanceTo(camera.position) : Infinity;
     _s.center.copy(_p).setY(_p.y + 0.9); _s.radius = 1.4;
     const inView = shown && _f.intersectsSphere(_s);
-    let lod = !inView ? -1 : d < NEAR[0] * quality && full < 14 ? 0 : d < NEAR[1] * quality ? 1 : d < NEAR[2] * quality ? 2 : -1;
+    let lod = !inView ? -1 : d < NEAR[0] * quality && full < FULL_MAX ? 0 : d < NEAR[1] * quality ? 1 : d < NEAR[2] * quality ? 2 : -1;
     if (lod === 0) full++;
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
@@ -871,12 +877,15 @@ export function updateHumans(camera, Person, quality = 1) {
     // THE BUBBLE for everything that moves on them: cloth, the vest, hair, the radio, wobble, creases, props:
     // every frame within 10 m; every other frame (a double step) out to 26 m; none past that (the simpler bodies)
     if (lod <= 1) {
-      const every = d < 10 ? 1 : 2;
+      const every = d < 6 ? 1 : d < 16 ? 2 : 4;
       B.acc = (B.acc || 0) + dt;
       if (((frame + (B.n || 0)) % every) === 0) {
         const step = Math.min(0.05, B.acc); B.acc = 0;
-        if (lod === 0) { clothes(p, step); life(p, step, now / 1000); vestCloth(p, step); for (const m of B.shell) if (m.userData.sim) vestCloth(p, step, m); }
-        if (B.hairU) hair(p, step);
+        // (the cloth sims, the costly part: only the nearest few people, and only within 10 m)
+        if (lod === 0) { clothes(p, step); life(p, step, now / 1000);
+          const rig = !(d < 10 && simmed < SIM_MAX); if (!rig) simmed++;
+          vestCloth(p, step, undefined, rig); for (const m of B.shell) if (m.userData.sim) vestCloth(p, step, m, rig); }
+        // (hair: no longer simulated; it sits on the head as it's modelled)
       }
     }
   }
