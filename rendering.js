@@ -4070,22 +4070,12 @@ function carTouches(along, side, pad) {
   return box(CAR_FRONT - 0.65, CAR_FRONT, 0.9) || box(0.9, CAR_FRONT, 0.2) || box(-1.25, 0.75, 0.72) || box(-1.25, 0.9, 0.36) || box(-CAR_REAR, -1.25, 0.48);
 }
 
-// WHAT IT DOES TO SOMEONE, by how fast he was hit (km/h): a knock he gets
-// up from; knocked out, lying there bleeding; killed; or, very fast, torn
-// apart, his arms and legs thrown off, blood everywhere
-function hurtPerson(h, kmh, vx, vy, vz) {
+// WHAT IT DOES TO SOMEONE, by how fast he was hit (km/h): a knock he gets up from, or knocked
+// out cold, lying there till the medics come. No gore: a body is thrown and tumbles (the ragdoll),
+// never torn apart, and nobody bleeds.
+function hurtPerson(h, kmh) {
   const P = h.p;
-  if (kmh > 20) blood.spray(_bp.set(h.x, h.y + 1.0, h.z), _bv.set(vx, vy, vz), Math.min(60, kmh * 0.4));
-  if (kmh > 110 && !P.torn) {
-    const all = ['armL', 'armR', 'legL', 'legR'].filter(() => Math.random() < Math.min(0.9, (kmh - 90) / 100));
-    if (!all.length) all.push(['armL', 'armR', 'legL', 'legR'][Math.floor(Math.random() * 4)]);
-    for (const limb of P.dismember(all, scene)) {
-      flyingParts.push({ obj: limb, bleed: 1.5, v: new THREE.Vector3(vx * (0.6 + Math.random() * 0.5) + (Math.random() - 0.5) * 6, vy + Math.random() * 4, vz * (0.6 + Math.random() * 0.5) + (Math.random() - 0.5) * 6), w: new THREE.Vector3((Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22, (Math.random() - 0.5) * 22), rest: false });
-      blood.spray(limb.getWorldPosition(_bp), _bv.set(vx, vy, vz), 40);
-    }
-    P.dead = true;
-  } else if (Math.random() < Math.max(0, Math.min(1, (kmh - 20) / 60))) P.dead = true;           // (out cold, or worse: he stays down)
-  if (P.dead) { P.bleeding = 1; bleeders.add(P); }
+  if (Math.random() < Math.max(0, Math.min(1, (kmh - 20) / 60))) P.dead = true;           // (out cold: he stays down)
 }
 const _bp = new THREE.Vector3(), _bv = new THREE.Vector3();
 
@@ -4128,6 +4118,7 @@ const blood = (() => {
 // (the hurt, bleeding where they lie: the pool under them spreads for a while)
 const bleeders = new Set();
 function updateBleeding(dt) {
+  return;   // (no gore: no blood, no pools, no torn-off limbs)
   blood.update(dt);
   for (const P of bleeders) {
     if (!P.root.parent) { bleeders.delete(P); continue; }
@@ -4157,12 +4148,7 @@ function debrisHits() {
       if (dx * dx + dz * dz > r * r || q.p.y < h.y - 0.1 || q.p.y > h.y + 1.9) continue;
       const kmh = q.v.length() * 3.6;
       knockPerson(h, q.v.x * 0.35, 1.5, q.v.z * 0.35);
-      blood.spray(_bp.copy(q.p), q.v, Math.min(40, kmh * 0.4));
-      if (q.f?.link && kmh > 45) {           // (run through: the arm left in him)
-        h.p.torso.attach(q.f.obj); q.f.rest = true; q.f.obj.userData.stuck = true;
-        h.p.dead = true;
-      } else if (kmh > 30) h.p.dead = true;   // (knocked out cold)
-      if (h.p.dead) { h.p.bleeding = 1; bleeders.add(h.p); }
+      if (kmh > 30) h.p.dead = true;   // (knocked out cold: no gore, the part just knocks him down)
       if (q.f) { q.f.v.multiplyScalar(0.3); } else if (q.wheel) { q.wheel.vx *= 0.3; q.wheel.vz *= 0.3; }
     }
   }
@@ -4173,10 +4159,8 @@ function debrisHits() {
       if (q.p.distanceTo(head) > 0.28 + (q.r || 0)) continue;
       const kmh = q.v.length() * 3.6;
       if (kmh < 25) continue;
-      if (q.f?.link && kmh > 45) { carModel.car.attach(q.f.obj); q.f.rest = true; driverHeadHit = 'impaled'; }
-      else driverHeadHit = 'struck';
-      blood.spray(head.clone(), q.v, 25);
-      showToast(driverHeadHit === 'impaled' ? 'THE DRIVER\'S BEEN HIT ON THE HEAD BY A SUSPENSION ARM' : 'THE DRIVER\'S BEEN HIT ON THE HELMET BY DEBRIS');
+      driverHeadHit = 'struck';
+      showToast('THE DRIVER\'S BEEN HIT ON THE HELMET BY DEBRIS');
       break;
     }
   }
