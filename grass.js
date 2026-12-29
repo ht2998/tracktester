@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -389,7 +389,7 @@ uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
 uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetail;
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
 uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide;
-varying float vTip;
+varying float vTip; varying float vShow;
 uvec2 gPcg(uvec2 v) { v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
   v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; return v; }
 vec4 gRand(ivec2 c, uint salt) { uvec2 h = gPcg(uvec2(c + ivec2(1 << 20)) + uvec2(salt, salt * 7u));
@@ -421,20 +421,22 @@ const GRASS_VERT_BODY = /* glsl */`
   keep *= smoothstep(0.6, 1.6, 0.18 * uPx * uDetail / max(gD3, 0.5));
   // only where grass grows (thinning out at its edge, never past halfway to the next dot)
   if (gm.x < 0.5 + 0.5 * r1.z) keep = 0.0;
-  // each tuft grows in smoothly as its share comes up, rather than popping in
-  float sz = clamp((keep - r1.w) * 8.0, 0.0, 1.0);
+  // each tuft fades in (through a fine dot pattern, at nearly its full height) as its share comes up,
+  // rather than growing up out of the ground
+  float sz = clamp((keep - r1.w) * 5.0, 0.0, 1.0);
+  vShow = sz;
   // run over by a tyre? half torn out, half pressed down and crumpled
   float crushed = 0.0;
   if (uCrushN > 0.0 && gD < uCrushHalf) {
     ivec2 ci = ivec2(floor(gRoot / ${CRUSH_RES.toFixed(2)}));
     crushed = step(0.5, texelFetch(uCrush, ivec2(mod(vec2(ci), uCrushN)), 0).r);
-    if (crushed > 0.5 && r3.x < 0.5) sz = 0.0;
+    if (crushed > 0.5 && r3.x < 0.5) { sz = 0.0; vShow = 0.0; }
   }
   // the tuft: short, medium or long in patches, as before; one of the picture's four clumps
   float patchy = sin(gRoot.x * 0.9) * cos(gRoot.y * 0.7) + r2.x * 1.2 - 0.6;
   float len = (patchy > 0.45 ? ${LENGTHS[2]} : patchy > -0.35 ? ${LENGTHS[1]} : ${LENGTHS[0]}) * (0.75 + r2.y * 0.5);
-  float H = len * (0.85 + r2.z * 0.45) * sz;
-  float W = (0.17 + r2.w * 0.08) * uWide * mix(0.6, 1.0, sz);
+  float H = len * (0.85 + r2.z * 0.45) * (sz > 0.0 ? mix(0.8, 1.0, sz) : 0.0);
+  float W = (0.17 + r2.w * 0.08) * uWide;
   float clump = floor(r3.y * 3.999);
   vMapUv = vec2(mix(clump / 4.0 + 0.004, (clump + 1.0) / 4.0 - 0.004, uv.x), uv.y);
   // its turn: random, but leaning round to face the camera as it comes edge-on (never a sliver)
@@ -481,7 +483,8 @@ function fieldMaterial(shared, ring) {
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
     // Leaf translucency: with the sun behind the grass, light comes through the blades
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
-    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip; varying float vShow;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (vShow < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vShow) discard;   // (fading in or out)
       // (a muted, natural green rather than a bright one: some of the colour taken out, a touch darker)
       diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.93, 0.95, 0.88);`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       normal = normalize(vNormal);   // (both sides of a card lit as its front: they all face up, like the ground)`).replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
@@ -653,8 +656,14 @@ export class GrassField {
     S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));   // (a tuft's size on screen per metre, ~ at 1000 dots across)
     // The bubble's centre: ahead of the camera the way it looks (in the chase view the car sits in
     // the middle of the thickest grass, not at its front edge with the lushest patch trailing behind)
+    // (it glides there, so turning the camera doesn't sweep grass in and out; a jump, like a reset, snaps)
     const fl = Math.hypot(dx, dz) || 1, ahead = this.rings[0].R * 0.5;
-    const cx = x + (dx / fl) * ahead, cz = z + (dz / fl) * ahead;
+    const ox = (dx / fl) * ahead, oz = (dz / fl) * ahead;           // (only the lead ahead glides, never the position: no lag at speed)
+    const now = performance.now(), k = this._ct ? 1 - Math.exp(-(now - this._ct) / 600) : 1;
+    this._ct = now;
+    if (!this._o) this._o = new THREE.Vector2(ox, oz);
+    else this._o.x += (ox - this._o.x) * k, this._o.y += (oz - this._o.y) * k;
+    const cx = x + this._o.x, cz = z + this._o.y;
     S.uCentre.value.set(cx, cz);
     for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(cx / r.s) - r.n / 2, Math.floor(cz / r.s) - r.n / 2);
     this._moveMask(x, z);
