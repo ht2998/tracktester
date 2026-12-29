@@ -9,6 +9,8 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { airAt } from './wake.js';
+const _sAir = new THREE.Vector3();
 import { groundAt } from './ground.js';
 
 // How steeply the ground rises towards +x and +z at a point (rise per metre)
@@ -19,7 +21,7 @@ function slopeAt(x, z) {
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 const GRAVITY = 9.81;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -489,6 +491,10 @@ export class EngineDebris {
       this.sparkVel[k + 1] -= GRAVITY * dt;
       this.sparkVel[k] *= 1 - 0.5 * dt;
       this.sparkVel[k + 2] *= 1 - 0.5 * dt;
+      // (sparks are light: the cars' own wind sucks them into the slipstream and swirls them aside)
+      airAt(this.sparkPos[k], this.sparkPos[k + 1], this.sparkPos[k + 2], _sAir);
+      this.sparkVel[k] += (_sAir.x - this.sparkVel[k]) * Math.min(1, 1.5 * dt) * Math.min(1, Math.abs(_sAir.x) + Math.abs(_sAir.z));
+      this.sparkVel[k + 2] += (_sAir.z - this.sparkVel[k + 2]) * Math.min(1, 1.5 * dt) * Math.min(1, Math.abs(_sAir.x) + Math.abs(_sAir.z));
       this.sparkPos[k] += this.sparkVel[k] * dt;
       this.sparkPos[k + 1] += this.sparkVel[k + 1] * dt;
       this.sparkPos[k + 2] += this.sparkVel[k + 2] * dt;

@@ -13,7 +13,7 @@ cropped, resized and in places recoloured for the game.
 - **TecPro barriers** (their shape and colours, modelled after): "TECPRO Barriers" by Dylan Jade
   https://sketchfab.com/3d-models/tecpro-barriers-03701e54c27b418e9e1dfda73d69dc76
 
-- Road surface (asphalt.jpg, asphaltnrm.jpg): "Road texture" by DaveTse, CC-BY-4.0 (lane lines cut out, made to tile).
+- Road surface (asphalt.jpg, asphaltnrm.jpg): "Asphalt Pit Lane" from Poly Haven (polyhaven.com), CC0. Shrunk to 1K, toned to a neutral grey; bump map made from its height map.
 - Guardrail steel (armco.jpg): from "Road Traffic Barrier" by MarkoJ, CC-BY-4.0.
 - Grandstand construction studied from "Race Track/ Stadium Viewing Stand and Seating" by William Prosser, CC-BY-4.0 (rebuilt in code, the model itself isn't used).
 - Steering wheel layouts studied from CC-BY-4.0 models: "Race Steering wheel" by SDC PERFORMANCE, "Steering Wheel (Racing)" by Cakeservant, and an OEM four-spoke wheel by Asadawut.Kaewma (all rebuilt in code; no model or badge used).

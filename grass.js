@@ -7,11 +7,12 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { WAKE_GLSL, wakeUniforms } from './wake.js';
 import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 27;
+export const BUILD = 28;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -426,6 +427,7 @@ uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetai
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
 uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide; uniform float uHK; uniform float uWK; uniform vec3 uTint;
 varying float vTip; varying float vShow;
+${WAKE_GLSL}
 uvec2 gPcg(uvec2 v) { v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
   v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; return v; }
 vec4 gRand(ivec2 c, uint salt) { uvec2 h = gPcg(uvec2(c + ivec2(1 << 20)) + uvec2(salt, salt * 7u));
@@ -511,6 +513,9 @@ const GRASS_VERT_BODY = /* glsl */`
   float bendAmt = min(hgt * (0.3 + 0.45 * wave) * 0.24, 0.16) * (1.0 - crushed * 0.8);
   gp.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * min(length(uWind), 6.0) * 0.05;
   gp.y -= bendAmt * min(length(uWind), 6.0) * 0.3;
+  // the passing cars' own wind: pushed aside beside them, dragged along in the slipstream behind
+  { vec2 wk = wakeBend(gp, hgt); float wl = length(wk); if (wl > 0.6 * hgt) wk *= 0.6 * hgt / wl;
+    gp.xz += wk; gp.y -= min(length(wk), hgt) * 0.45; }
   vec3 transformed = gp;
   vTip = hy;
   #ifdef USE_COLOR
@@ -524,7 +529,7 @@ const GRASS_VERT_BODY = /* glsl */`
 function fieldMaterial(shared, ring, tex = BLADE_TEX) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, ring);
+    Object.assign(shader.uniforms, shared, ring, wakeUniforms);
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
     // Leaf translucency: with the sun behind the grass, light comes through the blades
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)

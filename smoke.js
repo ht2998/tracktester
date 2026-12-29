@@ -6,10 +6,12 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { airAt } from './wake.js';
+const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -168,6 +170,13 @@ export class TyreSmoke {
       }
       this.vel[i * 3] *= drag;
       this.vel[i * 3 + 2] *= drag;
+      // (caught by the cars' own wind: pulled into the slipstream, pushed aside as they pass)
+      if (this.stick[i] <= 0) {
+        airAt(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2], _air);
+        const k = Math.min(1, 2.2 * dt);
+        this.vel[i * 3] += (_air.x - this.vel[i * 3]) * k * Math.min(1, Math.abs(_air.x) + Math.abs(_air.z));
+        this.vel[i * 3 + 2] += (_air.z - this.vel[i * 3 + 2]) * k * Math.min(1, Math.abs(_air.x) + Math.abs(_air.z));
+      }
       this.vel[i * 3 + 1] *= Math.max(0, 1 - 0.5 * dt);
       // The breeze takes over as the puff drifts away from the source
       const carried = Math.min(1, t * 3);

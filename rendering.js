@@ -63,12 +63,13 @@ import * as skidsFile from './skids.js';
 import * as sceneryFile from './scenery.js';
 import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
+import { setWakeCars } from './wake.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 268;
+const BUILD = 269;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1288,7 +1289,7 @@ function buildCar() {
     return new THREE.CanvasTexture(c); })();
   const blurMat = new THREE.MeshStandardMaterial({ color: MAT.rim.color.clone().multiplyScalar(0.8), roughness: 0.45, metalness: 0.5, transparent: true, opacity: 0, alphaMap: blurMap, depthWrite: false });
   const blurs = new THREE.InstancedMesh(new THREE.CylinderGeometry(RIM_R * 0.97, RIM_R * 0.97, WHEEL_WIDTH * 0.92, 32, 1, false).rotateZ(Math.PI / 2), blurMat, 4);
-  blurs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blurs.renderOrder = 1; car.add(blurs);
+  blurs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blurs.renderOrder = 1; blurs.visible = false;   // (not used now: the smear looked fake)
   for (const mesh of [tyres, rims]) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1879,7 +1880,20 @@ function updateLinks(list, mesh, steer) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
+// (the brake discs' glow: one soft sprite per wheel, on the car, shown when the disc is hot)
+const _emberP = new THREE.Vector3();
+const brakeHaloTex = (() => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const brakeHalos = [];
+function brakeHalo(i) {
+  if (brakeHalos[i] || !carModel?.car) return brakeHalos[i];
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: brakeHaloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sp.visible = false; sp.layers.set(1); carModel.car.add(sp); brakeHalos[i] = sp;
+  return sp;
+}
 function updateWheels(steer, spin) {
+  for (let k = 0; k < 4; k++) brakeHalo(k);
   const L = carModel.linkage;
   // the Caterham's cycle wings, on the front uprights
   carModel.cycleWings?.forEach((cw, k) => {
@@ -1985,9 +1999,24 @@ function updateWheels(steer, spin) {
         const disc = carModel.discs[i];
         disc.visible = true;
         disc.matrix.compose(wheelPos, wheelRot, ONE);
-        const hot = Math.min(1, Math.max(0, ((physics.brakeTemp?.[pi] ?? 0) - 300) / 450));   /* (from a dull red at about 300 C after a hard stop, fading as the disc cools, not at once) */
-        disc.material.emissiveIntensity = Math.pow(hot, 1.5) * 2.4;
-        disc.material.emissive.setRGB(1, 0.12 + 0.35 * hot, 0.02 * hot);   // dull red, then orange
+        // (glowing from about 250 C: dark red, orange, then yellow-orange by 900 C, fading as the disc cools)
+        const hot = Math.min(1, Math.max(0, ((physics.brakeTemp?.[pi] ?? 0) - 250) / 650));
+        disc.material.emissiveIntensity = Math.pow(hot, 1.3) * 4.5;
+        disc.material.emissive.setRGB(1, 0.05 + 0.55 * hot, 0.02 + 0.18 * hot * hot);
+        // (and a soft glow round it, seen through and round the rim)
+        const halo = brakeHalos[i];
+        if (halo) {
+          halo.visible = hot > 0.04;
+          if (halo.visible) {
+            halo.position.copy(wheelPos); halo.scale.setScalar(RIM_R * (2.2 + hot)); halo.material.opacity = 0.45 * Math.pow(hot, 1.2);
+            halo.material.color.setRGB(1, 0.25 + 0.5 * hot, 0.05 + 0.2 * hot * hot);
+          }
+        }
+        // (very hot brakes under hard braking: a few embers thrown off the disc)
+        if (hot > 0.55 && physics.accelX < -8 && Math.abs(physics.speedKmh) > 60 && Math.random() < (hot - 0.55) * 0.9) {
+          carModel.car.localToWorld(_emberP.copy(wheelPos));
+          debris.spawnRimSpark(_emberP, carVelocity, physics.heading, groundAt(_emberP.x, _emberP.z), false);
+        }
       }
       carModel.spokes.setMatrixAt(i * 2 + k, wheelMatrix);
     }
@@ -1995,7 +2024,7 @@ function updateWheels(steer, spin) {
   carModel.tyres.instanceMatrix.needsUpdate = true;
   tyreLooks.update();
   carModel.rims.instanceMatrix.needsUpdate = true;
-  if (carModel.blurs) { carModel.blurs.instanceMatrix.needsUpdate = true; carModel.blurs.material.opacity = Math.max(0, Math.min(0.9, (Math.abs(physics.speedKmh) - 15) / 45)); carModel.blurs.visible = carModel.blurs.material.opacity > 0.01; }
+  if (carModel.blurs) { carModel.blurs.instanceMatrix.needsUpdate = true; carModel.blurs.visible = false; }   // (the wheel-blur smear: gone, it looked fake)
   carModel.spokes.instanceMatrix.needsUpdate = true;
   carModel.calipers.instanceMatrix.needsUpdate = true;
 }
@@ -2986,6 +3015,18 @@ const carVelocity = new THREE.Vector3();
 let puddleUnder = 0;   // how much standing water the tyres are in (0-1), for the sound
 let mudUnder = 0;      // ...and how much mud they're churning through
 
+// (the cars' own wind, wake.js: yours and the nearest three computer cars, for the grass, smoke and sparks)
+const _wakeList = [];
+function wakeOf(p) { const sn = Math.sin(p.heading), cs = Math.cos(p.heading);
+  return { x: p.x, y: groundAt(p.x, p.z), z: p.z, vx: sn * p.vx + cs * p.vy, vz: cs * p.vx - sn * p.vy }; }
+function updateWake(at) {
+  _wakeList.length = 0;
+  _wakeList.push(wakeOf(physics));
+  const ai = (aiField?.cars || []).filter((c) => !c.parked && c.physics !== physics && Math.abs(c.physics.vx) > 2)
+    .map((c) => [c, (c.physics.x - at.x) ** 2 + (c.physics.z - at.z) ** 2]).sort((a, b) => a[1] - b[1]);
+  for (let k = 0; k < Math.min(3, ai.length); k++) if (ai[k][1] < 250 * 250) _wakeList.push(wakeOf(ai[k][0].physics));
+  setWakeCars(_wakeList);
+}
 function updateSmoke(dt) {
   const sin = Math.sin(physics.heading);
   const cos = Math.cos(physics.heading);
@@ -6699,6 +6740,7 @@ renderer.setAnimationLoop(() => {
   }
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
+    updateWake(viewAt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
   physics.trackWetness = rain.wetness;
