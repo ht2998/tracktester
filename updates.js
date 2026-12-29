@@ -21,11 +21,18 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 205;
+export const BUILD = 206;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 161, date: '29 Dec 2026', title: 'No more hidden bumps',
+    items: [
+      ['Smooth roads', 'The ground was made of flat triangles, so the road\'s slope jumped at every edge: a jolt slow, a jump at speed. Now it curves smoothly through the same hills', 'new'],
+      ['The crossover bridge', 'No more step up onto it or off it, no holes at its sides, no saw-tooth near its ends: it meets the road cleanly', 'new'],
+    ],
+  },
   {
     id: 160, date: '29 Dec 2026', title: 'Grass to the edge, winding trees, an edge to the world',
     items: [
