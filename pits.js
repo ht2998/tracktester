@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 35;
+export const BUILD = 36;
 
 import * as THREE from 'three';
 
@@ -675,8 +675,8 @@ export class Person {
       if (!this.restLeg || (this.restT -= dt) <= 0) { this.restLeg = this.restLeg === 1 ? -1 : 1; this.restT = 5 + Math.random() * 9; }
       this.restS = (this.restS ?? 0) + (this.restLeg - (this.restS ?? 0)) * Math.min(1, dt * 1.2);   // (the shift itself, slow)
       const L = this.restS, sway = Math.sin(this.t * 0.45 + this.phase) * 0.006;
-      this.hips.position.x += (L * 0.022 + sway) * E;
-      this.swayZ = (this.swayZ || 0) - L * 0.05 * E;
+      this.hips.position.x = this.hips.position.x * (1 - E) + (L * 0.022 + sway) * E;
+      this.swayZ = (this.swayZ || 0) * (1 - E) - L * 0.05 * E;
       this.torso.rotation.z += L * 0.035 * E;
       (L > 0 ? this.knR : this.knL).rotation.x += 0.14 * Math.abs(L) * E;      // (the other knee, soft)
       (L > 0 ? this.thR : this.thL).rotation.x -= 0.05 * Math.abs(L) * E;
