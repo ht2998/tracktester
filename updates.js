@@ -21,11 +21,24 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 207;
+export const BUILD = 208;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 163, date: '29 Dec 2026', title: 'People, faces and the road',
+    items: [
+      ['Real people', 'Marshals, pit crew and medics are rebuilt as proper people: real bodies of every skin type and build, clothes in their own shapes over them (a shirt over the trousers, the hi-vis vest over the overalls, the crew and drivers in one-piece suits), shoes, caps, glasses and sunglasses, and the crew in full helmets', 'new'],
+      ['Faces', 'Calm faces with a little life in them: they blink and breathe, smile now and then, light up when cheering, start when a car flashes past close and wince when hurt; their eyes lead their head as they look about', 'new'],
+      ['How they move', 'A real walk (heel down, the foot planted as the body passes over, a push off the toes, the knee swinging the leg through) and a proper run, blended smoothly; they look ahead on the move and about them standing, shift their weight, and react to the cars', 'new'],
+      ['Crowds', 'Spectators fill the stands, each sat their own way and looking about, and the main straight has a row of blue and white stands along it; the nearest few are full people', 'new'],
+      ['The drivers', 'Every driver now has the same real body, in a white race suit with black panels and chevrons, a collar up into the helmet and black gloves, holding the wheel and working the pedals, lever and handbrake as before', 'new'],
+      ['Cloth and air', 'Vests, skirts, trouser legs and flags move as cloth in the wind and in the rush of air from a passing car; footsteps flatten the grass, which rises back over a minute', 'new'],
+      ['The road', 'New asphalt on every track, with the white lines worn into it; brakes glow when they\'re hot', 'new'],
+      ['Smoother', 'Headlights no longer freeze the game when switched on, a dented barrier no longer slows it down, and people far off cost far less to draw', 'fix'],
+    ],
+  },
   {
     id: 162, date: '29 Dec 2026', title: 'Woods, haze and undergrowth',
     items: [
