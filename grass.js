@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 26;
+export const BUILD = 27;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -21,6 +21,40 @@ const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a 
 // costs the phone next to nothing more than the old flat blades did
 const BLADE_TEX = new THREE.TextureLoader().load('grassblades2.png');   // (four photographed clumps of thin blades, CC-BY grass pack)
 BLADE_TEX.colorSpace = THREE.SRGBColorSpace;
+// Ferns: four clumps across (like the grass picture), each a spray of arching fronds from the root at
+// the bottom, leaflets down both sides getting smaller to the tip. Drawn here, no file needed.
+export function fernTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const greens = ['#3d6a2c', '#4b7a33', '#5a8a3a', '#355d27', '#6a9a42'];
+  for (let k = 0; k < 4; k++) {
+    const cx = k * 128 + 64, n = 6 + Math.floor(rnd() * 3);
+    for (let f = 0; f < n; f++) {
+      const a = (f / (n - 1) - 0.5) * 2.4 + (rnd() - 0.5) * 0.3, L = 70 + rnd() * 45;
+      const ex = cx + Math.sin(a) * L * 0.75, ey = 128 - Math.cos(a) * L * 0.55 + Math.abs(Math.sin(a)) * L * 0.35;   // (arching up, then over)
+      const mx = cx + Math.sin(a) * L * 0.35, my = 128 - L * 0.85;
+      const col = greens[Math.floor(rnd() * greens.length)];
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(cx, 127); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+      for (let t = 0.12; t < 0.98; t += 0.06) {
+        const u = 1 - t, x = u * u * cx + 2 * u * t * mx + t * t * ex, y = u * u * 127 + 2 * u * t * my + t * t * ey;
+        const dx = 2 * u * (mx - cx) + 2 * t * (ex - mx), dy = 2 * u * (my - 127) + 2 * t * (ey - my), d = Math.hypot(dx, dy) || 1;
+        const nx = -dy / d, ny = dx / d, len = 11 * (1 - t * 0.8) * (0.8 + rnd() * 0.3);
+        for (const sd of [1, -1]) {
+          g.beginPath();
+          g.ellipse(x + nx * sd * len * 0.5 + dx / d * 1.5, y + ny * sd * len * 0.5 + dy / d * 1.5, len * 0.55, 1.8, Math.atan2(ny * sd, nx * sd) + 0.35 * sd, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function makeTuftGeometry() {
   const positions = [], colours = [], uvs = [], idx = [];
   const root = new THREE.Color(0x87977a), tip = new THREE.Color(0xe6e9dc);   // (softer: less neon)   // (bright, as before: the new clumps' photo is darker than the old blades')
@@ -390,7 +424,7 @@ uniform highp sampler2D uMaskF; uniform float uMaskFN; uniform highp sampler2D u
 uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
 uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetail;
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
-uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide;
+uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide; uniform float uHK; uniform float uWK; uniform vec3 uTint;
 varying float vTip; varying float vShow;
 uvec2 gPcg(uvec2 v) { v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u;
   v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; return v; }
@@ -446,8 +480,8 @@ const GRASS_VERT_BODY = /* glsl */`
   // the tuft: short, medium or long in patches, as before; one of the picture's four clumps
   float patchy = sin(gRoot.x * 0.9) * cos(gRoot.y * 0.7) + r2.x * 1.2 - 0.6;
   float len = (patchy > 0.45 ? ${LENGTHS[2]} : patchy > -0.35 ? ${LENGTHS[1]} : ${LENGTHS[0]}) * (0.75 + r2.y * 0.5);
-  float H = len * (0.85 + r2.z * 0.45) * (sz > 0.0 ? mix(0.8, 1.0, sz) : 0.0);
-  float W = (0.17 + r2.w * 0.08) * uWide;
+  float H = len * (0.85 + r2.z * 0.45) * (sz > 0.0 ? mix(0.8, 1.0, sz) : 0.0) * uHK;
+  float W = (0.17 + r2.w * 0.08) * uWide * uWK;
   float clump = floor(r3.y * 3.999);
   vMapUv = vec2(mix(clump / 4.0 + 0.004, (clump + 1.0) / 4.0 - 0.004, uv.x), uv.y);
   // its turn: random, but leaning round to face the camera as it comes edge-on (never a sliver)
@@ -482,13 +516,13 @@ const GRASS_VERT_BODY = /* glsl */`
   #ifdef USE_COLOR
     // a slight shade per tuft (as before), and run-over grass a touch darker and drier
     vec3 tint = mix(vec3(0.70, 0.80, 0.62), vec3(0.92, 0.98, 0.86), r2.z) * mix(vec3(1.0), vec3(0.82, 0.78, 0.62), crushed);
-    vColor.rgb *= tint;
+    vColor.rgb *= tint * uTint;
   #endif
 `;
 
 // One material per ring (same program, its own numbers)
-function fieldMaterial(shared, ring) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: BLADE_TEX, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
+function fieldMaterial(shared, ring, tex = BLADE_TEX) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, ring);
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
@@ -574,7 +608,10 @@ export class GrassField {
   // isGrass(x, z): does grass grow there? near: the dense ring's reach; far: the furthest
   // tuft; density: tufts per square metre in the old 7-card tufts (the new cards are placed
   // ~2.2 times as thick to look as full)
-  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, outer = 1 } = {}) {
+  // tex: the picture on the cards (four clumps across, roots at the bottom); heightK, widthK: how much
+  // taller and wider than lawn grass; tint: a colour it's multiplied by; budget: ms a frame for
+  // filling in where it grows
+  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, outer = 1, tex = BLADE_TEX, heightK = 1, widthK = 1, tint = [1, 1, 1], budget = 1.5 } = {}) {
     this.isGrass = isGrass;
     this.groundY = groundY;
     this.far = far;
@@ -610,7 +647,9 @@ export class GrassField {
       uCrush: { value: this.crushTex },
       uCam: { value: new THREE.Vector3() }, uCentre: { value: new THREE.Vector2() }, uPx: { value: 400 }, uDetail: { value: 1 },
       uTrans: { value: 0.55 },
+      uHK: { value: heightK }, uWK: { value: widthK }, uTint: { value: new THREE.Vector3(...tint) },
     };
+    this.budget = budget;
     this.rings = rings.map((r, k) => {
       const n = Math.ceil((2 * r.R) / r.s / 2) * 2;
       const u = {
@@ -621,7 +660,7 @@ export class GrassField {
       };
       const geo = cardGeometry(r.segs);
       geo.instanceCount = n * n;
-      const mesh = new THREE.Mesh(geo, fieldMaterial(this.shared, u));
+      const mesh = new THREE.Mesh(geo, fieldMaterial(this.shared, u, tex));
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.layers.set(1);                 // (drawn by the cameras, left out of the sun-ray pass)
@@ -696,7 +735,7 @@ export class GrassField {
     // waiting: the fine one first)
     this.fine.move(x, z); this.coarse.move(x, z);
     const busy = this.fine.queue.length - this.fine.qHead + this.coarse.queue.length - this.coarse.qHead > 6000;
-    const until = performance.now() + (busy ? 6 : 1.5);
+    const until = performance.now() + (busy ? 4 * this.budget : this.budget);
     if (!this.fine.fill(until)) this.coarse.fill(until);
     this._moveCrush(x, z);
   }

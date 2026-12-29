@@ -18,7 +18,7 @@ import { Hud } from './hud.js';
 import { OilSlicks } from './oil.js';
 import { SkidMarks, TyreShreds } from './skids.js';
 import { buildScenery } from './scenery.js';
-import { GrassPatch, GrassField, StoneField } from './grass.js';
+import { GrassPatch, GrassField, StoneField, fernTexture } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
 import { TouchControls, isTouchDevice } from './touch.js';
@@ -479,6 +479,38 @@ const grass = SEPANG
     groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), outer: 1.5,   // (outer: the light grass reaching half as far again) density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });
+// UNDERGROWTH: long grass and ferns, where nobody mows. Long grass: in patches off the mown strip
+// by the track, in a band at the foot of barriers, walls, fences and buildings, round tree trunks;
+// ferns: under and among the trees, away from the track. Placed by the graphics card like the grass.
+const nearThing = (x, z, r, kinds) => {
+  for (const c of collidersNear(x, z)) {
+    if (!kinds.has(c.kind)) continue;
+    const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+};
+const BUILT = new Set(['armco', 'concrete', 'building', 'tyres', 'tecpro', 'fence', 'wall']), TREES = new Set(['tree']);
+const wildPatch = (x, z, k) => 0.5 + 0.5 * Math.sin(x * 0.071 * k + Math.sin(z * 0.053 * k) * 2.1) * Math.sin(z * 0.067 * k + 1.7 + Math.sin(x * 0.04) * 1.3);
+const tallGrassAt = (x, z) => {
+  if (!grassAt(x, z)) return false;
+  const e = sepang.edgeDist(x, z);
+  if (e < 1.2) return false;
+  if (nearThing(x, z, 1.4, BUILT)) return true;                       // (the foot of barriers, walls, buildings)
+  if (e < 5) return false;                                             // (the strip by the track is mown)
+  return nearThing(x, z, 2.6, TREES) || wildPatch(x, z, 1) > 0.62;
+};
+const fernAt = (x, z) => {
+  if (!grassAt(x, z) || sepang.edgeDist(x, z) < 9) return false;
+  return nearThing(x, z, 4.5, TREES) || (sepang.edgeDist(x, z) > 30 && wildPatch(x + 400, z, 1.3) > 0.72);
+};
+const grassAt = SEPANG ? surfaceClear('grass') : null;
+const tallGrass = SEPANG ? new GrassField(scene, tallGrassAt, {
+  groundY: sepang.groundY, near: 7, far: Q(45, 70), density: Q(2.2, 3.2), heightK: 3.2, widthK: 1.7, tint: [1.06, 1.0, 0.82], budget: 0.6,
+}) : null;
+const ferns = SEPANG ? new GrassField(scene, fernAt, {
+  groundY: sepang.groundY, near: 6, far: Q(35, 55), density: Q(1.2, 1.8), heightK: 2.0, widthK: 3.4, tex: fernTexture(), budget: 0.5,
+}) : null;
 const stones = SEPANG
   ? new StoneField(scene, surfaceClear('gravel'), { groundY: 0.0005, near: 10, far: Q(25, 45), density: 7, maxStones: Q(2500, 8000), shades: GRAVEL_SHADES })
   : null;
@@ -2830,7 +2862,7 @@ function updateWind(t) {
   groundWind.x = (sky.wind.x / len) * speed;
   groundWind.z = (sky.wind.y / len) * speed;
   rain.wind = groundWind;
-  grass.setWind?.(groundWind.x, groundWind.z, t);
+  grass.setWind?.(groundWind.x, groundWind.z, t); tallGrass?.setWind(groundWind.x * 1.4, groundWind.z * 1.4, t); ferns?.setWind(groundWind.x * 0.6, groundWind.z * 0.6, t);
   flora.setWind(groundWind.x, groundWind.z, t);
   floraFile.FLORA_CAM?.value.copy(camera.position);     // (the trees' detail by distance)
   if (floraFile.FLORA_LOD) floraFile.FLORA_LOD.value = scene.fog ? scene.fog.near + (scene.fog.far - scene.fog.near) * 0.8 : 380;   // (simple shapes only deep in the fog)
@@ -6653,6 +6685,7 @@ renderer.setAnimationLoop(() => {
     camera.getWorldPosition(viewAt);
     const halfView = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
     { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
+    tallGrass?.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y); ferns?.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
     stones.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView); perf.acc.grass += pt() - t; }
   }
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
