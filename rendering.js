@@ -455,8 +455,7 @@ const surfaceClear = (want) => (x, z) => {
 };
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
-    groundY: sepang.groundY, near: Q(8, 10), far: (GFX_ULTRA ? 160 : Q(55, 110)) * 1.5,   // (the light grass reaching half as far again)
-    density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
+    groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), outer: 1.5,   // (outer: the light grass reaching half as far again) density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });
 const stones = SEPANG

@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 23;
+export const BUILD = 24;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -509,7 +509,7 @@ export class GrassField {
   // isGrass(x, z): does grass grow there? near: the dense ring's reach; far: the furthest
   // tuft; density: tufts per square metre in the old 7-card tufts (the new cards are placed
   // ~2.2 times as thick to look as full)
-  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20 } = {}) {
+  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, outer = 1 } = {}) {
     this.isGrass = isGrass;
     this.groundY = groundY;
     this.far = far;
@@ -520,6 +520,10 @@ export class GrassField {
     const rings = [{ s: s0, R: near * 1.75, segs: 2, wide: 1 }];
     if (far <= 60) rings.push({ s: s0 * 2, R: far, segs: 1, wide: 1.3 });
     else rings.push({ s: s0 * 2, R: Math.min(40, far * 0.4), segs: 1, wide: 1.3 }, { s: s0 * 5, R: far, segs: 1, wide: 1.8 });
+    // (outer: only the light grass's outer edge pushed out, the rings otherwise as they were)
+    rings[rings.length - 1].R = far * outer;
+    far *= outer;
+    this.far = far;
     // Where grass grows, and the ground's height: a picture that follows the camera
     this.maskN = Math.ceil((2 * far) / MASK_RES) + 8;
     this.maskData = new Float32Array(this.maskN * this.maskN * 2);
