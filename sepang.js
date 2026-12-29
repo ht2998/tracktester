@@ -45,7 +45,7 @@ import { buildTrackside } from './trackside.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 48;
+export const BUILD = 49;
 
 // [x, z] in metres, in driving order (clockwise from the start/finish line)
 const SEPANG_OUTLINE = [[0.0,0.0],[-1.1,-301.1],[1.1,-314.8],[8.2,-326.7],[17.8,-334.5],[30.3,-338.2],[44.0,-337.7],[57.9,-331.6],[67.8,-319.1],[71.6,-303.0],[66.5,-284.9],[51.7,-251.7],[52.7,-240.1],[61.4,-229.8],[72.7,-225.7],[88.2,-227.7],[104.4,-236.7],[134.6,-257.7],[152.7,-266.2],[173.7,-271.1],[194.5,-272.6],[217.9,-270.7],[275.0,-260.6],[301.3,-249.4],[327.7,-232.9],[344.4,-217.1],[362.6,-193.4],[376.0,-169.0],[383.0,-143.9],[416.7,-3.4],[448.9,102.3],[473.0,173.2],[489.5,219.0],[494.5,234.8],[493.2,246.2],[486.2,255.5],[473.6,258.1],[366.4,268.9],[311.1,276.3],[243.7,287.6],[217.3,297.6],[198.1,309.6],[178.0,331.2],[164.1,353.1],[156.7,375.4],[154.0,397.6],[155.8,423.3],[163.8,450.0],[175.5,469.4],[211.0,508.3],[220.2,526.8],[227.5,555.2],[226.4,578.9],[221.5,601.9],[212.3,620.2],[197.7,636.0],[-46.0,819.4],[-57.2,819.6],[-69.5,814.0],[-143.2,773.8],[-149.6,762.9],[-151.5,750.5],[-147.8,566.0],[-154.4,391.9],[-162.4,296.1],[-169.0,286.6],[-180.8,282.8],[-194.9,289.7],[-237.2,354.2],[-253.1,367.8],[-275.7,376.4],[-298.8,379.9],[-331.2,376.5],[-358.1,370.0],[-384.2,361.8],[-416.9,343.1],[-449.7,316.3],[-456.9,302.5],[-458.0,289.7],[-454.3,275.6],[-446.0,264.8],[-257.0,67.5],[-250.5,53.2],[-247.9,34.3],[-251.5,13.2],[-284.6,-66.7],[-289.4,-87.7],[-290.8,-112.4],[-288.9,-133.7],[-278.6,-173.1],[-265.4,-199.4],[-250.1,-215.9],[-217.4,-237.1],[-193.6,-243.6],[-179.4,-243.8],[-164.3,-232.6],[-157.2,-210.8],[-69.8,636.8],[-60.2,649.6],[-40.9,660.0],[-23.8,656.8],[-6.9,642.9],[-1.1,618.2]];
@@ -497,7 +497,33 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   asphalt.repeat.set(photo ? 2 : 1, photo ? 2 : 1);
   // (painted lines sit on the tarmac: pulled slightly towards the camera
   // so they never flicker against it, even far away)
-  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xe4e3dc, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  // (painted lines: the road's own grain shows through the paint, the low stones poke out, and it's worn
+  //  thinner in patches, where the tyres run, so it looks part of the road, not a sticker on it)
+  lineMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uAsph = { value: asphalt };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLwp;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 w4 = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+          w4 = instanceMatrix * w4;
+          #endif
+          vLwp = (modelMatrix * w4).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vLwp; uniform sampler2D uAsph;
+      float lnH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float lnN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(lnH(i), lnH(i + vec2(1, 0)), f.x), mix(lnH(i + vec2(0, 1)), lnH(i + 1.0), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 a = texture2D(uAsph, vLwp.xz * 0.25).rgb;
+          float g = dot(a, vec3(0.333)) / max(0.02, dot(texture2D(uAsph, vec2(0.5), 10.0).rgb, vec3(0.333)));
+          float patchy = lnN(vLwp.xz * 0.35) * 0.65 + lnN(vLwp.xz * 2.1) * 0.35;
+          float wear = smoothstep(0.45, 0.95, patchy) * 0.55;        // thinner, greyer patches
+          float gaps = smoothstep(0.8, 0.45, g) * 0.85;              // the low spots between stones stay dark
+          vec3 paint = diffuseColor.rgb * mix(0.78, 1.05, clamp(g * 0.6, 0.0, 1.0));
+          paint = mix(paint, paint * 0.82 + a * 0.35, wear);
+          diffuseColor.rgb = mix(paint, a, max(gaps * 0.6, wear * 0.45)); }`);
+  };
   // (the pit entry and exit sit 3 mm below the track, so the track wins
   // where they overlap, but still well above the grass: they used to be
   // pushed back by the graphics card instead, which at a distance pushed
