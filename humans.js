@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 44;
+export const BUILD = 45;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -471,7 +471,11 @@ const REGION = {
 };
 let region = REGION.any;
 let DRIVER_SEX = 'm';
-export function setDriverSex(s) { DRIVER_SEX = s === 'f' ? 'f' : 'm'; }
+const SEATED = new Set();
+export function setDriverSex(s) {
+  const was = DRIVER_SEX; DRIVER_SEX = s === 'f' ? 'f' : 'm';
+  if (was !== DRIVER_SEX) for (const d of SEATED) d.rebuild();     // (the one in his seat too: made again as the other)
+}
 export function setRegion(r) { region = REGION[r] || REGION.any; region = { ...region, photo: [1, 1, 1, 1, 1, 1] }; }   // (each of the six equally likely, everywhere; hair still by region)
 const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680, 0x8a3b1c];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -1236,6 +1240,12 @@ function props(p) {
 // =====================================================================
 export function seatedDriver(parent, mask) {
   const out = { mesh: null, ready: false, set: () => {} };
+  SEATED.add(out);
+  out.rebuild = () => {
+    if (!out.mesh) return;
+    const was = out.mesh; out.wasVisible = was.visible; was.removeFromParent(); for (const b of out.bones) b.removeFromParent();
+    out.mesh = null; out.ready = false;
+  };
   const tryBuild = () => {
     if (out.mesh) return true;
     const s = DRIVER_SEX, S = SH[s]; if (!S) return false;
@@ -1246,6 +1256,7 @@ export function seatedDriver(parent, mask) {
     mesh.material.userData.u.uShoes.value = 0;
     mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     if (mask != null) mesh.layers.mask = mask;
+    if (out.wasVisible !== undefined) mesh.visible = out.wasVisible;
     parent.add(mesh);
     out.mesh = mesh; out.S = S; out.bones = bones; out.look = look; out.ready = true;
     return true;

@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -116,6 +116,8 @@ export class Sandbox {
     this.wireBtn = btn(vw, 'Wireframe', () => this.toggleWire());
     // (the car's own driver: out of the car and you're him; again, and he's back in his seat)
     this.driverBtn = btn(vw, 'Be the driver', () => this.toggleDriver());
+    // (the driver a man or a woman: the one in the car, and the one out of it, if he's out)
+    this.sexBtn = btn(vw, 'Driver: Male', () => this.toggleDriverSex());
     this.info = css(document.createElement('div'), 'color:#cfd;font:500 11px ui-monospace,monospace;white-space:pre'); panel.appendChild(this.info);
     label('');
     const end = row();
@@ -185,7 +187,7 @@ export class Sandbox {
     [...this.panel.children].forEach((c, i) => { if (i) c.style.display = this.folded ? 'none' : ''; });
     this.panel.firstChild.textContent = this.folded ? 'SANDBOX  ▾' : 'SANDBOX  ▴';
   }
-  show() { this.open = true; this.panel.style.display = 'flex'; this.fold(); this.paint(); this.phoneControls(); }
+  show() { this.open = true; this.panel.style.display = 'flex'; this.fold(); this.paint(); this.phoneControls(); this.driverText(); }
   // which phone controls are showing: being someone (left stick and the buttons), the free camera (right stick)
   phoneControls() {
     if (!this.phone) return;
@@ -588,7 +590,22 @@ export class Sandbox {
     p.place(out.at.x, out.at.z, out.face); if (p.home) p.home.face = out.face; p.isDriver = true; this.driver = p;
     this.become(p); this.driverText();
   }
+  toggleDriverSex() {
+    const now = this.ctx.driverSex?.() === 'f' ? 'm' : 'f';
+    this.ctx.driverSex?.(now);
+    // (him out of the car: swapped where he stands, and still you if you were him)
+    const d = this.driver;
+    if (d && d.root.parent) {
+      const wasMe = this.me === d, x = d.x, z = d.z, face = d.face, home = d.home;
+      if (wasMe) this.leave();
+      d.root.removeFromParent(); this.people = this.people.filter((q) => q !== d); this.ctx.Person.all?.delete?.(d); this.homed?.delete(d);
+      const p = this.spawn(d.mats, new THREE.Vector3(x, 0, z)); p.place(x, z, face); p.home = home; if (home) this.homed?.add(p); p.isDriver = true; this.driver = p;
+      if (wasMe) this.become(p);
+    }
+    this.driverText();
+  }
   driverText() {
+    if (this.sexBtn) this.sexBtn.textContent = this.ctx.driverSex?.() === 'f' ? 'Driver: Female' : 'Driver: Male';
     if (!this.driverBtn) return;
     const d = this.driver && this.driver.root.parent ? this.driver : null;
     this.driverBtnState = d ? (this.me === d ? 'me' : 'out') : 'in';

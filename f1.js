@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 257;
+export const BUILD = 258;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5427,6 +5427,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       seat.mesh.visible = chest.visible; driverPartsList.push(seat.mesh);
     }
     if (seatIn && suitRig.mesh && suitRig.mesh.material !== _hideOld) suitRig.mesh.material = _hideOld;   // (the overalls, if they came in after)
+    // (made again as the other sex: the new one takes the old one's place among his parts)
+    if (seatIn && seat.mesh && !driverPartsList.includes(seat.mesh)) { const i = driverPartsList.findIndex((m) => m.isSkinnedMesh && !m.parent); if (i >= 0) driverPartsList[i] = seat.mesh; else driverPartsList.push(seat.mesh); }
   };
   const api = {
     group,

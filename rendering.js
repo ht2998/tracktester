@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 283;
+const BUILD = 284;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1829,6 +1829,7 @@ function openSandbox() {
       const q = c.getWorldQuaternion(new THREE.Quaternion()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       sbDriverOut = true; driverInCar(false); return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
     driverIn: () => { sbDriverOut = false; driverInCar(true); },
+    driverSex: (set) => { if (set) { driverSex = set; setDriverSex(set); try { localStorage.setItem('tracktester-driver-sex', set); } catch (e) { /* storage blocked */ } } return driverSex; },
     fire: (key, at, level, dt) => { flames.emitFrom(key, at, level, ZERO_V, dt); engineSmoke.emitFrom(key, at, level * 0.7, ZERO_V, dt); },
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });
