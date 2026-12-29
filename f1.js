@@ -21,10 +21,11 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 255;
+export const BUILD = 256;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
+import { seatedDriver } from './humans.js';
 
 // ---------------------------------------------------------------------
 // ENGINES. torqueCurve: [rpm, Nm] (at full boost for a turbo). turbo: the
@@ -5406,6 +5407,27 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       setBone(SR['foot' + S], R0['ankle' + S], rest, YV, L.ank, toe, YV, 0.92); }
   };
   const driverPartsList = [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])];
+  // HIM, AS EVERYONE ELSE NOW: the same body as the people round the track, in his white and black race suit, put
+  // on these same joints each frame (so his hands are on the wheel, the lever and the handbrake, and his feet on the
+  // pedals, exactly where the rig puts them). Once it's in, the old shapes (and the road cars' overalls) go
+  const seat = seatedDriver(group, chest.layers.mask);
+  const _hideOld = new THREE.MeshBasicMaterial({ visible: false });
+  let seatIn = false;
+  const poseSeat = () => {
+    const hc = new THREE.Vector3(0, hipY, hipZ), col = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ).sub(HIP).applyQuaternion(_bq).add(HIP);
+    const arm = (i) => { const p = arms[i].pts; return p ? { sh: p.sh.clone(), el: p.el.clone(), wr: p.wr.clone() } : null; };
+    const leg = (i) => { const L = legs[i]; if (!L.ank) return null;
+      const a = (L.footA ?? 0.35) - 0.7, toe = new THREE.Vector3(0, -Math.sin(a), Math.cos(a)).applyAxisAngle(YV, L.footYaw || 0);
+      return { hip: L.hip.clone(), kn: L.knee.position.clone(), an: L.ank.clone(), toe }; };
+    seat.set({ hip: hc, collar: col, fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(_bq), armR: arm(0), armL: arm(1), legR: leg(0), legL: leg(1) });
+    if (seat.ready && !seatIn) {
+      seatIn = true;
+      for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])]) m.material = _hideOld;
+      if (suitRig.mesh) suitRig.mesh.material = _hideOld;
+      seat.mesh.visible = chest.visible; driverPartsList.push(seat.mesh);
+    }
+    if (seatIn && suitRig.mesh && suitRig.mesh.material !== _hideOld) suitRig.mesh.material = _hideOld;   // (the overalls, if they came in after)
+  };
   const api = {
     group,
     wheel: column,                                 // (the steering wheel on its column: taken off after a win)
@@ -5614,6 +5636,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
         tex.needsUpdate = true;
       }
       poseSuit();   /* (his overalls on the joints just placed) */
+      poseSeat();   /* (and his body, on them too) */
     },
   };
   return api;

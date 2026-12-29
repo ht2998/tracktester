@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 39;
+export const BUILD = 40;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1207,3 +1207,91 @@ function props(p) {
     else if (!talk && R.inHand) { (p.root.parent || p.root).add(R.mesh); R.inHand = false; R.bob = null; }
   }
 }
+
+// =====================================================================
+// THE DRIVER IN HIS SEAT: the same body as everyone, worn as the race suit, put on the joints the car's own
+// driver rig works out every frame (hands on the wheel, the shifter and the handbrake, feet on the pedals,
+// the hips in the seat, the shoulders against the belts). Each bone turned to lie along its limb as placed and
+// stretched to its length, so where the rig puts his hand, his hand is. Under a helmet, the head folds away
+// =====================================================================
+export function seatedDriver(parent, mask) {
+  const out = { mesh: null, ready: false, set: () => {} };
+  const tryBuild = () => {
+    if (out.mesh) return true;
+    const s = DRIVER_SEX, S = SH[s]; if (!S) return false;
+    const look = outfit({ sex: s }, { look: 'driver' });
+    const bones = S.D.bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; parent.add(b); return b; });
+    const skel = new THREE.Skeleton(bones, S.inv.map((m) => m.clone()));
+    const mesh = new THREE.SkinnedMesh(S.lods[0], bodyMaterial(s, 1, look));     // (the near shape, drawn as clothed all over)
+    mesh.material.userData.u.uShoes.value = 0;
+    mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    if (mask != null) mesh.layers.mask = mask;
+    parent.add(mesh);
+    out.mesh = mesh; out.S = S; out.bones = bones; out.look = look; out.ready = true;
+    return true;
+  };
+  const I = () => out.S.idx;
+  const q = new THREE.Quaternion(), m = new THREE.Matrix4(), sc = new THREE.Matrix4(), bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3();
+  const P = Array.from({ length: 22 }, () => new THREE.Vector3()), Q = Array.from({ length: 22 }, () => new THREE.Quaternion()), K = new Float32Array(22).fill(1), AX = new Array(22).fill(1);
+  const rest = (a, b) => out.S.J[b].clone().sub(out.S.J[a]);
+  // a bone: at 'at', turned so its rest direction lies along 'dir', stretched to its length
+  const along = (i, at, restDir, dir, front) => {
+    P[i].copy(at);
+    if (front) {   // (a full frame: along the limb, and a front to keep its twist right)
+      by.copy(dir).normalize(); bz.copy(front).addScaledVector(by, -front.dot(by)).normalize(); bx.crossVectors(by, bz);
+      const r = restDir.clone().normalize(), rz = new THREE.Vector3(0, 0, 1).addScaledVector(r, -r.z).normalize(), rx = new THREE.Vector3().crossVectors(r, rz);
+      m.makeBasis(bx, by, bz); const mr = new THREE.Matrix4().makeBasis(rx, r, rz).transpose(); Q[i].setFromRotationMatrix(m.multiply(mr));
+    } else Q[i].setFromUnitVectors(restDir.clone().normalize(), dir.clone().normalize());
+    K[i] = dir.length() / Math.max(1e-6, restDir.length());
+  };
+  out.set = (T) => {
+    if (!tryBuild()) return;
+    const S = out.S, i = I(), J = S.J;
+    // the trunk: hips to the collar, facing forward (the car's +z)
+    const up = T.collar.clone().sub(T.hip), fwd = T.fwd || new THREE.Vector3(0, 0, 1);
+    const trunkRest = rest(i.pelvis, i.neck_01);
+    along(i.pelvis, T.hip, trunkRest, up, fwd);
+    const tq = Q[i.pelvis], tk = K[i.pelvis];
+    for (const n of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r', 'root']) {
+      const k = i[n]; if (k === undefined) continue;
+      Q[k].copy(tq); K[k] = 1; P[k].copy(J[k]).sub(J[i.pelvis]).multiply(new THREE.Vector3(1, tk, 1)).applyQuaternion(tq).add(T.hip);
+    }
+    // the arms: shoulder, elbow, wrist, as the rig has them (hand straight on from the forearm)
+    for (const [sd, L] of [['l', T.armL], ['r', T.armR]]) {
+      if (!L) continue;
+      const ua = i['upperarm_' + sd], la = i['lowerarm_' + sd], hn = i['hand_' + sd];
+      // (the arm's front, as it was in the T-pose, is the side the elbow bends towards: towards the line from shoulder to wrist)
+      const front = L.sh.clone().add(L.wr).multiplyScalar(0.5).sub(L.el); if (front.lengthSq() < 1e-6) front.set(0, 1, 0);
+      along(ua, L.sh, rest(ua, la), L.el.clone().sub(L.sh), front);
+      along(la, L.el, rest(la, hn), L.wr.clone().sub(L.el), front);
+      Q[hn].copy(Q[la]); K[hn] = 1; P[hn].copy(L.wr);
+    }
+    // the legs: hip, knee, ankle; the foot along the pedal
+    for (const [sd, L] of [['l', T.legL], ['r', T.legR]]) {
+      if (!L) continue;
+      const th = i['thigh_' + sd], ca = i['calf_' + sd], ft = i['foot_' + sd], bl = i['ball_' + sd];
+      // (the knee cap: away from the line from hip to ankle)
+      const front = L.kn.clone().sub(L.hip.clone().add(L.an).multiplyScalar(0.5)); if (front.lengthSq() < 1e-6) front.set(0, 1, 0);
+      along(th, L.hip, rest(th, ca), L.kn.clone().sub(L.hip), front);
+      along(ca, L.kn, rest(ca, ft), L.an.clone().sub(L.kn), front);
+      along(ft, L.an, rest(ft, bl), L.toe.clone().setLength(rest(ft, bl).length()), null); K[ft] = 1;
+      Q[bl].copy(Q[ft]); K[bl] = 1; P[bl].copy(J[bl]).sub(J[ft]).applyQuaternion(Q[ft]).add(L.an);
+    }
+    // each bone's matrix: placed, turned, stretched along its own rest direction
+    for (let k = 0; k < out.bones.length; k++) {
+      const b = out.bones[k], c = S.D.parents.indexOf(k), dir = c >= 0 ? J[c].clone().sub(J[k]).normalize() : new THREE.Vector3(0, 1, 0);
+      const s = K[k];
+      // (stretch along the bone: S = I + (s-1) d d^T)
+      sc.set(1 + (s - 1) * dir.x * dir.x, (s - 1) * dir.x * dir.y, (s - 1) * dir.x * dir.z, 0,
+        (s - 1) * dir.y * dir.x, 1 + (s - 1) * dir.y * dir.y, (s - 1) * dir.y * dir.z, 0,
+        (s - 1) * dir.z * dir.x, (s - 1) * dir.z * dir.y, 1 + (s - 1) * dir.z * dir.z, 0, 0, 0, 0, 1);
+      // (the skeleton's own inverse brings each point to its joint; this puts the joint where it goes)
+      b.matrix.compose(P[k], Q[k], _one).multiply(sc);
+      b.matrixWorldNeedsUpdate = true;
+    }
+    // (the face: calm, intent)
+    out.look.mood.set(0.05, 0.1, 0.2, 0);
+  };
+  return out;
+}
+const _one = new THREE.Vector3(1, 1, 1);
