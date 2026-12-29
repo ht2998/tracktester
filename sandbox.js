@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 23;
+export const BUILD = 24;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -134,6 +134,12 @@ export class Sandbox {
     this.exitBtn.type = 'button'; this.exitBtn.textContent = 'Exit person';
     this.exitBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.leave(); });
     document.body.appendChild(this.exitBtn);
+    // DRIVE: as the driver, standing by the car on the steering wheel's side (either side of a single-seater): a
+    // button to get back in and drive (E on a keyboard)
+    this.driveBtn = css(document.createElement('button'), 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:41;display:none;padding:11px 22px;border-radius:10px;border:0;font:700 16px system-ui,sans-serif;color:#1a1a14;background:#f5d36b;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.35)');
+    this.driveBtn.type = 'button'; this.driveBtn.setAttribute('data-sb', '1');
+    this.driveBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.driveAway(); });
+    document.body.appendChild(this.driveBtn);
     // PHONES. Being someone: a joystick under the left thumb (push further to go faster), and on the right
     // a big Jump, Run and Crouch that stay on until tapped again, and first/third person. Free camera: one
     // joystick on the right to fly about. Looking round: drag anywhere else
@@ -199,7 +205,7 @@ export class Sandbox {
   }
   close() {
     if (this.me) this.leave();
-    if (this.driver) { this.driver.root.removeFromParent(); this.people = this.people.filter((x) => x !== this.driver); this.ctx.Person.all?.delete?.(this.driver); this.driver = null; this.ctx.driverIn?.(); this.driverText(); }
+    if (this.driver) this.driverBack();
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     if (this.wire) this.toggleWire();
     this.timeScale = 1; this.open = false; this.panel.style.display = 'none'; this.phoneControls();
@@ -222,6 +228,7 @@ export class Sandbox {
       if (e.repeat) return;
       if (e.code === 'Tab') { this.setCaptured(!this.captured); return; }
       if (e.code === 'KeyV') { this.view = this.view === 1 ? 3 : 1; return; }
+      if (e.code === 'KeyE' && this.canDrive) { this.driveAway(); return; }
       if (e.code === 'KeyC') { this.crouch = !this.crouch; return; }
       this.press(e.code, true);
     }, true);
@@ -578,13 +585,34 @@ export class Sandbox {
   }
   // THE DRIVER, OUT OF THE CAR: he climbs out beside it and you're him. Stop being him and he stays where you
   // left him; press again to take him back over, or (with him out) to put him back in his seat
+  // someone taken right out of the world, with every loose piece of them
+  dropPerson(p) {
+    if (!p) return;
+    p.root.removeFromParent(); p.body?.vest?.removeFromParent(); p.body?.radio?.mesh.removeFromParent();
+    for (const m of p.body?.shell || []) if (m.userData.sim) m.removeFromParent();
+    this.people = this.people.filter((x) => x !== p); this.ctx.Person.all?.delete?.(p); this.homed?.delete(p);
+  }
+  // back in his seat (the car's never left without him)
+  driverBack() {
+    const d = this.driver; this.driver = null;
+    if (d) this.dropPerson(d);
+    this.ctx.driverIn?.(); this.driverText();
+  }
+  // get in and drive: back in the seat, and the sandbox put away so you're driving again
+  driveAway() { if (this.me) this.leave(); this.driverBack(); this.close(); }
+  driveCheck() {
+    const d = this.driver, show = !!d && this.me === d && !d.rag && !this.jump.state;
+    let near = false;
+    if (show) { const s = this.ctx.driverSeat?.(); if (s) for (const side of s.sides) { const dx = d.x - (s.door[side][0]), dz = d.z - (s.door[side][1]); if (dx * dx + dz * dz < 1.4 * 1.4) near = true; } }
+    this.canDrive = near;
+    this.driveBtn.textContent = this.phone ? 'Drive' : 'Drive  [E]';
+    this.driveBtn.style.display = near ? '' : 'none';
+  }
   toggleDriver() {
     const d = this.driver;
     if (d && d.root.parent) {
-      if (this.me === d) { this.leave(); }
-      else if (this.driverBtnState === 'out') { this.become(d); this.driverText(); return; }
-      d.root.removeFromParent(); this.people = this.people.filter((x) => x !== d); this.ctx.Person.all?.delete?.(d);
-      this.driver = null; this.ctx.driverIn?.(); this.driverText(); return;
+      if (this.me === d) this.leave(); else this.driverBack();      // (stop being him: he's back in the car)
+      return;
     }
     const out = this.ctx.driverOut?.(); if (!out) return;
     const p = this.spawn(out.mats, out.at); if (!p) return;
@@ -598,8 +626,8 @@ export class Sandbox {
     const d = this.driver;
     if (d && d.root.parent) {
       const wasMe = this.me === d, x = d.x, z = d.z, face = d.face, home = d.home;
-      if (wasMe) this.leave();
-      d.root.removeFromParent(); this.people = this.people.filter((q) => q !== d); this.ctx.Person.all?.delete?.(d); this.homed?.delete(d);
+      if (wasMe) { this.leave(); this.ctx.driverOut?.(); }     // (leaving puts him back in the seat: out again, as the other)
+      this.driver = null; this.dropPerson(d);
       const p = this.spawn(d.mats, new THREE.Vector3(x, 0, z)); p.place(x, z, face); p.home = home; if (home) this.homed?.add(p); p.isDriver = true; this.driver = p;
       if (wasMe) this.become(p);
     }
@@ -615,7 +643,8 @@ export class Sandbox {
   }
   leave() {
     const p = this.me; this.me = null;
-    if (p) { p.isMe = false; p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
+    if (p && p === this.driver) { p.isMe = false; this.driverBack(); if (this.driveBtn) this.driveBtn.style.display = 'none'; }   // (the driver never left standing: back in his seat)
+    else if (p) { p.isMe = false; p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
     document.body.classList.remove('sb-person');
@@ -838,6 +867,7 @@ export class Sandbox {
       }
     }
     this.updateFires(dt);
+    this.driveCheck();
     this.goHome(dt);
     // you, as someone; or flying the free camera with the phone's right stick
     if (this.me) { this.driveMe(dt); this.punch(dt); }
