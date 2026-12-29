@@ -406,8 +406,12 @@ export const FLORA_CAM = { value: new THREE.Vector3() };
 export const FLORA_LOD = { value: 380 };
 function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughness = 0.85, map = null, lod = 0 }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side, ...(map ? { map, alphaTest: 0.5 } : {}) });
-  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}`;
+  const leafy = roughness < 0.9;      // (everything but the bark)
+  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-m2`;
   mat.onBeforeCompile = (shader) => {
+    // Leaves a muted, natural green to match the grass (some colour taken out, a touch darker)
+    if (leafy) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.93, 0.95, 0.88);`);
     Object.assign(shader.uniforms, uniforms, { uCam: FLORA_CAM, uLodD: FLORA_LOD });
     shader.vertexShader = 'uniform vec2 uWind;\nuniform float uTime;\nuniform vec3 uCam;\nuniform float uLodD;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       vec4 mvPosition = vec4( transformed, 1.0 );
