@@ -21,11 +21,11 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 259;
+export const BUILD = 260;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
-import { seatedDriver } from './humans.js';
+import { seatedDriver, driverSex } from './humans.js';
 
 // ---------------------------------------------------------------------
 // ENGINES. torqueCurve: [rpm, Nm] (at full boost for a turbo). turbo: the
@@ -5275,7 +5275,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       // its surface 2.7 cm out from the hand's middle; the rim's own centre 2.2 cm beyond that. The glove set so
       // that point is the hand's origin: put the hand on the rim's centre line and the palm lies on the rim)
       const PALM = [-0.0077, 0.0458, 0.0269 + 0.022];
-      root.position.set(-PALM[0] * root.scale.x, -PALM[1], -PALM[2]);                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
+      root.position.set(-PALM[0] * root.scale.x, -PALM[1], -PALM[2]);
+      root.userData.palm = PALM; root.userData.sx = root.scale.x;                                     // (the palm a little ahead of the grip point, the cuff clear of the sleeve)
       const meshes = G.geos.map((g) => { const m = new THREE.SkinnedMesh(g.geo, g.mat); m.frustumCulled = false; root.add(m); return m; });
       root.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
       for (const m of meshes) m.bind(sk);   // (all the glove's parts on the one skeleton)
@@ -5430,6 +5431,9 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       seat.mesh.visible = chest.visible; driverPartsList.push(seat.mesh);
     }
     if (seatIn && suitRig.mesh && suitRig.mesh.material !== _hideOld) suitRig.mesh.material = _hideOld;   // (the overalls, if they came in after)
+    // (a woman's hands a size smaller: the gloves scaled to her, the palm still on the grip)
+    if (seatIn && gloves[0]) { const k = driverSex() === 'f' ? 0.88 : 1; for (const g of gloves) { const r = g?.root; if (!r || r.userData.k === k) continue; r.userData.k = k; const P = r.userData.palm, sx = r.userData.sx;
+      r.scale.set(sx * k, k, k); r.position.set(-P[0] * sx * k, -P[1] * k, -P[2] * k); } }
     if (seatIn && !gloveBlack && gloves[0]) { gloveBlack = true; for (const g of gloves) g?.root.traverse((o) => { if (o.isMesh) o.material.color.setHex(0x121214); }); }
     // (made again as the other sex: the new one takes the old one's place among his parts)
     if (seatIn && seat.mesh && !driverPartsList.includes(seat.mesh)) { const i = driverPartsList.findIndex((m) => m.isSkinnedMesh && !m.parent); if (i >= 0) driverPartsList[i] = seat.mesh; else driverPartsList.push(seat.mesh); }

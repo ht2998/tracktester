@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 58;
+export const BUILD = 59;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -535,6 +535,7 @@ const REGION = {
 let region = REGION.any;
 let DRIVER_SEX = 'm';
 const SEATED = new Set();
+export function driverSex() { return DRIVER_SEX; }
 export function setDriverSex(s) {
   const was = DRIVER_SEX; DRIVER_SEX = s === 'f' ? 'f' : 'm';
   if (was !== DRIVER_SEX) for (const d of SEATED) d.rebuild();     // (the one in his seat too: made again as the other)
