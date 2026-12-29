@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 53;
+export const BUILD = 54;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -144,6 +144,10 @@ function prepare(s) {
   // waist and down towards the knees). The hip joints come in with it, so the legs turn where they should
   const narrow = s === 'f' ? pelvisNarrow(J[idx.spine_01].y, J[idx.pelvis].y, J[idx.thigh_l].y, J[idx.calf_l].y) : null;
   if (narrow) for (const b of ['thigh_l', 'thigh_r']) J[idx[b]].x *= narrow(J[idx[b]].y);
+  // THE MEN: less top-heavy (they read as all chest and shoulders over thin legs): the chest and shoulders 8%
+  // narrower, the arms brought in with them and a little slimmer, the legs a touch fuller
+  const ARM_IN = s === 'm' ? -0.08 * Math.abs(J[idx.upperarm_l].x) : 0;
+  if (ARM_IN) for (const sd of ['l', 'r']) for (const b of ['upperarm_', 'lowerarm_', 'hand_']) J[idx[b + sd]].x += Math.sign(J[idx[b + sd]].x) * ARM_IN;
   // the arms made as long as the old figures' (0.29 m a bone), so what they hold sits in their hands
   const off = J.map((j, i) => (D.parents[i] < 0 ? j.clone() : j.clone().sub(J[D.parents[i]])));
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
@@ -177,6 +181,24 @@ function prepare(s) {
     creases: new THREE.Vector4(Math.abs(J[idx.lowerarm_l].x), J[idx.calf_l].y, J[idx.pelvis].y + 0.05, J[idx.foot_l].y), chestY: J[idx.spine_03].y,
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
+  if (ARM_IN) {
+    const S = SH.m, done = new Set(), y0 = J[idx.spine_02].y, y1 = J[idx.spine_03].y + 0.05, shX = Math.abs(J[idx.upperarm_l].x) - ARM_IN;
+    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const armY = J[idx.upperarm_l].y, armZ = J[idx.upperarm_l].z, thX = Math.abs(J[idx.thigh_l].x), thZ = J[idx.thigh_l].z;
+    for (const g of [...S.lods, S.lodH, S.shirt, S.pants, S.tee, S.singlet, S.shorts, S.vestGeo]) {
+      const a = g?.attributes.position, z = g?.attributes.aZone; if (!a || !z || done.has(a.array)) continue; done.add(a.array);
+      for (let i = 0; i < a.count; i++) {
+        const zz = z.getX(i), x = a.getX(i), y = a.getY(i), sg = Math.sign(x) || 1;
+        if (zz === 1 || zz === 0) { if (zz === 1 || y < J[idx.neck_01].y) a.setX(i, x * (1 - 0.08 * ss(y0, y1, y))); }
+        else if (zz === 2 || zz === 5) {   // (the arms: in with the shoulders, and their thickness a little less)
+          a.setX(i, x + sg * ARM_IN);
+          if (zz === 2) { a.setY(i, armY + (y - armY) * 0.93); a.setZ(i, armZ + (a.getZ(i) - armZ) * 0.93); }
+        } else if (zz === 3) { a.setX(i, sg * thX + (x - sg * thX) * 1.04); a.setZ(i, thZ + (a.getZ(i) - thZ) * 1.04); }   // (fuller legs)
+      }
+      a.needsUpdate = true; g.computeBoundingSphere();
+    }
+    S.legR = S.legR.map((r) => r * 1.04);
+  }
   // (the pelvis and thighs taken in: the body and every garment the same, so the clothes still fit as they did)
   if (narrow) {
     const S = SH.f, done = new Set();
@@ -329,7 +351,7 @@ function bodyMaterial(s, lod, look) {
         if (uCollar > 0.5 && aZone < 0.5 && position.y > uNeckY - 0.1 && position.y < uNeckY + 0.02) puff = 0.012;
         transformed += normal * puff;
         // soft tissue (and the clothes over it) lagging behind his moves and wobbling back
-        transformed += uSoft * aSoft * ((aZone > 2.5 && aZone < 3.5) || (aZone > 0.5 && aZone < 1.5 && normal.z > 0.2 && position.y < uBellyY) ? 0.81 : 1.0);
+        transformed += uSoft * aSoft * ((aZone > 2.5 && aZone < 3.5) || (aZone > 0.5 && aZone < 1.5 && normal.z > 0.2 && position.y < uBellyY) ? 0.54 : 1.0);
         // breathing: the chest and belly rising and filling out
         transformed += (normal * 0.007 + vec3(0.0, 0.004, 0.0)) * uBreath * aSoft;
         vEdge = aEdge;`);
@@ -874,7 +896,7 @@ function clothes(p, dt) {
   p.root.getWorldPosition(_a); _a.add(_b.copy(p.hips.position).applyQuaternion(_rq));
   B.soft = B.soft || {};
   const off = spring(B.soft, _a, dt, 220, 9, 0.03);
-  B.look.softV.copy(off).multiplyScalar(0.7).applyQuaternion(_ri);   // (as it first was; the stomach and thighs kept firmer, in the shader)
+  B.look.softV.copy(off).multiplyScalar(1.05).applyQuaternion(_ri);   // (soft: half as much again as it first was; the stomach and thighs kept firm, in the shader)
 }
 // breathing (slow standing still, faster on the move, fast after running) and blinking; how bent the joints
 // are (for the clothes' creases); where the eyes look

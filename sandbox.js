@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 25;
+export const BUILD = 26;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -438,7 +438,11 @@ export class Sandbox {
   carVel(P, vx, vz, set) {
     const s = Math.sin(P.heading), c = Math.cos(P.heading);
     const f = vx * s + vz * c, l = vx * c - vz * s;     // (into the car's own frame: along it, across it)
+    const sp0 = Math.hypot(P.vx, P.vy) || 0;
     if (set) { P.vx = f; P.vy = l; } else { P.vx += f; P.vy += l; }
+    // (never faster than a car can really go from being thrown or blasted: no stacking pushes up to thousands of km/h)
+    const sp = Math.hypot(P.vx, P.vy), cap = Math.max(60, Math.min(sp0, 110)); if (sp > cap) { P.vx *= cap / sp; P.vy *= cap / sp; }
+    if (!Number.isFinite(P.vx) || !Number.isFinite(P.vy)) { P.vx = 0; P.vy = 0; }
   }
   // WHERE SOMEONE BELONGS: the spot they were on before you first moved them. Let go of them (or stop being
   // them, or once they're back on their feet) and they walk straight back there and stand as they were
@@ -865,7 +869,7 @@ export class Sandbox {
       } else {
         const P = h.ent.c.physics; P.x = t.x + h.off.x; P.z = t.z + h.off.z; P.vx = 0; P.vy = 0;
         // (a car's held on the ground: the mouse's ray at the ground, not up in the air)
-        const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)); h.gl = gh; }
+        const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)).setY(0); if (h.vel.length() > 25) h.vel.setLength(25); h.gl = gh; }   // (a throw no faster than a real one)
       }
     }
     this.updateFires(dt);

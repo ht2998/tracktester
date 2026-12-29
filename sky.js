@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -594,6 +594,8 @@ export class SkySystem {
     this.scene.background.copy(sky);
     // (the dome: overhead a little deeper; at the horizon paler, the haze, less so when it's grey)
     this.zenith.copy(sky).multiplyScalar(0.8);
+    // (a richer blue overhead on a clear day, as a real sky is: deeper and more saturated straight up)
+    this._c.setRGB(0.1, 0.27, 0.72).multiplyScalar(0.35 + 0.65 * day); this.zenith.lerp(this._c, 0.35 * (1 - cloud) * (1 - this.gloom) * day);
     this._c.setRGB(0.9, 0.92, 0.95).multiplyScalar(0.25 + 0.75 * day);
     this.horizon.copy(sky).lerp(this._c, 0.32 * (1 - cloud) * (1 - this.gloom));
     this.dome.material.uniforms.uSunCol.value.copy(this.sun.color).multiplyScalar(smooth(-0.05, 0.1, el) * (1 - 0.8 * cloud));
