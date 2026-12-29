@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 21;
+export const BUILD = 22;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -542,10 +542,11 @@ function buildArmco(scene, runs) {
   scene.add(railMesh, postMesh);
 
   const tilt = new THREE.Quaternion(), turn = new THREE.Quaternion(), axis = new THREE.Vector3();
-  const draw = (r) => {
+  // (lo..hi: only the stations that moved; the rest of the rail's left as it is)
+  const draw = (r, lo = 0, hi = r.n - 1) => {
     RAILS.forEach((rail, k) => {
       const base = r.v0 + k * r.n * PROFILE.length;
-      for (let i = 0; i < r.n; i++) {
+      for (let i = lo; i <= hi; i++) {
         const d = r.dent[k][i];
         const cx = r.ax + r.u.x * r.s[i] + r.a.x * d, cz = r.az + r.u.z * r.s[i] + r.a.z * d;
         const sag = Math.abs(d) * 0.12;                 // a crushed rail sags a little
@@ -559,6 +560,7 @@ function buildArmco(scene, runs) {
       }
     });
     for (const p of r.posts) {
+      if (p.i < lo - 1 || p.i > hi + 1) continue;
       const d = r.dent[0][p.i];
       // the post leans with the bottom rail (tilting about the run's own
       // direction moves its top across the run)
@@ -588,15 +590,31 @@ function buildArmco(scene, runs) {
   }
   // (the whole track's rails are one mesh: its shading's worked out again at most a few times a
   // second, not on every frame of a hit or of the marshals' straightening: that stalled phones)
-  let shadeDue = null;
-  const reshade = () => { shadeDue = null; geo.computeVertexNormals(); };
-  const finish = (now = false) => {
-    geo.attributes.position.needsUpdate = true;
+  // A dent changes a few metres of one run: only those stations are sent to the graphics card and
+  // re-shaded. (Sending and re-shading the whole track's rails, about a million triangles, on every
+  // hit froze slower computers.)
+  const P = PROFILE.length, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+  const range = (attr, start, count) => { if (attr.addUpdateRange) attr.addUpdateRange(start, count); else attr.updateRange = { offset: start, count }; attr.needsUpdate = true; };
+  const finish = (r, lo, hi) => {
+    if (!r) { geo.computeVertexNormals(); geo.attributes.normal.setUsage(THREE.DynamicDrawUsage); geo.computeBoundingSphere(); postMesh.instanceMatrix.needsUpdate = true; return; }
+    const pos = geo.attributes.position, nor = geo.attributes.normal, N = nor.array;
+    RAILS.forEach((_, k) => {
+      const base = r.v0 + k * r.n * P;
+      // (the normals of the stations that moved, from the faces either side of them)
+      for (let v = (base + lo * P) * 3; v < (base + (hi + 1) * P) * 3; v++) N[v] = 0;
+      for (let i = Math.max(0, lo - 1); i <= Math.min(r.n - 2, hi); i++) for (let j = 0; j < P - 1; j++) {
+        const p = base + i * P + j, q = p + P;
+        for (const [x, y, z] of [[p, q, p + 1], [p + 1, q, q + 1]]) {
+          _a.fromArray(position, x * 3); _b.fromArray(position, y * 3).sub(_a); _c.fromArray(position, z * 3).sub(_a); _b.cross(_c);
+          for (const w of [x, y, z]) { const st = Math.floor((w - base) / P); if (st < lo || st > hi) continue; N[w * 3] += _b.x; N[w * 3 + 1] += _b.y; N[w * 3 + 2] += _b.z; }
+        }
+      }
+      for (let v = base + lo * P; v < base + (hi + 1) * P; v++) { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; N[v * 3] /= l; N[v * 3 + 1] /= l; N[v * 3 + 2] /= l; }
+      range(pos, (base + lo * P) * 3, (hi - lo + 1) * P * 3); range(nor, (base + lo * P) * 3, (hi - lo + 1) * P * 3);
+    });
     postMesh.instanceMatrix.needsUpdate = true;
-    if (now) { geo.computeVertexNormals(); geo.computeBoundingSphere(); }
-    else if (!shadeDue) shadeDue = setTimeout(reshade, 400);
   };
-  finish(true);
+  finish();
   // A hit: the dent is deepest where the car struck and fades out either
   // side; harder hits push further and spread wider
   const dentAt = (r, point, normal, speed) => {
@@ -605,17 +623,18 @@ function buildArmco(scene, runs) {
     const away = -Math.sign(normal.x * r.a.x + normal.z * r.a.z) || 1;
     const push = 0.045 * speed;
     const sigma = 0.7 + 0.015 * speed;
+    const reach = sigma * 3.1, lo = Math.max(0, Math.floor((s0 - reach) / r.ds)), hi = Math.min(r.n - 1, Math.ceil((s0 + reach) / r.ds));
     RAILS.forEach((rail, k) => {
       const dent = r.dent[k];
-      for (let i = 0; i < r.n; i++) {
+      for (let i = lo; i <= hi; i++) {
         const f = gauss(r.s[i] - s0, sigma);
         if (f < 0.01) continue;
         const room = Math.max(0, 0.9 - Math.abs(dent[i]));
         dent[i] += away * Math.min(room, push * f * rail.give);
       }
     });
-    draw(r);
-    finish();
+    draw(r, lo, hi);
+    finish(r, lo, hi);
     return { absorb: 0.5 };
   };
   // Repaired (by the marshals): the rail pulled straight bit by bit, k of
@@ -623,12 +642,13 @@ function buildArmco(scene, runs) {
   const straightenAt = (r, point, k) => {
     const s0 = runPos(r, point);
     let left = 0;
+    const lo = Math.max(0, Math.floor((s0 - 4) / r.ds)), hi = Math.min(r.n - 1, Math.ceil((s0 + 4) / r.ds));
     RAILS.forEach((rail, j) => {
       const dent = r.dent[j];
-      for (let i = 0; i < r.n; i++) { if (Math.abs(r.s[i] - s0) > 4) continue; dent[i] *= 1 - k; if (Math.abs(dent[i]) < 0.004) dent[i] = 0; left = Math.max(left, Math.abs(dent[i])); }
+      for (let i = lo; i <= hi; i++) { if (Math.abs(r.s[i] - s0) > 4) continue; dent[i] *= 1 - k; if (Math.abs(dent[i]) < 0.004) dent[i] = 0; left = Math.max(left, Math.abs(dent[i])); }
     });
-    draw(r);
-    finish();
+    draw(r, lo, hi);
+    finish(r, lo, hi);
     return left;
   };
   return list.map((r) => {

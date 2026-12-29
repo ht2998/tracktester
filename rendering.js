@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 271;
+const BUILD = 272;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1798,11 +1798,15 @@ function setLights(mode) {
   const l = LIGHTS[mode];
   const { beam, beam2, headLens } = carModel;
   for (const b of [beam, beam2]) { if (!b) continue;
-    b.intensity = b.userData.dead ? 0 : l.intensity * 0.55;
-    if (b === beam2) b.visible = mode > 0 && beam.visible;   // (the second beam only while the lights are on: always there, it made every surface in the game cost more, all the time)   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
+    // (one beam, always there, from between the lamps: turned up and down, never added or taken away.
+    // A second light switched in made the whole game rebuild every surface (a freeze of seconds) and
+    // doubled what every surface cost while it was on)
+    b.intensity = b.userData.dead || b === beam2 ? 0 : l.intensity;
+    if (b === beam2) { b.visible = false; continue; }   // (the second beam only while the lights are on: always there, it made every surface in the game cost more, all the time)   // (the second beam only while they're on: a light that's there at all, even dark, costs every surface)            // (each side a little over half: together a touch brighter than the one beam was)
     b.distance = l.distance;
-    b.angle = l.angle;
-    b.target.position.set(b.position.x, l.aim[1], l.aim[2]); }
+    b.angle = Math.min(1.0, l.angle * 1.25);
+    b.position.x = 0;
+    b.target.position.set(0, l.aim[1], l.aim[2]); }
   headLens.emissive.setHex(mode ? 0xfff1c8 : 0x332a10);
   headLens.emissiveIntensity = mode ? l.glow : 1;
 }
