@@ -68,10 +68,20 @@ import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
 import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, BUILD as HUMANS_BUILD } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
+// (a safety net: if anything ever makes a mesh out of something that isn't a shape, three.js throws and the whole game
+// stops. Instead it's given an empty shape (drawn as nothing), and what it was is noted in the console so it can be found)
+{ const _umt = THREE.Mesh.prototype.updateMorphTargets;
+  THREE.Mesh.prototype.updateMorphTargets = function () {
+    if (!this.geometry || !this.geometry.morphAttributes) {
+      console.warn('[tt] a mesh was made from something that is not a shape:', this.geometry, this.name || this.type, new Error().stack);
+      this.geometry = new THREE.BufferGeometry();
+    }
+    return _umt.call(this);
+  }; }
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 289;
+const BUILD = 290;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
