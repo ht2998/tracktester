@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -169,8 +169,9 @@ const SKINS = { light: [0xe0b394, 0xd6a27f, 0xc99a7a], dark: [0x8a5a3c, 0x6e4630
 const HAIRCOL = [0x1b1410, 0x2d1f16, 0x4a3222, 0x7a5a3a, 0xb8955f, 0x8a8680];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const _q = new THREE.Quaternion(), _qa = new THREE.Quaternion();
-const QL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);   // (a T-posed left arm, turned to hang)
-const QR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+// (a T-posed arm, turned to hang: 10 degrees short of straight down, so the sleeve clears the side of the overalls)
+const QL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2 + 0.17);
+const QR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2 - 0.17);
 
 // what they wear, from the old figure's materials and look
 function outfit(p, mats) {
