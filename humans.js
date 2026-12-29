@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 55;
+export const BUILD = 56;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -634,6 +634,7 @@ export function dress(p) {
       (p.root.parent || p.root).add(m); return m;
     }
     const m = new THREE.SkinnedMesh(S[k], bodyMaterial(s, k, look));
+    if (k === 'pants') { const u = m.material.userData.u; u.uDyn.value = 0; u.uSoft.value = look.softV; }   // (the suit's trousers: skinned like the top, not free cloth)
     m.bind(clothSkel, new THREE.Matrix4()); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.visible = false;
     rig.add(m); return m;
   });
