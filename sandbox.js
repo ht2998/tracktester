@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 3;
+export const BUILD = 4;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -111,6 +111,14 @@ export class Sandbox {
     const sp = () => document.createElement('div');
     for (const b of [pk('Run', 'ShiftLeft'), pk('▲', 'KeyW'), pk('Jump', 'Space'), pk('◀', 'KeyA'), pk('▼', 'KeyS'), pk('▶', 'KeyD'), sp(), pk('Duck', 'KeyC'), sp()]) this.pad.appendChild(b);
     document.body.appendChild(this.pad);
+    for (const el of [panel, this.cross, this.hint, this.exitBtn, this.pad]) el.dataset.sb = '1';
+    // being someone: no car dials or timing on screen, only what a person would see (and the panel when the mouse is free)
+    const st = document.createElement('style');
+    st.textContent = `body.sb-person > *:not(#game):not([data-sb]) { visibility: hidden !important; }
+      body.sb-person #game > *:not(canvas) { visibility: hidden !important; }
+      body.sb-person.sb-captured [data-sb-panel] { display: none !important; }`;
+    document.head.appendChild(st);
+    panel.dataset.sbPanel = '1';
     this.paint();
   }
   paint() {
@@ -198,6 +206,7 @@ export class Sandbox {
   // the mouse captured for looking (Tab toggles): locked to the window if the browser lets it, the cursor hidden either way
   setCaptured(on) {
     this.captured = on;
+    document.body.classList.toggle('sb-captured', on);
     const el = this.ctx.renderer.domElement;
     el.style.cursor = on ? 'none' : '';
     document.body.style.cursor = on ? 'none' : '';
@@ -366,6 +375,7 @@ export class Sandbox {
     this.me = p; p.queue.length = 0; p.want = 'STAND';
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
+    document.body.classList.add('sb-person');
     if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.setCaptured(true);
     this.hintText(); this.paint();
   }
@@ -374,6 +384,7 @@ export class Sandbox {
     if (p) { p.queue.length = 0; p.want = 'STAND'; if (p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
+    document.body.classList.remove('sb-person');
     this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.pad.style.display = 'none';
     this.hintText();
   }
