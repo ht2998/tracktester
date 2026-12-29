@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 31;
+export const BUILD = 32;
 
 import * as THREE from 'three';
 
@@ -603,10 +603,11 @@ export class Person {
     const free = carrying ? 0 : this.moving;
     const armSw = carrying ? 0 : sw * (fast ? 1.1 : 0.9);
     const bend = fast ? 1.45 : 0.35;
-    this.shL.rotation.set(-(p.shL * (1 - free) + armSw + wob), 0, p.outL * (1 - free) + 0.08 * free);
-    this.shR.rotation.set(-(p.shR * (1 - free) - armSw - wob), 0, -p.outR * (1 - free) - 0.08 * free);
-    this.elL.rotation.x = -(p.elL * (1 - free) + bend * free + (fast ? Math.max(0, sw) * 0.4 : 0));
-    this.elR.rotation.x = -(p.elR * (1 - free) + bend * free + (fast ? Math.max(0, -sw) * 0.4 : 0));
+    // (each arm swings with the opposite leg: left leg forward, right arm forward)
+    this.shL.rotation.set(-(p.shL * (1 - free) - armSw + wob), 0, p.outL * (1 - free) + 0.08 * free);
+    this.shR.rotation.set(-(p.shR * (1 - free) + armSw - wob), 0, -p.outR * (1 - free) - 0.08 * free);
+    this.elL.rotation.x = -(p.elL * (1 - free) + bend * free + (fast ? Math.max(0, -sw) * 0.4 : 0));
+    this.elR.rotation.x = -(p.elR * (1 - free) + bend * free + (fast ? Math.max(0, sw) * 0.4 : 0));
     const legK = 1 - this.moving;
     this.thL.rotation.x = -(p.thL * legK + sw); this.thR.rotation.x = -(p.thR * legK - sw);
     this.knL.rotation.x = p.knL * legK + Math.max(0, -Math.sin(this.phase)) * (fast ? 1.4 : 0.9) * this.moving;
