@@ -378,6 +378,7 @@ export class Sandbox {
     const got = this.pick(sx, sy);
     if (!got) return false;
     const { ent, hit } = got, cam = this.ctx.camera;
+    if (ent.kind === 'person') this.markHome(ent.p);
     if (ent.kind === 'person' && ent.p._fanL) { const q = this.ctx.releaseLive(ent.p); if (q) { this.people.push(q); q.sandbox = true; } }
     if (this.tool === 'delete') { this.remove(ent); return true; }
     if (this.tool === 'control') { if (ent.kind === 'person') this.become(ent.p); return true; }
@@ -413,7 +414,30 @@ export class Sandbox {
     const f = vx * s + vz * c, l = vx * c - vz * s;     // (into the car's own frame: along it, across it)
     if (set) { P.vx = f; P.vy = l; } else { P.vx += f; P.vy += l; }
   }
+  // WHERE SOMEONE BELONGS: the spot they were on before you first moved them. Let go of them (or stop being
+  // them, or once they're back on their feet) and they walk straight back there and stand as they were
+  markHome(p) {
+    if (!p || p.home || p === this.me) return;
+    p.home = { x: p.x, z: p.z, face: p.face, par: p.root.parent };
+    (this.homed || (this.homed = new Set())).add(p);
+  }
+  goHome(dt) {
+    if (!this.homed) return;
+    for (const p of this.homed) {
+      const H = p.home;
+      if (!p.root.parent || p.root.parent !== H.par) { this.homed.delete(p); p.home = null; continue; }
+      if (p === this.me || p.rag || p.panic || p.dead || (this.held && this.held.ent.p === p)) { p._homeAt = 0; continue; }
+      const d = Math.hypot(p.x - H.x, p.z - H.z);
+      if (d > 0.35) { if (!p.queue.length) p.queue.push(d > 8 ? { go: [H.x, H.z], run: true } : { go: [H.x, H.z] }); p._homeAt = 0; }
+      else if (!p.queue.length) {
+        // (there: turned back the way they faced, and standing as they were)
+        let df = H.face - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 6);
+        p.want = 'STAND';
+      }
+    }
+  }
   push(ent, at, vx, vy, vz) {
+    if (ent.kind === 'person') this.markHome(ent.p);
     if (ent.kind === 'person') { const par = ent.p.root.parent; if (par) { par.updateMatrixWorld(); const m = new THREE.Matrix3().setFromMatrix4(par.matrixWorld).invert(); _w.set(vx, vy, vz).applyMatrix3(m); ent.p.knock(_w.x, _w.y, _w.z); } else ent.p.knock(vx, vy, vz); if (ent.p === this.me) this.jump.y = 0; }
     else if (ent.kind === 'prop') { const q = ent.q; q.v.x += vx * 40 / q.m * 0.5; q.v.y += vy * 40 / q.m * 0.5; q.v.z += vz * 40 / q.m * 0.5; q.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(12); }
     else this.carVel(ent.c.physics, vx * 0.6, vz * 0.6, false);
@@ -435,6 +459,7 @@ export class Sandbox {
     if (this.fires.some(same)) return;
     if (this.fires.length >= 14) return;     // (enough fire for one place: what's alight has to burn out first)
     const life = !ent ? 14 : ent.kind === 'person' ? 9 : ent.kind === 'car' ? 30 : 18;
+    if (ent?.kind === 'person') this.markHome(ent.p);
     this.fires.push({ ent, at: at ? at.clone() : new THREE.Vector3(), t: 0, life, key: 'sbf' + (this._fk = (this._fk || 0) + 1), runT: 0 });
   }
   fireAt(f, out) {
@@ -495,6 +520,7 @@ export class Sandbox {
       const cam = this.ctx.camera.position;
       p.place(at.x, at.z, Math.atan2(cam.x - at.x, cam.z - at.z));
       this.ctx.scene.add(p.root); p.sandbox = true; this.people.push(p);
+      this.markHome(p);
       return p;
     }
     const M = this.mats.prop[kind];
@@ -524,6 +550,7 @@ export class Sandbox {
       p = this.spawn(p.mats?.look === 'fan' || p.mats?.look === 'medic' ? p.mats : 'marshal', _v, p.sex);
     }
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
+    this.markHome(p);
     this.me = p; p.queue.length = 0; p.want = 'STAND';
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
@@ -543,7 +570,7 @@ export class Sandbox {
     }
     const out = this.ctx.driverOut?.(); if (!out) return;
     const p = this.spawn(out.mats, out.at); if (!p) return;
-    p.place(out.at.x, out.at.z, out.face); p.isDriver = true; this.driver = p;
+    p.place(out.at.x, out.at.z, out.face); if (p.home) p.home.face = out.face; p.isDriver = true; this.driver = p;
     this.become(p); this.driverText();
   }
   driverText() {
@@ -673,6 +700,7 @@ export class Sandbox {
       }
     }
     this.updateFires(dt);
+    this.goHome(dt);
     // you, as someone; or flying the free camera with the phone's right stick
     if (this.me) this.driveMe(dt);
     if (this.joyR) this.ctx.setFreeJoy?.(this.free && !this.me ? this.joyR.x : 0, this.free && !this.me ? -this.joyR.y : 0);
