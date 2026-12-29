@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 18;
+export const BUILD = 19;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -450,6 +450,8 @@ export function firstPerson(p, on) {
   B.first = on;
   for (const m of [...B.meshes, ...B.shell, ...(B.vest ? [B.vest] : [])]) m.material.userData.u.uFirst.value = on ? 1 : 0;
   for (const h of B.onHead) h.layers[on ? 'disableAll' : 'enableAll']();
+  // (his own helmet too: it would fill the view from inside. Everyone else's stays on)
+  if (B.helmet?.levels) for (const L of B.helmet.levels) for (const m of L) m.layers[on ? 'disableAll' : 'enableAll']();
   if (on) for (const o of B.old) o.layers.disableAll();
   return true;
 }
