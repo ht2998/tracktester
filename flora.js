@@ -255,9 +255,9 @@ function growTree(rand, kind, { lite = false } = {}) {
   const midB = new Builder(), diamond = new THREE.PlaneGeometry(1, 1).rotateZ(Math.PI / 4);
   let cardNo = 0;
   for (const c of cards) {
-    const n = Math.max(1, Math.round(sp.cards * (lite ? 0.5 : 1) * (0.6 + rand() * 0.6) / 6));       // (fewer at each spot, more spots: along the branches)
+    const n = Math.max(1, Math.round(sp.cards * (lite ? 0.5 : 1) * (0.6 + rand() * 0.6) / 3.5));     // (spots all along the branches, a few leaves at each)
     for (let m = 0; m < n; m++) {
-      const sz = sp.card * 1.2 * (0.75 + rand() * 0.5) * (lite ? 1.4 : 1);
+      const sz = sp.card * 1.4 * (0.75 + rand() * 0.5) * (lite ? 1.4 : 1);
       const px = c.x + (rand() - 0.5) * sz * 0.6, py = c.y + (rand() - 0.5) * sz * 0.5, pz = c.z + (rand() - 0.5) * sz * 0.6;
       const tone = leafCols[Math.floor(rand() * leafCols.length)];
       // (lying along its branch, tilted a little, rather than spun every way into a star)
