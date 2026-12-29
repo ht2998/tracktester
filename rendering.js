@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 274;
+const BUILD = 275;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1788,6 +1788,7 @@ function openSandbox() {
     scene, camera, renderer, groundAt, Person: PersonFigure, POSES: PERSON_POSES, mats: { marshal: marshalMats },
     player: () => ({ physics, obj: carModel.car }),
     aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
+    setFreeJoy: (x, y) => { spec.joy.x = x; spec.joy.y = y; },
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });
   sandbox.show();
@@ -5564,7 +5565,7 @@ function carTopAt(lx, lz, fallback) {
 // THE SPECTATOR CAMERA: fly anywhere round the circuit while the car waits. W / S forward and
 // back, A / D sideways, Space up and Shift down (hold Ctrl to go faster); drag to look about
 // (on a phone: drag to look, two fingers to fly forward)
-const spec = { on: false, yaw: 0, pitch: -0.25, keys: new Set(), drag: null, two: false };
+const spec = { on: false, yaw: 0, pitch: -0.25, keys: new Set(), drag: null, two: false, joy: { x: 0, y: 0 } };   // (joy: the sandbox's phone stick)
 window.addEventListener('keydown', (e) => { if (cameraMode === 'spectator') spec.keys.add(e.code); });
 window.addEventListener('keyup', (e) => spec.keys.delete(e.code));
 renderer.domElement.addEventListener('pointerdown', (e) => { if (cameraMode !== 'spectator') return; spec.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
@@ -5586,8 +5587,8 @@ function spectatorCamera(dt) {
   const v = 22 * fast * dt;
   const fx = -Math.sin(spec.yaw) * Math.cos(spec.pitch), fy = Math.sin(spec.pitch), fz = -Math.cos(spec.yaw) * Math.cos(spec.pitch);
   const rx = Math.cos(spec.yaw), rz = -Math.sin(spec.yaw);
-  const go = (k.has('KeyW') || k.has('ArrowUp') || spec.two ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-  const side = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+  const go = (k.has('KeyW') || k.has('ArrowUp') || spec.two ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + spec.joy.y;
+  const side = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + spec.joy.x;
   const up = (k.has('Space') ? 1 : 0) - (k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0);
   camera.position.x += (fx * go + rx * side) * v; camera.position.z += (fz * go + rz * side) * v; camera.position.y += (fy * go + up) * v;
   camera.position.y = Math.max(groundAt(camera.position.x, camera.position.z) + 0.6, Math.min(400, camera.position.y));

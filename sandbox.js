@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 8;
+export const BUILD = 9;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -77,6 +77,14 @@ export class Sandbox {
     const css = (el, s) => { el.style.cssText = s; return el; };
     const panel = this.panel = css(document.createElement('div'), 'position:fixed;right:10px;top:60px;z-index:40;display:none;flex-direction:column;gap:6px;width:200px;max-height:80vh;overflow-y:auto;padding:10px;border-radius:12px;background:rgba(18,22,16,0.92);color:#eee;font:600 12px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.5)');
     const head = document.createElement('div'); head.textContent = 'SANDBOX'; head.style.cssText = 'font-size:13px;letter-spacing:1px;color:#f5b642'; panel.appendChild(head);
+    // (on a phone: a dropdown from the top of the screen, its title bar opening and closing it)
+    this.phone = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+    if (this.phone) {
+      panel.style.cssText += ';right:auto;left:50%;top:0;transform:translateX(-50%);width:min(92vw,380px);max-height:72vh;border-radius:0 0 14px 14px';
+      head.textContent = 'SANDBOX  ▾'; head.style.cursor = 'pointer'; head.style.textAlign = 'center'; head.style.padding = '2px 0';
+      head.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.folded = !this.folded; this.fold(); });
+      this.folded = true;
+    }
     const row = () => { const r = css(document.createElement('div'), 'display:flex;flex-wrap:wrap;gap:4px'); panel.appendChild(r); return r; };
     const label = (t) => { const l = document.createElement('div'); l.textContent = t; l.style.cssText = 'margin-top:4px;color:#aab'; panel.appendChild(l); };
     const btn = (r, text, fn, id) => {
@@ -96,7 +104,7 @@ export class Sandbox {
     for (const [s, t] of [[1, '1×'], [0.5, '½×'], [0.2, '⅕×'], [0, 'Stop']]) this.timeBtns.push(btn(tm, t, () => { this.timeScale = s; this.paint(); }, String(s)));
     label('View');
     const vw = row();
-    this.freeBtn = btn(vw, 'Free camera', () => { this.free = !this.free; if (this.me) this.leave(); this.ctx.setFreeCam(this.free); this.paint(); });
+    this.freeBtn = btn(vw, 'Free camera', () => { this.free = !this.free; if (this.me) this.leave(); this.ctx.setFreeCam(this.free); this.paint(); this.phoneControls(); });
     this.wireBtn = btn(vw, 'Wireframe', () => this.toggleWire());
     this.info = css(document.createElement('div'), 'color:#cfd;font:500 11px ui-monospace,monospace;white-space:pre'); panel.appendChild(this.info);
     label('');
@@ -114,12 +122,36 @@ export class Sandbox {
     this.exitBtn.type = 'button'; this.exitBtn.textContent = 'Exit person';
     this.exitBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.leave(); });
     document.body.appendChild(this.exitBtn);
-    this.pad = css(document.createElement('div'), 'position:fixed;left:14px;bottom:14px;z-index:41;display:none;grid-template-columns:repeat(3,52px);gap:6px');
-    const pk = (t, code) => { const b = css(document.createElement('button'), 'height:52px;border:0;border-radius:10px;background:rgba(40,44,36,0.8);color:#eee;font:700 13px system-ui;touch-action:none'); b.textContent = t;
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.press(code, true); }); const up = () => this.press(code, false); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up); return b; };
-    const sp = () => document.createElement('div');
-    for (const b of [pk('Run', 'ShiftLeft'), pk('▲', 'KeyW'), pk('Jump', 'Space'), pk('◀', 'KeyA'), pk('▼', 'KeyS'), pk('▶', 'KeyD'), sp(), pk('Duck', 'KeyC'), sp()]) this.pad.appendChild(b);
+    // PHONES. Being someone: a joystick under the left thumb (push further to go faster), and on the right
+    // a big Jump, Run and Crouch that stay on until tapped again, and first/third person. Free camera: one
+    // joystick on the right to fly about. Looking round: drag anywhere else
+    const stick = (side) => {
+      const base = css(document.createElement('div'), `position:fixed;${side}:22px;bottom:26px;z-index:41;display:none;width:124px;height:124px;border-radius:50%;background:rgba(30,34,28,0.45);border:2px solid rgba(255,255,255,0.25);touch-action:none`);
+      const knob = css(document.createElement('div'), 'position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(240,236,216,0.8);pointer-events:none');
+      base.appendChild(knob); document.body.appendChild(base);
+      const v = { x: 0, y: 0, id: null, base };
+      const move = (e) => { const r = base.getBoundingClientRect(); let dx = e.clientX - (r.left + 62), dy = e.clientY - (r.top + 62); const l = Math.hypot(dx, dy); if (l > 50) { dx *= 50 / l; dy *= 50 / l; }
+        v.x = dx / 50; v.y = dy / 50; knob.style.left = 37 + dx + 'px'; knob.style.top = 37 + dy + 'px'; };
+      base.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); v.id = e.pointerId; base.setPointerCapture?.(e.pointerId); move(e); });
+      base.addEventListener('pointermove', (e) => { if (e.pointerId === v.id) { e.stopPropagation(); move(e); } });
+      const end = (e) => { if (e.pointerId !== v.id) return; v.id = null; v.x = v.y = 0; knob.style.left = knob.style.top = '37px'; };
+      base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+      return v;
+    };
+    this.joyL = stick('left');
+    this.joyR = stick('right');
+    this.pad = css(document.createElement('div'), 'position:fixed;right:18px;bottom:22px;z-index:41;display:none;grid-template-columns:repeat(2,64px);gap:8px;align-items:end');
+    const pb = (t, fn, big) => { const b = css(document.createElement('button'), `height:${big ? 78 : 52}px;border:0;border-radius:${big ? 39 : 12}px;background:rgba(40,44,36,0.8);color:#eee;font:700 13px system-ui;touch-action:none`);
+      b.type = 'button'; b.textContent = t; b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); fn(b); }); return b; };
+    const lit = (b, on) => { b.style.background = on ? 'rgba(201,138,28,0.92)' : 'rgba(40,44,36,0.8)'; b.style.color = on ? '#111' : '#eee'; };
+    this.runBtn = pb('Run', (b) => { this.runOn = !this.runOn; if (this.runOn) this.crouch = false; lit(b, this.runOn); lit(this.duckBtn, this.crouch); });
+    this.duckBtn = pb('Crouch', (b) => { this.crouch = !this.crouch; if (this.crouch) this.runOn = false; lit(b, this.crouch); lit(this.runBtn, this.runOn); });
+    this.viewBtn = pb('1st', (b) => { this.view = this.view === 1 ? 3 : 1; b.textContent = this.view === 1 ? '3rd' : '1st'; });
+    const jump = pb('Jump', () => this.press('Space', true), true); jump.style.gridRow = 'span 2';
+    for (const b of [this.viewBtn, jump, this.runBtn, this.duckBtn]) this.pad.appendChild(b);
+    this.padLit = () => { lit(this.runBtn, this.runOn); lit(this.duckBtn, this.crouch); this.viewBtn.textContent = this.view === 1 ? '3rd' : '1st'; };
     document.body.appendChild(this.pad);
+    for (const el of [this.joyL.base, this.joyR.base]) el.dataset.sb = '1';
     for (const el of [panel, this.cross, this.hint, this.exitBtn, this.pad]) el.dataset.sb = '1';
     // being someone: no car dials or timing on screen, only what a person would see (and the panel when the mouse is free)
     const st = document.createElement('style');
@@ -138,12 +170,26 @@ export class Sandbox {
     on(this.freeBtn, !!this.free); on(this.wireBtn, !!this.wire);
   }
   setTool(t) { this.tool = t; this.paint(); }
-  show() { this.open = true; this.panel.style.display = 'flex'; this.paint(); }
+  fold() {
+    if (!this.phone) return;
+    [...this.panel.children].forEach((c, i) => { if (i) c.style.display = this.folded ? 'none' : ''; });
+    this.panel.firstChild.textContent = this.folded ? 'SANDBOX  ▾' : 'SANDBOX  ▴';
+  }
+  show() { this.open = true; this.panel.style.display = 'flex'; this.fold(); this.paint(); this.phoneControls(); }
+  // which phone controls are showing: being someone (left stick and the buttons), the free camera (right stick)
+  phoneControls() {
+    if (!this.phone) return;
+    const me = !!this.me, fly = !me && !!this.free && this.open;
+    this.joyL.base.style.display = me ? 'block' : 'none';
+    this.pad.style.display = me ? 'grid' : 'none';
+    this.joyR.base.style.display = fly ? 'block' : 'none';
+    if (me) this.padLit();
+  }
   close() {
     if (this.me) this.leave();
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     if (this.wire) this.toggleWire();
-    this.timeScale = 1; this.open = false; this.panel.style.display = 'none';
+    this.timeScale = 1; this.open = false; this.panel.style.display = 'none'; this.phoneControls();
   }
   toggleWire() {
     const s = this.ctx.scene;
@@ -234,11 +280,10 @@ export class Sandbox {
   }
   // a jump starts with a crouch; the way he's moving carries him on through the air
   takeOff() {
-    const j = this.jump, k = this.keys;
-    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const j = this.jump, W = this.wish(), fwd = W.fwd, side = W.side;
     const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
     let mx = fx * fwd + rx * side, mz = fz * fwd + rz * side; const l = Math.hypot(mx, mz);
-    const spd = l < 0.01 ? 0 : this.crouch ? 0.9 : k.has('ShiftLeft') && fwd > 0 ? 6.2 : 1.7;
+    const spd = l < 0.01 ? 0 : this.crouch ? 0.9 : W.run ? 6.2 : 1.7;
     if (l > 0.01) { mx /= l; mz /= l; }
     j.vx = mx * spd; j.vz = mz * spd; j.state = 'prep'; j.t = spd > 4 ? 0.06 : 0.12;
   }
@@ -405,7 +450,7 @@ export class Sandbox {
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
     document.body.classList.add('sb-person');
-    if (matchMedia('(pointer: coarse)').matches) this.pad.style.display = 'grid'; else this.setCaptured(true);
+    if (this.phone) this.phoneControls(); else this.setCaptured(true);
     this.hintText(); this.paint();
   }
   leave() {
@@ -414,8 +459,19 @@ export class Sandbox {
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
     document.body.classList.remove('sb-person');
-    this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.pad.style.display = 'none';
+    this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.runOn = false;
+    this.phoneControls();
     this.hintText();
+  }
+  // which way he's asked to go (forward, sideways; -1..1) and whether to run: the keys, or the phone's stick and toggles
+  wish() {
+    const k = this.keys, J = this.joyL;
+    if (J && (Math.abs(J.x) > 0.12 || Math.abs(J.y) > 0.12)) {
+      const m = Math.min(1, Math.hypot(J.x, J.y));
+      return { fwd: -J.y, side: J.x, run: (this.runOn || m > 0.95) && -J.y > 0.3, mag: m };
+    }
+    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    return { fwd, side, run: (k.has('ShiftLeft') || this.runOn) && fwd > 0, mag: 1 };
   }
   driveMe(dt) {
     const p = this.me, k = this.keys;
@@ -430,17 +486,17 @@ export class Sandbox {
       p.want = j.state === 'prep' ? 'SB_JPREP' : j.state === 'land' ? 'SB_JLAND' : j.v > 0.5 ? 'SB_JUP' : 'SB_JAIR';
       return;
     }
-    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    const W = this.wish(), fwd = W.fwd, side = W.side;
     // (the way the camera looks, flattened: forward and right)
     const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
     let mx = fx * fwd + rx * side, mz = fz * fwd + rz * side;
     const len = Math.hypot(mx, mz);
-    const sprint = k.has('ShiftLeft') && !this.crouch && fwd > 0;
+    const sprint = W.run && !this.crouch;
     if (len > 0.01) {
       mx /= len; mz /= len;
-      const v = this.crouch ? 0.9 : sprint ? 6.2 : 1.7;
+      const v = (this.crouch ? 0.9 : sprint ? 6.2 : 1.7) * (sprint ? 1 : Math.max(0.4, W.mag));
       p.queue.length = 0;
-      p.queue.push(sprint ? { go: [p.x + mx * 2, p.z + mz * 2], run: true } : { go: [p.x + mx * 2, p.z + mz * 2], v });
+      p.queue.push(sprint ? { go: [p.x + mx * 2, p.z + mz * 2], run: true } : { go: [p.x + mx * 2, p.z + mz * 2], v: v / Math.max(0.5, p.gait.spd) });
       if (sprint) p.gait.spd = 6.2 / 4.6; else p.gait.spd = 1;
       // (first person, walking sideways or back: he keeps facing where you look)
       if (this.view === 1 && fwd <= 0) { p.queue[0].sidestep = true; p.face = Math.atan2(fx, fz); }
@@ -511,8 +567,9 @@ export class Sandbox {
         const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)); h.gl = gh; }
       }
     }
-    // you, as someone
+    // you, as someone; or flying the free camera with the phone's right stick
     if (this.me) this.driveMe(dt);
+    if (this.joyR) this.ctx.setFreeJoy?.(this.free && !this.me ? this.joyR.x : 0, this.free && !this.me ? -this.joyR.y : 0);
     // the sandbox's people: their own lives, and a little sense
     const car = this.ctx.player()?.physics;
     for (const p of this.people) {
