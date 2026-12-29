@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 286;
+const BUILD = 287;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1790,6 +1790,8 @@ if (typeof location !== 'undefined' && /githack/.test(location.host)) fetch('ver
   if (!v.updated) return; const b = document.createElement('div');
   b.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.55);color:#f5d36b;font:600 11px system-ui,sans-serif;pointer-events:none';
   b.textContent = 'Preview · updated ' + v.updated; document.body.appendChild(b);
+  // (preview only: a handle for measuring what the frame is made of)
+  window.__tt = { renderer, scene, get camera() { return camera; } };
 }).catch(() => {});   // (who turns up: the local mix at each circuit, anyone at the test area)
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 function openSandbox() {

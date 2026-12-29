@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 18;
+export const BUILD = 19;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -422,6 +422,8 @@ export const FLORA_CAM = { value: new THREE.Vector3() };
 export const FLORA_LOD = { value: 380 };
 // A CROWN'S NORMALS: each leaf turned to face out from the middle of the crown (a little of its own angle kept), so
 // the light falls on a tree as on a rounded crown, not leaf by leaf at random. Done once per shape
+// (drawn into the shadow only: nothing in the picture itself)
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 function crownNormals(g) {
   if (!g || g.userData.crown) return g; g.userData.crown = true;
   const P = g.attributes.position, N = g.attributes.normal; if (!P || !N) return g;
@@ -565,10 +567,13 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
         [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
         [new LodInstances(leafMatB, n, [{ geo: kind.model.leaves, far: NEAR }, { geo: kind.model.mid, far: FAR }], { cell: 40 })],
         [new LodInstances(bubbleMats.far, n, [{ geo: null, far: FAR }, { geo: kind.model.simple, far: 5000 }], { cell: 40 })]);
+      // THE TREES' SHADOWS: each crown's simple solid shape, drawn only into the shadow (never seen), within 150 m.
+      // A fraction of what the leaves themselves would cost there
+      if (shadows && !isMobile) parts.push([new LodInstances(SHADOW_ONLY, n, [{ geo: kind.model.simple, far: 150, shadow: true }], { cell: 40 }), 'shadow']);
     }
     const meshes = parts.map(([geo, mat]) => {
       if (geo instanceof LodInstances) {
-        geo.castShadow = shadows && !isMobile && mat === 'trunk';
+        geo.castShadow = shadows && !isMobile && (mat === 'trunk' || mat === 'shadow');
         geo.receiveShadow = true;
         geo.count = 0;
         scene.add(geo);
