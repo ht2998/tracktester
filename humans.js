@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 15;
+export const BUILD = 16;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -41,9 +41,40 @@ export function loadHumans() {
     const got = await Promise.all(names.map(bin));
     names.forEach((n, i) => { DATA[n] = got[i]; });
     for (const s of ['m', 'f']) prepare(s);
+    await loadHelmet().catch(() => null);
     return true;
   })();
   return ready;
+}
+
+// THE PIT CREW'S HELMET: the drivers' full racing helmet (helmet.bin, also used in the cars), its shell,
+// visor and dark trim, sized to a real helmet and put on in place of the head
+let HELMET = null;
+async function loadHelmet() {
+  const buf = await (await fetch(new URL('./helmet.bin', import.meta.url).href)).arrayBuffer();
+  const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
+  const G = {};
+  for (const p of hdr.parts) {
+    const q = new Uint16Array(buf, base + p.v, p.nv * 3), pos = new Float32Array(p.nv * 3);
+    for (let i = 0; i < p.nv * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(base + p.f, base + p.f + p.nf * 12)), 1));
+    G[p.k] = g;
+  }
+  // (about 27 cm across, as a real one is; centred on the middle of the head it replaces)
+  G.shell.computeBoundingBox(); const b = G.shell.boundingBox, c = b.getCenter(new THREE.Vector3()), k = 0.27 / (b.max.x - b.min.x);
+  for (const g of Object.values(G)) { g.translate(-c.x, -c.y, -c.z).scale(k, k, k); g.computeVertexNormals(); }
+  HELMET = G;
+}
+function helmetOn(head, S, col) {
+  if (!HELMET) return [];
+  const at = new THREE.Vector3(0, 0.085, 0.012);
+  const shell = new THREE.Mesh(HELMET.shell, new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.25, clearcoat: 1, side: THREE.DoubleSide }));
+  const visor = HELMET.visor && new THREE.Mesh(HELMET.visor, new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.05, metalness: 0.7, side: THREE.DoubleSide }));
+  const dark = HELMET.dark && new THREE.Mesh(HELMET.dark, new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
+  const out = [shell, visor, dark].filter(Boolean);
+  for (const m of out) { m.position.copy(at); m.castShadow = true; head.add(m); }
+  return out;
 }
 
 // ------------------------------------------------------------ shared shapes and pictures
@@ -119,7 +150,7 @@ function bodyMaterial(s, lod, look) {
         vZb = vec3(float(aZone > 3.5 && aZone < 4.5), float(aZone > 4.5), float(aZone < 0.5));
         vec3 restP = uDyn > 0.5 ? aRest : position; vRestY = restP.y; vRestX = restP.x;
         // under a helmet: the head drawn smaller, all of it inside the shell
-        if (uHelmet > 0.5 && aZone < 0.5 && position.y > uNeckY + 0.03) transformed = uHeadC + (transformed - uHeadC) * 0.78;
+        if (uHelmet > 0.5 && aZone < 0.5 && position.y > uNeckY + 0.01) transformed = vec3(0.0, uNeckY + 0.01, position.z * 0.3);   // (under a helmet: the helmet is his head)
         // seen from inside (first person): the head and neck folded away to the base of the neck, so the camera, where the eyes were, looks out cleanly
         if (uFirst > 0.5 && aZone < 0.5 && position.y > uNeckY - 0.04) transformed = vec3(0.0, uNeckY - 0.04, position.z * 0.3);
         // loose clothes: out from the body; the vest further out still, over the overalls
@@ -229,7 +260,7 @@ export function dress(p) {
   const S = SH[s]; if (!S) return;
   const look = outfit(p, mats);
   // the old body: out of sight (what's held, the helmet and visor stay)
-  const keep = new Set([mats.helmet, mats.visor].filter(Boolean));
+  const keep = new Set();   // (all of the old figure goes, its helmet too: the real helmet replaces it)
   const old = [];
   p.root.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && !keep.has(o.material)) { o.layers.disableAll(); old.push(o); } });
   // the skeleton: each bone at its joint, square to the world at rest
@@ -276,8 +307,9 @@ export function dress(p) {
     if (look.cap) { const c = capMesh(s, new THREE.Color(0xf2f2ee)); head.add(c); onHead.push(c); }
   }
   for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
-  // the old head's helmet goes on the new head, where the old head was
-  if (look.helmet) p.root.traverse((o) => { if (o.isMesh && keep.has(o.material)) o.layers.enableAll(); });
+  // the pit crew's helmet, in place of the head, in their helmet colour
+  // (shown at every distance: under it there's no head)
+  if (look.helmet) helmetOn(head, S, mats.helmet?.color || new THREE.Color(0xf2f2f2));
   p.body = { s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
 }
@@ -544,6 +576,7 @@ export function updateHumans(camera, Person, quality = 1) {
     if (lod === 0) full++;
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
+      B.rig.visible = lod >= 0;
       B.shell.visible = lod === 0; if (B.vest) B.vest.visible = lod === 0;
       if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; if (B.vc) B.vc.on = false; }
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
