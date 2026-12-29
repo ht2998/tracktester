@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 6;
+export const BUILD = 7;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -340,12 +340,12 @@ export class Sandbox {
     if (ent.kind === 'person') {
       const p = ent.p; if (p === this.me) this.leave();
       if (!this.people.includes(p)) { p.root.visible = false; return; }      // (one of the game's own: hidden, not torn out of its job)
-      p.root.removeFromParent(); this.ctx.Person.all.delete(p); this.people = this.people.filter((x) => x !== p);
+      p.root.removeFromParent(); p.body?.vest?.removeFromParent(); this.ctx.Person.all.delete(p); this.people = this.people.filter((x) => x !== p);
     } else if (ent.kind === 'prop') { ent.q.mesh.removeFromParent(); this.props = this.props.filter((x) => x !== ent.q); }
   }
   clear() {
     if (this.me) this.leave();
-    for (const p of this.people) { p.root.removeFromParent(); this.ctx.Person.all.delete(p); }
+    for (const p of this.people) { p.root.removeFromParent(); p.body?.vest?.removeFromParent(); this.ctx.Person.all.delete(p); }
     for (const q of this.props) q.mesh.removeFromParent();
     this.people = []; this.props = [];
   }

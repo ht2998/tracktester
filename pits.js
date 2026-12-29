@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 33;
+export const BUILD = 34;
 
 import * as THREE from 'three';
 
@@ -590,8 +590,9 @@ export class Person {
     this.moving += ((walking ? 1 : 0) - this.moving) * Math.min(1, dt * 8);
     const fast = speed > 3;
     // (the stride keeps time with the speed, so the feet don't slide)
-    this.phase += dt * this.gait.cad * (fast ? Math.min(13, 6 + speed * 1.15) : this.stagger ? 3 + speed * 2.5 : Math.min(8.5, 2.2 + speed * 3.4)) * (this.back ? -1 : 1);
-    const sw = Math.sin(this.phase) * this.moving * (fast ? 0.8 : 0.42);
+    // (longer strides, fewer of them: the same speed over the ground, the feet still not sliding)
+    this.phase += dt * this.gait.cad * (fast ? Math.min(10.4, 4.8 + speed * 0.92) : this.stagger ? 3 + speed * 2.5 : Math.min(6.8, 1.76 + speed * 2.72)) * (this.back ? -1 : 1);
+    const sw = Math.sin(this.phase) * this.moving * (fast ? 1.0 : 0.53);
     const p = this.p, carrying = this.held.length > 0;
     if (!speed) { this.panic = false; this.stagger = false; }
     const runLean = fast ? (this.panic ? 0.2 : 0.16) : this.stagger ? 0.25 : 0;
@@ -620,12 +621,12 @@ export class Person {
     if (fast && !carrying) {
       const M = this.moving, ph = this.phase, G = this.gait;
       const leg = (thigh, knee, f) => {
-        thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.22 + 0.72 * G.knee * Math.sin(f)) * M;             // (forward to about 0.95, back to -0.5)
-        knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.3 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
+        thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.24 + 0.9 * G.knee * Math.sin(f)) * M;             // (a longer stride: forward to about 1.15, back to -0.65)
+        knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.45 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
       };
       leg(this.thL, this.knL, ph); leg(this.thR, this.knR, ph + Math.PI);
       const arm = (sh, el, f, sgn) => {
-        sh.rotation.x = sh.rotation.x * (1 - M) - (0.05 + 0.62 * G.arm * Math.sin(f)) * M;              // (as far back as forward)
+        sh.rotation.x = sh.rotation.x * (1 - M) - (0.05 + 0.74 * G.arm * Math.sin(f)) * M;              // (as far back as forward, matching the longer stride)
         el.rotation.x = el.rotation.x * (1 - M) - (1.35 + 0.15 * Math.sin(f)) * M;
         sh.rotation.z = sh.rotation.z * (1 - M) + sgn * 0.06 * M;
       };

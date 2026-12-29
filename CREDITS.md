@@ -34,3 +34,4 @@ needed, given anyway. Resized to 1K and, for the grass, recoloured.
 - **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Stadium Limestone Gravel Floor" from Poly Haven
   (the bump map worked out from its height map)
 - People (people/body_m.bin, body_f.bin, hair_*.bin, skin_*.jpg, eyes.png, hair1.jpg, hair2.jpg): "Universal Base Characters" by Quaternius (quaternius.com), CC0. Cut down to 22 bones with two smaller detail levels, clothes coloured on by body zone, pictures shrunk.
+- Caps (people/cap_m.bin, cap_f.bin): "Baseball Cap" by Scott VanArsdale, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Crown, peak and top button only, cut down to 1,100 triangles, fitted to each body's head, coloured white.
