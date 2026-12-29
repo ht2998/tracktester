@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 282;
+const BUILD = 283;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1804,6 +1804,26 @@ function openSandbox() {
     aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
     setFreeJoy: (x, y) => { spec.joy.x = x; spec.joy.y = y; },
     // (a fire the sandbox lit: flames and black smoke there, as the car's own fires have)
+    // (what a person on foot can't walk through: every barrier, wall, building, fence and tree near there, as
+    // turned boxes with their tops; and the cars, with how fast each is going, for standing on one)
+    solidsNear: (x, z) => {
+      const out = [];
+      for (const c of collidersNear(x, z)) {
+        if (c.maxX < x - 3 || c.minX > x + 3 || c.maxZ < z - 3 || c.minZ > z + 3 || c.broken || c.gone) continue;
+        const base = c.y0 ?? groundAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2);
+        out.push({ kind: c.kind, top: base + (BARRIER_TOP[c.kind] ?? 3),
+          ob: c.ob || { x: (c.minX + c.maxX) / 2, z: (c.minZ + c.maxZ) / 2, ux: 1, uz: 0, hl: (c.maxX - c.minX) / 2, hw: (c.maxZ - c.minZ) / 2 } });
+      }
+      const car = (P, heavy) => {
+        if (!P || Math.hypot(P.x - x, P.z - z) > 6) return;
+        const h = P.heading, sn = Math.sin(h), cs = Math.cos(h);
+        out.push({ kind: 'car', top: groundAt(P.x, P.z) + (heavy ? 2.3 : 0.85), vel: [sn * P.vx + cs * P.vy, cs * P.vx - sn * P.vy],
+          ob: { x: P.x, z: P.z, ux: sn, uz: cs, hl: heavy ? 2.2 : 1.5, hw: heavy ? 1.1 : 0.8 } });
+      };
+      car(physics, heavyMode);
+      for (const c of aiField?.cars || []) if (!c.parked && c.model?.car?.visible) car(c.physics, false);
+      return out;
+    },
     // (the car's own driver, out beside it: where he stands, which way he faces, what he wears; and back in)
     driverOut: () => { const c = carModel.car; c.updateMatrixWorld(true); const at = new THREE.Vector3(1.3, 0, 0).applyMatrix4(c.matrixWorld);
       const q = c.getWorldQuaternion(new THREE.Quaternion()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);

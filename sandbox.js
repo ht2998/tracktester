@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 18;
+export const BUILD = 19;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -50,6 +50,9 @@ export class Sandbox {
     // in the air (knees tucked, arms out for balance), the landing (crouching into it)
     if (P && !P.SB_JPREP) Object.assign(P, {
       // a punch: drawn back, then thrown (the right arm, the body turning into it)
+      // climbing: hands up the fence or trunk, one knee up, then the other
+      SB_CLIMB1: { rate: 9, lean: 0.12, shL: 2.7, shR: 2.3, elL: 0.6, elR: 1.1, outL: 0.25, outR: 0.25, thL: 1.1, knL: 1.4, thR: 0.3, knR: 0.5 },
+      SB_CLIMB2: { rate: 9, lean: 0.12, shL: 2.3, shR: 2.7, elL: 1.1, elR: 0.6, outL: 0.25, outR: 0.25, thL: 0.3, knL: 0.5, thR: 1.1, knR: 1.4 },
       SB_PWIND: { rate: 16, lean: -0.04, shR: 0.55, elR: 2.1, outR: 0.15, shL: 0.5, elL: 1.9, outL: 0.1 },
       SB_PUNCH: { rate: 26, lean: 0.14, shR: 1.55, elR: 0.08, outR: -0.05, shL: 0.45, elL: 2.0, outL: 0.1 },
       SB_JPREP: { rate: 11, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
@@ -281,6 +284,7 @@ export class Sandbox {
     code = map[code] || code;
     if (code === 'KeyC') { if (down) this.crouch = !this.crouch; return; }
     if (down) this.keys.add(code); else this.keys.delete(code);
+    if (code === 'Space' && down && this.jump.state === 'climb') { this.letGo(); return; }
     if (code === 'Space' && down && !this.jump.state && this.me && !this.me.rag) this.takeOff();
   }
   // the mouse captured for looking (Tab toggles): locked to the window if the browser lets it, the cursor hidden either way
@@ -607,10 +611,11 @@ export class Sandbox {
     const k = this.keys, J = this.joyL;
     if (J && (Math.abs(J.x) > 0.12 || Math.abs(J.y) > 0.12)) {
       const m = Math.min(1, Math.hypot(J.x, J.y));
-      return { fwd: -J.y, side: J.x, run: m > 0.92 && -J.y > 0.3, mag: m };
+      // (sprinting any way he can face: in third person he turns to run where you push; in first person, where you look)
+      return { fwd: -J.y, side: J.x, run: m > 0.92 && (this.view !== 1 || -J.y > 0.3), mag: m };
     }
     const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
-    return { fwd, side, run: (k.has('ShiftLeft') || this.runOn) && fwd > 0, mag: 1 };
+    return { fwd, side, run: (k.has('ShiftLeft') || k.has('ShiftRight') || this.runOn) && (fwd > 0 || (this.view !== 1 && (fwd !== 0 || side !== 0))), mag: 1 };
   }
   // the punch, thrown: wound back, then out; when the fist is out, whoever's within reach in front gets it
   punch(dt) {
@@ -636,6 +641,7 @@ export class Sandbox {
     if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
     // jumping: no walking; carried along by the run-up, posed for each part of it
     const j = this.jump;
+    if (j.state === 'climb') { this.climbing(dt); return; }
     if (j.state) {
       // (the run-up carried on through it: he keeps going, his stride with him, at the same pace; a running
       // jump doesn't stop to crouch, and lands rolling straight on into the next stride)
@@ -671,14 +677,93 @@ export class Sandbox {
   // after his update: the jump on top of where his feet are
   afterMe(dt) {
     const p = this.me, j = this.jump;
-    if (p.rag) return;
+    if (p.rag) { this.lastSup = null; return; }
+    // SOLID THINGS: nothing taller than you can step is walked through; it pushes you back out. Low things
+    // (a car, the Armco, tyres) you can jump up onto and stand on; a fence or a tree you climb by walking into it
+    const sup = this.supportAt(p.x, p.z);
+    if (this.lastSup != null && j.state !== 'climb') {
+      const dSup = sup - this.lastSup;
+      if (j.state === 'air' || j.state === 'prep') { j.y -= dSup; if (j.y < 0 && j.v <= 0) j.y = 0; }
+      else if (dSup < -0.35) { j.state = 'air'; j.v = 0; j.y = -dSup; j.vx = 0; j.vz = 0; }          // (walked off the edge: falling)
+    }
+    this.lastSup = sup;
+    if (j.state !== 'climb') this.walls(p, sup + j.y);
+    // standing on a car: carried along with it
+    if (this.onCar && j.state !== 'air' && j.state !== 'climb') { p.x += this.onCar[0] * dt; p.z += this.onCar[1] * dt; p.root.position.x = p.x; p.root.position.z = p.z; }
     if (j.state === 'prep') { j.t -= dt; if (j.t <= 0) { j.state = 'air'; j.v = this.crouch ? 3.2 : 4.2; } }
     else if (j.state === 'air') {
       j.v -= GRAV * dt; j.y += j.v * dt;
-      if (j.y <= 0) { j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22; }
+      if (j.y <= 0) {
+        const hard = j.v < -8.5;      // (a fall of four metres or so: down he goes)
+        j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22;
+        if (hard) { j.state = null; p.knock(j.vx * 0.3, 0.5, j.vz * 0.3); }
+      }
     } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
-    p.root.position.y += j.y;
+    if (j.state === 'climb') p.root.position.y = this.ctx.groundAt(p.x, p.z) + j.y;
+    else p.root.position.y = sup + j.y;
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
+  }
+  // what's solid round here (the barriers, walls, buildings, fences, trees and the cars), each with its top
+  solids(x, z) { return this.ctx.solidsNear?.(x, z) || []; }
+  // the ground under you: the real ground, or the top of something you're up on (anything whose top is no
+  // higher than a step above your feet, and whose footprint you're over)
+  supportAt(x, z) {
+    const g = this.ctx.groundAt(x, z), p = this.me;
+    if (!p) return g;
+    const feet = (this.lastSup ?? g) + (this.jump.state === 'climb' ? 0 : this.jump.y);
+    let best = g; this.onCar = null;
+    for (const s of this.solids(x, z)) {
+      if (s.top <= best || s.top > feet + 0.3) continue;
+      const o = s.ob, la = (x - o.x) * o.ux + (z - o.z) * o.uz, lb = (x - o.x) * o.uz - (z - o.z) * o.ux;
+      if (Math.abs(la) < o.hl + 0.12 && Math.abs(lb) < o.hw + 0.12) { best = s.top; this.onCar = s.vel || null; }
+    }
+    return best;
+  }
+  // pushed back out of anything too tall to step onto; walking into a fence or a tree, you start up it
+  walls(p, feet) {
+    const r = 0.28, W = this.wish();
+    const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
+    const mx = fx * W.fwd + rx * W.side, mz = fz * W.fwd + rz * W.side;
+    for (const s of this.solids(p.x, p.z)) {
+      if (s.top <= feet + 0.3) continue;                     // (low enough to be on, or step up on)
+      const o = s.ob, bx = o.uz, bz = -o.ux;
+      const la = (p.x - o.x) * o.ux + (p.z - o.z) * o.uz, lb = (p.x - o.x) * bx + (p.z - o.z) * bz;
+      const ca = Math.max(-o.hl, Math.min(o.hl, la)), cb = Math.max(-o.hw, Math.min(o.hw, lb));
+      let da = la - ca, db = lb - cb, d = Math.hypot(da, db), nx, nz, push;
+      if (d > 1e-6) { if (d >= r) continue; nx = (da * o.ux + db * bx) / d; nz = (da * o.uz + db * bz) / d; push = r - d; }
+      else {   // (inside it: out the nearest side)
+        const ea = o.hl - Math.abs(la), eb = o.hw - Math.abs(lb);
+        if (ea < eb) { const sg = Math.sign(la) || 1; nx = o.ux * sg; nz = o.uz * sg; push = ea + r; } else { const sg = Math.sign(lb) || 1; nx = bx * sg; nz = bz * sg; push = eb + r; }
+      }
+      p.x += nx * push; p.z += nz * push; p.root.position.x = p.x; p.root.position.z = p.z;
+      // walking into a fence or a tree: up it you go
+      if ((s.kind === 'fence' || s.kind === 'tree') && !this.jump.state && (mx * nx + mz * nz) < -0.5) {
+        const g = this.ctx.groundAt(p.x, p.z);
+        this.jump.state = 'climb'; this.jump.y = Math.max(0, feet - g); this.jump.v = 0;
+        this.climb = { nx, nz, kind: s.kind, max: s.kind === 'tree' ? 6 : Math.max(1, s.top - g - 0.35), ob: o, ph: 0 };
+      }
+    }
+  }
+  // up (forward), down (back), hang still, or let go (jump); at the top of a fence, over it and down the far side
+  climbing(dt) {
+    const p = this.me, j = this.jump, c = this.climb, W = this.wish();
+    p.queue.length = 0; p.airT = 0;
+    p.face = Math.atan2(-c.nx, -c.nz);
+    const v = W.fwd > 0.2 ? 1.1 : W.fwd < -0.2 ? -1.4 : 0;
+    j.y += v * dt; c.ph += Math.abs(v) * dt * 2.2;
+    p.want = Math.floor(c.ph) % 2 ? 'SB_CLIMB2' : 'SB_CLIMB1';
+    if (j.y <= 0) { j.y = 0; j.state = null; this.climb = null; return; }
+    if (j.y >= c.max) {
+      j.y = c.max;
+      // (a fence: over the top and dropping down the other side; a tree: as high as it goes)
+      if (c.kind === 'fence' && W.fwd > 0.2) { p.x -= c.nx * 0.9; p.z -= c.nz * 0.9; p.root.position.x = p.x; p.root.position.z = p.z; this.letGo(true); }
+    }
+  }
+  letGo(over = false) {
+    const j = this.jump, c = this.climb; if (!c) return;
+    const g = this.ctx.groundAt(this.me.x, this.me.z);
+    this.climb = null; j.state = 'air'; j.v = over ? 0.5 : 2; j.vx = over ? -c.nx * 1 : c.nx * 2; j.vz = over ? -c.nz * 1 : c.nz * 2;
+    this.lastSup = g;     // (falling from where he was, down to the ground)
   }
   // the camera, while you're someone (true: it's been placed)
   cameraFrame(camera, dt) {
@@ -738,7 +823,7 @@ export class Sandbox {
     const car = this.ctx.player()?.physics;
     for (const p of this.people) {
       if (p !== this.me && !p.rag && car) this.instinct(p, car);
-      p.update(dt, g, {});
+      p.update(dt, p === this.me ? this.gMe || (this.gMe = (x, z) => this.supportAt(x, z)) : g, {});
       if (p === this.me) this.afterMe(dt);
       // (anyone held up in the air by the mouse doesn't lie still and get up)
     }
