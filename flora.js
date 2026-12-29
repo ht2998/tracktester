@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 16;
+export const BUILD = 17;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -275,7 +275,9 @@ function growTree(rand, kind, { lite = false } = {}) {
   const far = new Builder(), lg = leafCols[0], spin = (H * 7.31 + R * 3.7) % (Math.PI * 2);
   const fT = base + (cy - base) * 0.6;            // (the trunk up into the crown, hidden above that)
   far.add(new THREE.CylinderGeometry(r0 * 0.45, r0 * 1.2, fT, 5, 1), M(0, fT / 2, 0), () => bark);
-  const blob = new THREE.OctahedronGeometry(1, 0), crown = (x, y) => shade(lg, y, base, H, 0.5);
+  // (each a 20-sided ball shaded smooth, so it reads as a soft clump of leaves, not a faceted crystal)
+  const blob = new THREE.IcosahedronGeometry(1, 0), crown = (x, y) => shade(lg, y, base, H, 0.5);
+  { const P = blob.attributes.position, N = blob.attributes.normal; for (let k = 0; k < P.count; k++) { const v = new THREE.Vector3().fromBufferAttribute(P, k).normalize(); N.setXYZ(k, v.x, v.y, v.z); } }
   boughs.forEach((b, k) => {
     const c = b.reduce((a, p) => ({ x: a.x + p.x / b.length, y: a.y + p.y / b.length, z: a.z + p.z / b.length }), { x: 0, y: 0, z: 0 });
     const spread = (Math.max(...b.map((p) => Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z))) + sp.card * 0.9) * 1.4;   // (as far as its leaves reach, cards and all)
@@ -528,7 +530,7 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
     const bubble = grown && kind.model.mid && kind.model.simple;
     if (bubble) {
       const leafMatB = kind.model.frond ? bubbleMats.fronds : kind.model.needles ? bubbleMats.needles : bubbleMats.cards;
-      const n = Math.max(1, kind.count), NEAR = 45, FAR = 140;
+      const n = Math.max(1, kind.count), NEAR = 45, FAR = 200;
       parts.length = 0;
       parts.push(
         [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
