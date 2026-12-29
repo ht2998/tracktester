@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 281;
+const BUILD = 282;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1807,8 +1807,8 @@ function openSandbox() {
     // (the car's own driver, out beside it: where he stands, which way he faces, what he wears; and back in)
     driverOut: () => { const c = carModel.car; c.updateMatrixWorld(true); const at = new THREE.Vector3(1.3, 0, 0).applyMatrix4(c.matrixWorld);
       const q = c.getWorldQuaternion(new THREE.Quaternion()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-      driverInCar(false); return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
-    driverIn: () => driverInCar(true),
+      sbDriverOut = true; driverInCar(false); return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
+    driverIn: () => { sbDriverOut = false; driverInCar(true); },
     fire: (key, at, level, dt) => { flames.emitFrom(key, at, level, ZERO_V, dt); engineSmoke.emitFrom(key, at, level * 0.7, ZERO_V, dt); },
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });
@@ -5280,11 +5280,13 @@ const marshalMats = {
   glove: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 }), boot: driverMats.boot,
 };
 let oldFigureGone = false;
+let sbDriverOut = false;     // (the sandbox has him out of the car: nothing may put him back in his seat meanwhile)
 function hideOldFigure() {   // (once the new body is in his seat, the car body's own old figure of him goes for good)
   if (oldFigureGone || !f1Cockpit?.seatIn?.()) return;
   const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = false; oldFigureGone = true;
 }
 function driverInCar(show) {
+  if (sbDriverOut) show = false;
   if (IS_F1) { for (const m of carModel.car.userData.f1?.helmet || []) m.visible = show && cameraMode !== 'cockpit' && !WASHER; for (const m of f1Cockpit?.driverParts || []) m.visible = show && !WASHER;
     const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = show && !WASHER && !f1Cockpit?.seatIn?.(); }   // (the body's own figure of him too; gone once his new body is in)
   else if (cockpit.driver) cockpit.driver.visible = show;
@@ -6708,7 +6710,7 @@ renderer.setAnimationLoop(() => {
   if (IS_F1) {
     // the TT-88: the driver's helmet hidden in his own view; exhausts glowing with the revs and boost
     const F = carModel.car.userData.f1;
-    for (const m of F.helmet) m.visible = cameraMode !== 'cockpit' && !driverOut && !WASHER;     // (and not there at all once he's out)
+    for (const m of F.helmet) m.visible = cameraMode !== 'cockpit' && !driverOut && !sbDriverOut && !WASHER;     // (and not there at all once he's out)
     // (WHIPLASH: his head on his neck, a weight on a spring: thrown forward under braking and in a crash, back under
     // acceleration, over to the outside in a corner, and swinging back; tipped about the base of his neck)
     if (IS_ROAD && f1Cockpit && F.helmet?.length && !driverOut) { const W = (F.whip ??= { vx: physics.vx, ax: 0, p: 0, pv: 0, r: 0, rv: 0, base: F.helmet.map((h) => h.position.clone()) });

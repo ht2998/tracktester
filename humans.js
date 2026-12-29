@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 41;
+export const BUILD = 42;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1023,10 +1023,12 @@ export function updateHumans(camera, Person, quality = 1) {
     // every frame within 10 m; every other frame (a double step) out to 26 m; none past that (the simpler bodies)
     if (lod <= 1) {
       const every = d < 6 ? 1 : d < 16 ? 2 : 4;
-      B.acc = (B.acc || 0) + dt;
+      B.simT = (B.simT || 0) + dt;      // (not 'acc': that's the merged middle-distance piece)
       if (((frame + (B.n || 0)) % every) === 0) {
-        const step = Math.min(0.05, B.acc); B.acc = 0;
+        const step = Math.min(0.05, B.simT); B.simT = 0;
         // (the cloth sims, the costly part: only the nearest few people, and only within 10 m)
+        // (never let one bad number poison them: anything gone NaN comes back to rest)
+        { const L = B.look; if (!Number.isFinite(L.mood.x + L.softV.x + (L.smileAt ?? 0) + (L.lid ?? 0))) { L.mood.set(0.15, 0, 0, 0); L.softV.set(0, 0, 0); B.soft = null; L.smileAt = 5; L.lid = 0.22; } }
         if (lod === 0) { clothes(p, step); life(p, step, now / 1000);
           const rig = !(d < 10 && simmed < SIM_MAX); if (!rig) simmed++;
           vestCloth(p, step, undefined, rig); for (const m of B.shell) if (m.userData.sim) vestCloth(p, step, m, rig); }
