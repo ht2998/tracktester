@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 17;
+export const BUILD = 18;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -420,14 +420,41 @@ export const FLORA_CAM = { value: new THREE.Vector3() };
 // (how far: set by the game to most of the way into the fog, where the view fades out, so the
 // simple shapes are only out where you can't make out a tree anyway)
 export const FLORA_LOD = { value: 380 };
+// A CROWN'S NORMALS: each leaf turned to face out from the middle of the crown (a little of its own angle kept), so
+// the light falls on a tree as on a rounded crown, not leaf by leaf at random. Done once per shape
+function crownNormals(g) {
+  if (!g || g.userData.crown) return g; g.userData.crown = true;
+  const P = g.attributes.position, N = g.attributes.normal; if (!P || !N) return g;
+  g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3());
+  const half = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.set((P.getX(i) - c.x) / (half.x || 1), (P.getY(i) - c.y) / (half.y || 1), (P.getZ(i) - c.z) / (half.z || 1));
+    if (v.lengthSq() < 1e-6) v.set(0, 1, 0);
+    v.normalize(); n.set(N.getX(i), N.getY(i), N.getZ(i)).normalize();
+    n.multiplyScalar(0.25).addScaledVector(v, 0.75).normalize();
+    N.setXYZ(i, n.x, n.y, n.z);
+  }
+  N.needsUpdate = true; return g;
+}
 function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughness = 0.85, map = null, lod = 0 }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side, ...(map ? { map, alphaTest: 0.5 } : {}) });
   const leafy = roughness < 0.9;      // (everything but the bark)
-  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-m2`;
+  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-${side}-m3`;
   mat.onBeforeCompile = (shader) => {
-    // Leaves a muted, natural green to match the grass (some colour taken out, a touch darker)
+    // LEAVES: real foliage greens (deep and a little olive, not bright), and lit as a crown: every leaf facing out
+    // from the middle of the tree whichever way its card happens to lie, both sides alike (no black leaves among
+    // green ones); with the sun behind them, light coming through, yellow-green
     if (leafy) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.93, 0.95, 0.88);`);
+      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.8) * vec3(0.78, 0.92, 0.62); }`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      ${side === THREE.DoubleSide ? 'normal = normalize(vNormal);   // (both sides of a leaf lit as the crown faces, not flipped dark)' : ''}`)
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+      { float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 3.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.5) * directLight.color * back * 0.35; }
+      #endif`);
     Object.assign(shader.uniforms, uniforms, { uCam: FLORA_CAM, uLodD: FLORA_LOD });
     shader.vertexShader = 'uniform vec2 uWind;\nuniform float uTime;\nuniform vec3 uCam;\nuniform float uLodD;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       vec4 mvPosition = vec4( transformed, 1.0 );
@@ -521,6 +548,7 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
   let total = 0;
   for (const kind of kinds) {
     const isTree = kind.name === 'palm' || kind.name === 'tree';
+    if (isTree) { crownNormals(kind.model.leaves); crownNormals(kind.model.mid); }
     const leafMat = kind.model.frond ? treeMats.fronds : kind.model.needles ? treeMats.needles : kind.model.height ? treeMats.cards : treeMats.leaves;
     const grown = !!kind.model.height && !forest;
     const parts = isTree ? [[kind.model.trunk, grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]

@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -197,13 +197,24 @@ attribute vec3 aLocal;
 attribute float aSize;
 attribute float aShade;
 attribute float aAlpha;
+uniform vec3 uSunDir;
 varying vec2 vUv;
 varying float vShade;
 varying float vAlpha;
+varying float vSunSide;
+varying float vToSun;
+varying float vLow;
 void main() {
   vUv = uv;
   vShade = aShade;
   vAlpha = aAlpha;
+  // (how far round the heap this puff is towards the sun: the sunny side bright, the far side in its own shade;
+  // and whether we're looking towards the sun through it, for the bright rim the light makes round its edges)
+  vec3 dirP = normalize(aLocal + vec3(0.0, 0.001, 0.0));
+  vSunSide = dot(dirP, normalize(uSunDir)) * 0.5 + 0.5;
+  vec3 wp = aCentre + aLocal;
+  vToSun = max(dot(normalize(wp - cameraPosition), normalize(uSunDir)), 0.0);
+  vLow = clamp(-aLocal.y / max(aSize * 2.0, 1.0) + 0.5, 0.0, 1.0);
   vec4 mv = viewMatrix * vec4(aCentre + aLocal, 1.0);
   mv.xy += position.xy * aSize;
   gl_Position = projectionMatrix * mv;
@@ -212,13 +223,27 @@ const CLOUD_FRAG = `
 uniform sampler2D map;
 uniform vec3 lit;
 uniform vec3 shadow;
+uniform vec3 uSunCol;
 varying vec2 vUv;
 varying float vShade;
 varying float vAlpha;
+varying float vSunSide;
+varying float vToSun;
+varying float vLow;
 void main() {
-  float a = texture2D(map, vUv).a * vAlpha;
+  float a0 = texture2D(map, vUv).a, a = a0 * vAlpha;
   if (a < 0.004) discard;
-  gl_FragColor = vec4(mix(shadow, lit, vShade), a);
+  // LIT BY THE SUN, as real cumulus: bright and a little warm on the side facing it, the far side and the flat
+  // underside in deep soft grey; thick middles darker than thin edges; and with the sun behind, the thin edges
+  // lit up bright (the silver lining) while the thick heart goes dark against it
+  float shade = clamp(vShade * 0.45 + vSunSide * 0.75 - vLow * 0.35, 0.0, 1.0);
+  shade *= 1.0 - 0.25 * smoothstep(0.35, 1.0, a0) * (1.0 - vSunSide);
+  vec3 col = mix(shadow, lit, shade);
+  col += uSunCol * 0.18 * pow(vSunSide, 3.0);
+  float back = pow(vToSun, 7.0);
+  col += lit * back * (1.0 - a0) * 1.1;
+  col *= 1.0 - back * 0.3 * a0;
+  gl_FragColor = vec4(col, a);
 }`;
 
 export class SkySystem {
@@ -352,7 +377,7 @@ export class SkySystem {
     geo.instanceCount = puffs.length;
     this.puffs = puffs;
     this.cloudMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: puffTexture() }, lit: { value: new THREE.Color() }, shadow: { value: new THREE.Color() } },
+      uniforms: { map: { value: puffTexture() }, lit: { value: new THREE.Color() }, shadow: { value: new THREE.Color() }, uSunDir: { value: this.sunDir }, uSunCol: { value: new THREE.Color() } },
       vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG,
       transparent: true, depthWrite: false,
     });
@@ -600,6 +625,7 @@ export class SkySystem {
     const grey = (1 - 0.92 * cloud) * (1 - 0.5 * this.gloom);   // overcast clouds are greyer and darker than the sky; rain clouds darker still
     // (the cloud shader writes straight to the screen, so its colours are given in screen terms)
     this.cloudMat.uniforms.lit.value.copy(cloudLight).multiplyScalar(grey).convertLinearToSRGB();
+    this.cloudMat.uniforms.uSunCol.value.copy(this.sun.color).multiplyScalar(smooth(-0.05, 0.15, el) * (1 - 0.7 * cloud)).convertLinearToSRGB();
     this.cloudMat.uniforms.shadow.value.copy(cloudLight).multiplyScalar(grey * (0.55 + 0.15 * day)).lerp(this.skyColour, 0.25).convertLinearToSRGB();
     this.drift.x += this.wind.x * dt;
     this.drift.y += this.wind.y * dt;

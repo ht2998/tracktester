@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 30;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -541,17 +541,22 @@ function fieldMaterial(shared, ring, tex = BLADE_TEX) {
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
     shader.fragmentShader = 'uniform float uTrans;\nvarying float vTip; varying float vShow;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       if (vShow < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vShow) discard;   // (fading in or out)
-      // (a muted, natural green rather than a bright one: some of the colour taken out, a touch darker)
-      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.93, 0.95, 0.88);`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      // GRASS AS IT REALLY IS: muddy brown down at the roots, olive green through the middle (most of the blade),
+      // fresher and lighter towards the tips (and those glowing light green with the sun through them, below).
+      // The picture keeps its light and dark, the colour comes from where on the blade it is
+      { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        vec3 mud = vec3(0.30, 0.235, 0.14), olive = vec3(0.40, 0.45, 0.20), tipC = vec3(0.58, 0.68, 0.32);
+        vec3 g = vTip < 0.2 ? mix(mud, olive, smoothstep(0.0, 0.2, vTip)) : mix(olive, tipC, smoothstep(0.72, 1.0, vTip));
+        diffuseColor.rgb = g * (0.55 + 0.9 * l) * 1.25; }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       normal = normalize(vNormal);   // (both sides of a card lit as its front: they all face up, like the ground)`).replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
       {
         float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 3.0);
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.05, 1.15, 0.55) * directLight.color * back * uTrans * (0.35 + 0.65 * vTip);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.95, 1.25, 0.6) * directLight.color * back * uTrans * (0.2 + 0.8 * vTip * vTip);   // (the tips glowing light green)
       }
       #endif`);
   };
-  mat.customProgramCacheKey = () => 'tt-grassfield-2';
+  mat.customProgramCacheKey = () => 'tt-grassfield-3';
   return mat;
 }
 
