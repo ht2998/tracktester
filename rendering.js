@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 284;
+const BUILD = 285;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2108,7 +2108,7 @@ function updateWheels(steer, spin) {
         if (halo) {
           halo.visible = hot > 0.04;
           if (halo.visible) {
-            halo.position.copy(wheelPos); halo.scale.setScalar(RIM_R * (2.2 + hot)); halo.material.opacity = 0.45 * Math.pow(hot, 1.2);
+            halo.position.copy(wheelPos); halo.scale.setScalar(WHEEL_RADIUS * (IS_F1 ? 0.6 : 0.66) * (2.2 + hot)); halo.material.opacity = 0.45 * Math.pow(hot, 1.2);
             halo.material.color.setRGB(1, 0.25 + 0.5 * hot, 0.05 + 0.2 * hot * hot);
           }
         }
