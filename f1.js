@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 258;
+export const BUILD = 259;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -5412,7 +5412,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
   // pedals, exactly where the rig puts them). Once it's in, the old shapes (and the road cars' overalls) go
   const seat = seatedDriver(group, chest.layers.mask);
   const _hideOld = new THREE.MeshBasicMaterial({ visible: false });
-  let seatIn = false;
+  let seatIn = false, gloveBlack = false;
   const poseSeat = () => {
     const hc = new THREE.Vector3(0, hipY, hipZ), col = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ).sub(HIP).applyQuaternion(_bq).add(HIP);
     const arm = (i) => { const p = arms[i].pts; return p ? { sh: p.sh.clone(), el: p.el.clone(), wr: p.wr.clone() } : null; };
@@ -5422,11 +5422,15 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     seat.set({ hip: hc, collar: col, fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(_bq), armR: arm(0), armL: arm(1), legR: leg(0), legL: leg(1) });
     if (seat.ready && !seatIn) {
       seatIn = true;
-      for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])]) m?.traverse?.((o) => { if (o.isMesh) o.material = _hideOld; });   // (the old hands are groups of fingers: every piece)
+      for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow])]) m.material = _hideOld;
+      // (his hands stay the jointed gloves that really grip the wheel, the lever and the handbrake, in black; the
+      // new body's own hands folded away inside them)
+      for (const a of arms) for (const o of a.hand.children) if (!o.isGroup) o.visible = false;
       if (suitRig.mesh) suitRig.mesh.material = _hideOld;
       seat.mesh.visible = chest.visible; driverPartsList.push(seat.mesh);
     }
     if (seatIn && suitRig.mesh && suitRig.mesh.material !== _hideOld) suitRig.mesh.material = _hideOld;   // (the overalls, if they came in after)
+    if (seatIn && !gloveBlack && gloves[0]) { gloveBlack = true; for (const g of gloves) g?.root.traverse((o) => { if (o.isMesh) o.material.color.setHex(0x121214); }); }
     // (made again as the other sex: the new one takes the old one's place among his parts)
     if (seatIn && seat.mesh && !driverPartsList.includes(seat.mesh)) { const i = driverPartsList.findIndex((m) => m.isSkinnedMesh && !m.parent); if (i >= 0) driverPartsList[i] = seat.mesh; else driverPartsList.push(seat.mesh); }
   };
