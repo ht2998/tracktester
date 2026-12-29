@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 50;
+export const BUILD = 51;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -240,7 +240,6 @@ float suitInk(vec3 p, vec3 n, int z) {
     float v = (p.y - chest + 0.05) + ax * 0.75;                                   // (a V, pointing down at the middle)
     k = max(k, step(abs(v - 0.0), 0.018) + step(abs(v - 0.06), 0.012));
     k = max(k, step(neck - 0.045, p.y));                                          // (the collar)
-    k = max(k, step(p.y, chest - 0.36) * step(0.3, abs(n.x)));                    // (the hips' sides)
   }
   if (z == 2) {
     k = max(k, step(0.62, n.y) * (1.0 - step(abs(n.y - 0.8), 0.03)));            // (along the outside of the arm, a thin white line in it)
