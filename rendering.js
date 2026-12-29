@@ -330,13 +330,20 @@ function liftOntoGround(objects) {
 // (at Sepang the ground is grass, and the track is laid on top of it)
 const GROUND_DRY = SEPANG
   ? { roughness: 1, colour: new THREE.Color(0xffffff) }
-  : { roughness: 0.95, colour: new THREE.Color(0x4a4d50) };   // rain darkens it and makes it shiny
+  : { roughness: 0.92, colour: new THREE.Color(0xffffff) };   // rain darkens it and makes it shiny (the test area: the same asphalt picture as the circuits)
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(SEPANG ? 3000 : 2000, SEPANG ? 3000 : 2000),
   new THREE.MeshStandardMaterial({ color: GROUND_DRY.colour.getHex(), roughness: GROUND_DRY.roughness })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
+if (!SEPANG) {
+  const L = new THREE.TextureLoader(), rep = 2000 / 4;   // (one picture every 4 m, as on the circuits)
+  const tex = (f, srgb) => L.load(f, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.needsUpdate = true; });
+  ground.material.map = tex('asphalt.jpg?v=2', true);
+  ground.material.normalMap = tex('asphaltnrm.jpg?v=2', false); ground.material.normalScale.set(0.6, 0.6);
+  ground.material.needsUpdate = true;
+}
 scene.add(ground);
 
 // Grid lines help you feel your speed and see where you're sliding
