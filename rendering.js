@@ -1803,6 +1803,8 @@ function openSandbox() {
     player: () => ({ physics, obj: carModel.car }),
     aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
     setFreeJoy: (x, y) => { spec.joy.x = x; spec.joy.y = y; },
+    // (a fire the sandbox lit: flames and black smoke there, as the car's own fires have)
+    fire: (key, at, level, dt) => { flames.emitFrom(key, at, level, ZERO_V, dt); engineSmoke.emitFrom(key, at, level * 0.7, ZERO_V, dt); },
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });
   sandbox.show();

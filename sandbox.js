@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 16;
+export const BUILD = 17;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -32,6 +32,7 @@ export class Sandbox {
     this.timeScale = 1;
     this.people = [];        // the sandbox's own people
     this.props = [];         // the sandbox's own things
+    this.fires = [];         // what's burning
     this.held = null;        // what the mouse is holding
     this.me = null;          // the person you're being
     this.view = 3;           // 1st or 3rd person
@@ -96,7 +97,7 @@ export class Sandbox {
     this.toolBtns = [];
     label('Mouse does');
     const tr = row();
-    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
+    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
     for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['fan', 'Spectator'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
@@ -242,7 +243,7 @@ export class Sandbox {
         } else {
           // (a phone, being someone: a touch on a thing grabs, flings, removes or takes it over, by the tool;
           // anything else is a drag to look round, and a quick tap without a drag places or blasts there)
-          const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.pointerDown(e);
+          const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.tool !== 'fire' && this.pointerDown(e);
           if (!onThing) this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() };
         }
         e.stopImmediatePropagation(); return;
@@ -263,7 +264,7 @@ export class Sandbox {
     const up = (e) => {
       if (this.touchLook && e.pointerId === this.touchLook.id) {
         const T = this.touchLook; this.touchLook = null;
-        if ((this.tool === 'spawn' || this.tool === 'blast') && Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 14 && performance.now() - T.t0 < 400) this.pointerDown(e);
+        if ((this.tool === 'spawn' || this.tool === 'blast' || this.tool === 'fire') && Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 14 && performance.now() - T.t0 < 400) this.pointerDown(e);
       }
       if (this.held && e.pointerId === this.held.id) { this.drop(); e.stopImmediatePropagation(); }
     };
@@ -365,6 +366,12 @@ export class Sandbox {
     const sx = e.clientX, sy = e.clientY;
     if (this.tool === 'spawn') { const g = this.groundHit(sx, sy); if (g) this.spawn(this.spawnKind, g); return !!g; }
     if (this.tool === 'blast') { const g = this.groundHit(sx, sy); if (g) this.blast(g, 9, 18); return !!g; }
+    // SET ON FIRE: whatever's under the pointer (a person, a thing, a car), or the ground there
+    if (this.tool === 'fire') {
+      const got = this.pick(sx, sy);
+      if (got) { if (got.ent.kind === 'person' && got.ent.p._fanL) { const q = this.ctx.releaseLive(got.ent.p); if (q) { this.people.push(q); q.sandbox = true; got.ent = { kind: 'person', p: q }; } } this.ignite(got.ent); return true; }
+      const g = this.groundHit(sx, sy); if (g) this.ignite(null, g); return !!g;
+    }
     const got = this.pick(sx, sy);
     if (!got) return false;
     const { ent, hit } = got, cam = this.ctx.camera;
@@ -416,6 +423,55 @@ export class Sandbox {
       this.push(ent, _v, _w.x * k, k * 0.55, _w.z * k);
     }
   }
+  // ---------------------------------------------------------------- fire
+  // something catches: it burns for a while, flames and black smoke on it wherever it goes, and catches what's
+  // close by. Someone alight panics and runs, then drops and rolls, and it goes out; they get up sooty.
+  // A patch of ground burns where it is and dies down
+  ignite(ent, at) {
+    const same = (f) => ent && f.ent && (f.ent.kind === ent.kind) && (f.ent.p === ent.p && f.ent.q === ent.q && f.ent.c?.obj === ent.c?.obj);
+    if (this.fires.some(same)) return;
+    if (this.fires.length >= 14) return;     // (enough fire for one place: what's alight has to burn out first)
+    const life = !ent ? 14 : ent.kind === 'person' ? 9 : ent.kind === 'car' ? 30 : 18;
+    this.fires.push({ ent, at: at ? at.clone() : new THREE.Vector3(), t: 0, life, key: 'sbf' + (this._fk = (this._fk || 0) + 1), runT: 0 });
+  }
+  fireAt(f, out) {
+    const e = f.ent;
+    if (!e) return out.copy(f.at);
+    if (e.kind === 'person') { e.p.root.getWorldPosition(out); out.y += e.p.rag ? 0.25 : 0.9; return out; }
+    if (e.kind === 'prop') return out.copy(e.q.mesh.position);
+    const o = e.c.obj; o.getWorldPosition(out); out.y += 0.5; return out;
+  }
+  updateFires(dt) {
+    if (!this.fires.length) return;
+    this._spreadT = (this._spreadT || 0) - dt;
+    const spread = this._spreadT <= 0; if (spread) this._spreadT = 0.5;
+    for (const f of this.fires) {
+      f.t += dt;
+      // how fiercely: catching, burning, dying down
+      const lv = Math.min(1, f.t / 1.2) * Math.min(1, (f.life - f.t) / 3);
+      const at = this.fireAt(f, _v);
+      if (f.ent?.kind === 'person' && !f.ent.p.parent && !f.ent.p.root.parent) { f.t = f.life; continue; }
+      this.ctx.fire?.(f.key, at, Math.max(0, lv), dt);
+      // someone alight: running about in a panic, then down and rolling (and out quicker for it)
+      if (f.ent?.kind === 'person') {
+        const p = f.ent.p;
+        if (p === this.me) { /* (you: it's your legs) */ }
+        else if (f.t < 5.5) { p.panic = true; if ((f.runT -= dt) <= 0) { f.runT = 1 + Math.random(); const a = Math.random() * Math.PI * 2; p.queue.length = 0; p.queue.push({ go: [p.x + Math.sin(a) * 6, p.z + Math.cos(a) * 6], run: true }); } }
+        else if (!f.dropped) { f.dropped = true; p.queue.length = 0; p.knock((Math.random() - 0.5) * 1.5, 0.5, (Math.random() - 0.5) * 1.5); f.life = Math.min(f.life, f.t + 2.5); }
+        if (!f.sooted && f.t > 2) { f.sooted = true; const L = p.body?.look; if (L?.cols) for (const c of L.cols) c.multiplyScalar(0.8); }
+      }
+      // catching what's near
+      if (spread && lv > 0.5) {
+        for (const [o, ent] of this.pickables()) {
+          if (Math.random() > 0.35) continue;
+          o.getWorldPosition(_w); if (ent.kind === 'person') _w.y += 0.9;
+          if (_w.distanceTo(at) < (ent.kind === 'car' ? 2.2 : 1.3)) this.ignite(ent);
+        }
+      }
+    }
+    for (const f of this.fires) if (f.t >= f.life) { this.ctx.fire?.(f.key, this.fireAt(f, _v), 0, dt); if (f.ent?.kind === 'person') f.ent.p.panic = false; }
+    this.fires = this.fires.filter((f) => f.t < f.life);
+  }
   remove(ent) {
     if (ent.kind === 'person') {
       const p = ent.p; if (p === this.me) this.leave();
@@ -427,7 +483,7 @@ export class Sandbox {
     if (this.me) this.leave();
     for (const p of this.people) { p.root.removeFromParent(); p.body?.vest?.removeFromParent(); p.body?.radio?.mesh.removeFromParent(); for (const m of p.body?.shell || []) if (m.userData.sim) m.removeFromParent(); this.ctx.Person.all.delete(p); }
     for (const q of this.props) q.mesh.removeFromParent();
-    this.people = []; this.props = [];
+    this.people = []; this.props = []; this.fires = [];
   }
   spawn(kind, at, sex) {
     if (this.mats[kind] || typeof kind === 'object') {
@@ -590,6 +646,7 @@ export class Sandbox {
         const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)); h.gl = gh; }
       }
     }
+    this.updateFires(dt);
     // you, as someone; or flying the free camera with the phone's right stick
     if (this.me) this.driveMe(dt);
     if (this.joyR) this.ctx.setFreeJoy?.(this.free && !this.me ? this.joyR.x : 0, this.free && !this.me ? -this.joyR.y : 0);

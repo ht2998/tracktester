@@ -5422,7 +5422,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     seat.set({ hip: hc, collar: col, fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(_bq), armR: arm(0), armL: arm(1), legR: leg(0), legL: leg(1) });
     if (seat.ready && !seatIn) {
       seatIn = true;
-      for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])]) m.material = _hideOld;
+      for (const m of [chest, ...feet, ...legs.flatMap((l) => [l.thigh, l.shin, l.knee]), ...arms.flatMap((a) => [a.upper, a.fore, a.elbow, a.hand])]) m?.traverse?.((o) => { if (o.isMesh) o.material = _hideOld; });   // (the old hands are groups of fingers: every piece)
       if (suitRig.mesh) suitRig.mesh.material = _hideOld;
       seat.mesh.visible = chest.visible; driverPartsList.push(seat.mesh);
     }
