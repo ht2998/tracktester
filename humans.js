@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 38;
+export const BUILD = 39;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -171,6 +171,44 @@ const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge; uniform vec2 uCover;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;
 uniform float uPiece; uniform vec4 uCrease; uniform vec4 uBendL; uniform vec4 uBendR; uniform float uSuitPat; uniform vec4 uSuitY;
+// THE FACE, painted on (no detail to model): shade in the eye sockets and under the brows, a little under the
+// nose and chin, warm cheeks, the lips. And their mood moving it: uMood = (smile, brows up, brows knit, mouth
+// open). uFace = (the eyes' height, how far apart, the face's middle front z, mouth drop). Far off (uPaintEyes)
+// the eyeballs aren't drawn: the eyes are painted in as they read from a distance, dark, not white
+uniform vec4 uMood; uniform vec4 uFace; uniform float uPaintEyes; uniform float uShades;
+vec3 facePaint(vec3 c, vec3 p, vec3 n) {
+  if (n.z < 0.1) return c;
+  float ey = uFace.x, sep = uFace.y, ax = abs(p.x), dy = p.y - ey;
+  float f = smoothstep(0.1, 0.45, n.z);
+  // eye sockets, and the brow's shadow over them (deeper frowning, lifted with the brows)
+  float sock = 1.0 - smoothstep(0.0, 1.0, length(vec2((ax - sep * 0.5) / (sep * 0.42), (dy - 0.002) / (sep * 0.3))));
+  float brow = smoothstep(sep * 0.05, sep * 0.2, dy) * (1.0 - smoothstep(sep * 0.3, sep * 0.42 + uMood.y * sep * 0.08, dy)) * step(ax, sep * 0.85) * (1.0 - step(ax, sep * 0.12));
+  c *= 1.0 - f * (sock * 0.22 + brow * (0.1 + uMood.z * 0.12));
+  // the eyes themselves, far off: a dark almond, narrowed by the lids (calm: a little lowered)
+  if (uPaintEyes > 0.5 && uShades < 0.5) {
+    float open = clamp(0.75 - uMood.w * 0.0 + uMood.y * 0.35 - uMood.x * 0.2, 0.25, 1.1);
+    float e = length(vec2((ax - sep * 0.5) / (sep * 0.2), dy / (sep * 0.085 * open)));
+    c = mix(c, vec3(0.09, 0.07, 0.06), f * (1.0 - smoothstep(0.7, 1.0, e)));
+  }
+  // nose: a soft shade under it; the chin's underside
+  float nose = 1.0 - smoothstep(0.0, 1.0, length(vec2(p.x / (sep * 0.22), (dy + sep * 0.72) / (sep * 0.08))));
+  c *= 1.0 - f * nose * 0.16;
+  // cheeks: a little warmer (more with a smile)
+  float ck = 1.0 - smoothstep(0.0, 1.0, length(vec2((ax - sep * 0.62) / (sep * 0.32), (dy + sep * 0.55) / (sep * 0.25))));
+  c = mix(c, c * vec3(1.06, 0.95, 0.93), f * ck * (0.6 + uMood.x * 0.6));
+  // the mouth: a line of lip, its corners up with a smile (down when unhappy), parting when it opens
+  float mw = sep * (0.36 + uMood.x * 0.06 - uMood.w * 0.06), my = -uFace.w, t = clamp(p.x / mw, -1.0, 1.0);
+  float lineY = my + uMood.x * sep * 0.1 * t * t - uMood.x * sep * 0.02;
+  float gap = uMood.w * sep * 0.12 * (1.0 - t * t);
+  float d = dy - lineY;
+  float inW = step(ax, mw);
+  float lip = inW * (1.0 - smoothstep(sep * 0.035, sep * 0.06, abs(d + gap * 0.5) - gap * 0.5));
+  float inner = inW * step(abs(d + gap * 0.5), gap * 0.5) * step(0.001, gap);
+  c = mix(c, c * vec3(0.78, 0.6, 0.58), f * lip * 0.85);
+  c = mix(c, vec3(0.16, 0.06, 0.06), f * inner);
+  c = mix(c, c * 0.72, f * inW * (1.0 - smoothstep(0.0, sep * 0.018, abs(d))) * (1.0 - step(0.001, gap)));   // (where the lips meet)
+  return c;
+}
 // THE DRIVER'S SUIT: white, with black side panels rising up the body to a sharp diagonal, a double chevron
 // across the chest, black stripes down the outside of the arms and legs, a black collar and cuffs (1 = black)
 float suitInk(vec3 p, vec3 n, int z) {
@@ -227,7 +265,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSuitPat: { value: look.suitPat || 0 }, uSuitY: { value: new THREE.Vector4(S.chestY, S.neck, S.creases.y, S.creases.w) }, uBendL: { value: look.bendL }, uBendR: { value: look.bendR }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? new THREE.Vector3() : look.softV }, uDyn: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uSuitPat: { value: look.suitPat || 0 }, uSuitY: { value: new THREE.Vector4(S.chestY, S.neck, S.creases.y, S.creases.w) }, uBendL: { value: look.bendL }, uBendR: { value: look.bendR }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? new THREE.Vector3() : look.softV }, uDyn: { value: ['vest', 'skirt', 'pants', 'shorts'].includes(lod) ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uMood: { value: look.mood }, uFace: { value: faceOf(S) }, uPaintEyes: { value: lod === 0 || look.shades ? 0 : 1 }, uShades: { value: look.shades ? 1 : 0 }, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
     uCrease: { value: S.creases }, uChestY: { value: S.chestY }, uDecal: { value: decalTex() }, uDecalKind: { value: look.decal || 0 }, uAccent: { value: look.accent || new THREE.Color(0xffffff) }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
@@ -313,6 +351,7 @@ function bodyMaterial(s, lod, look) {
             if (uLayer > 0.5) diffuseColor.rgb *= 0.8 + 0.4 * fabricAt(vRestP, vRestN).r;     // (the weave)
             if (clothK == 0.0) clothK = 1.0;
           } else if (uTex < 0.5) diffuseColor.rgb = uSkin; else diffuseColor.rgb *= uSkinTint;
+          if (skin && uHelmet < 0.5 && vRestY > uNeckY + 0.03) diffuseColor.rgb = facePaint(diffuseColor.rgb, vRestP, vRestN);
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (uLayer > 0.5 && uLayer < 1.5 && zoneG > 0) {
@@ -359,6 +398,42 @@ function decalTex() {
   return _decal;
 }
 
+// the face's measures, from where the eyes sit: their height, how far apart, the front, how far down the mouth is
+const ACC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+function accPiece(S, skel, items) {
+  let nv = 0, ni = 0;
+  for (const [m] of items) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni);
+  const v3 = new THREE.Vector3(), nm = new THREE.Matrix3(); let v = 0, i = 0;
+  for (const [m, bi] of items) {
+    const g = m.geometry, P = g.attributes.position.array, N = g.attributes.normal?.array, n = g.attributes.position.count, c = m.userData.col;
+    m.updateMatrix(); nm.getNormalMatrix(m.matrix);
+    const J = S.J[bi];
+    for (let k = 0; k < n; k++) {
+      v3.set(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+      if (m.userData.squash && v3.y > 0.085) v3.set(v3.x * 0.86, 0.085 + (v3.y - 0.085) * 0.72, v3.z * 0.86);   // (hair under a cap, pressed flat)
+      v3.applyMatrix4(m.matrix).add(J); v3.toArray(pos, (v + k) * 3);
+      if (N) { v3.set(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]).applyMatrix3(nm).normalize(); v3.toArray(nor, (v + k) * 3); }
+      col[(v + k) * 3] = c.r; col[(v + k) * 3 + 1] = c.g; col[(v + k) * 3 + 2] = c.b;
+      si[(v + k) * 4] = bi; sw[(v + k) * 4] = 1;
+    }
+    if (g.index) for (let k = 0; k < g.index.count; k++) idx[i++] = g.index.array[k] + v; else for (let k = 0; k < n; k++) idx[i++] = v + k;
+    v += n;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  const mesh = new THREE.SkinnedMesh(g, ACC_MAT); mesh.bind(skel, new THREE.Matrix4());
+  mesh.castShadow = true; mesh.frustumCulled = false; mesh.visible = false;
+  return mesh;
+}
+const _faces = new Map();
+function faceOf(S) {
+  if (_faces.has(S)) return _faces.get(S);
+  const H = S.J[S.idx.Head], [a, b] = S.eyePair.map((e) => e.at.clone().add(H)), sep = Math.abs(a.x - b.x);
+  const v = new THREE.Vector4((a.y + b.y) / 2, sep, (a.z + b.z) / 2, sep * 1.12);
+  _faces.set(S, v); return v;
+}
 // ------------------------------------------------------------ dressing a person
 // SKIN: the six phototypes (I very fair, burns easily; VI deeply pigmented): which picture, a tint over it
 // (near), and a flat colour (far)
@@ -406,7 +481,7 @@ function outfit(p, mats) {
   const glove = (mats.glove?.color || new THREE.Color(0x222222)).clone();
   const photo = weighted(region.photo), P = PHOTO[photo];
   const dark = P.tex === 'dark', skin = new THREE.Color(P.flat);
-  const o = { bendL: new THREE.Vector4(), bendR: new THREE.Vector4(), breath: { value: 0 }, breathPh: Math.random() * 6.28, blinkAt: 1 + Math.random() * 4, softV: new THREE.Vector3(), tint: new THREE.Vector3(...P.tint), photo, look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
+  const o = { mood: new THREE.Vector4(0.15, 0, 0, 0), moodT: new THREE.Vector4(), calm: 0.1 + Math.random() * 0.2, smileAt: 3 + Math.random() * 10, bendL: new THREE.Vector4(), bendR: new THREE.Vector4(), breath: { value: 0 }, breathPh: Math.random() * 6.28, blinkAt: 1 + Math.random() * 4, softV: new THREE.Vector3(), tint: new THREE.Vector3(...P.tint), photo, look, dark, skin, vest: look === 'marshal', bands: look === 'marshal' || look === 'medic', gloves: look === 'crew' || look === 'driver',
     helmet: look === 'crew' || look === 'driver', cap: look === 'marshal' || look === 'camera' };     // (every marshal in a cap)
   // overalls, long sleeves and long trousers all in the suit; boots; gloves (or bare hands)
   o.cols = [skin.clone(), suit.clone(), suit.clone(), suit.clone(), boot, glove];
@@ -426,6 +501,10 @@ function outfit(p, mats) {
     o.cover = new THREE.Vector2(o.top === 'singlet' ? S.coverArm[1] : S.coverArm[0], o.bottom === 'skirt' ? S.waistY + 0.03 : S.coverLeg);
   }
   if (look === 'camera') { o.cols[3] = new THREE.Color(0x2a2c30); }
+  // ON THE HEAD as people really go out: a cap on about a third, sunglasses on about a quarter, ordinary
+  // glasses on some (not under a helmet)
+  if (look === 'fan' && !o.cap) o.cap = Math.random() < 0.15;     // (with the 20% above: about a third)
+  if (!o.helmet) { const r = Math.random(); o.shades = r < (look === 'fan' || look === 'marshal' ? 0.25 : 0.1); o.specs = !o.shades && r < (look === 'fan' ? 0.37 : 0.18); }
   return o;
 }
 
@@ -492,27 +571,34 @@ export function dress(p) {
   { const soleCol = look.look === 'fan' ? (Math.random() < 0.6 ? 0xeeeeea : 0x2a2b2e) : 0x141516;
     const mats2 = [new THREE.MeshStandardMaterial({ color: soleCol, roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: look.cols[4], roughness: look.look === 'fan' ? 0.7 : 0.45 })];
     [S.idx.foot_l, S.idx.foot_r].forEach((bi, side) => S.shoes.forEach((pair, part) => {
-      const m = new THREE.Mesh(pair[side], mats2[part]); m.castShadow = true; bones[bi].add(m); feet.push(m); })); }
+      const m = new THREE.Mesh(pair[side], mats2[part]); m.castShadow = false; bones[bi].add(m); feet.push(m); m.userData.col = mats2[part].color; m.userData.bone = bi; })); }
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
   const hairCol = new THREE.Color(hairColour(look.photo));
   if (!look.helmet) {
-    const em = eyeMat(look);
-    look.eyeMeshes = S.eyePair.map(({ g, at }) => { const e = new THREE.Mesh(g, em); e.position.copy(at); head.add(e); onHead.push(e); return e; });
-    const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
+    if (!S.eyeR) { S.eyePair[0].g.computeBoundingSphere(); S.eyeR = S.eyePair[0].g.boundingSphere.radius; }
+    const em = eyeMat(look, S.eyeR);
+    // (a touch smaller, set a little back into the face, so they sit in it rather than on it)
+    if (!look.shades) look.eyeMeshes = S.eyePair.map(({ g, at }) => { const e = new THREE.Mesh(g, em); e.position.copy(at).add(new THREE.Vector3(0, 0, -S.eyeR * 0.12)); e.scale.setScalar(0.88); head.add(e); onHead.push(e); return e; });
+    const brows = new THREE.Mesh(S.brows, browMat(hairCol.clone().multiplyScalar(0.8), look.mood, faceOf(S).y)); head.add(brows); onHead.push(brows); brows.userData.col = hairCol.clone().multiplyScalar(0.8);
+    if (look.shades || look.specs) { const gl = glassesMesh(S, look.shades); head.add(gl); onHead.push(gl); gl.userData.col = look.shades ? new THREE.Color(0x0b0c0e) : new THREE.Color(0x26221f); }
   }
   const hairU = { uSway: { value: new THREE.Vector3() }, uH1: { value: new THREE.Vector3() }, uH2: { value: new THREE.Vector3() }, uH3: { value: new THREE.Vector3() } };
   if (!look.helmet) {
     const style = look.cap ? (s === 'm' ? 'buzz' : 'long') : pick(HAIR[s]);     // (the cap is shaped over these: nothing pokes through it)
-    const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol, hairU, look.cap)); head.add(hm); onHead.push(hm);
-    if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol, hairU)); head.add(b); onHead.push(b); }
-    if (look.cap) { const c = capMesh(s, new THREE.Color(0xf2f2ee)); head.add(c); onHead.push(c); }
+    const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol, hairU, look.cap)); head.add(hm); onHead.push(hm); hm.userData.col = hairCol; hm.userData.squash = look.cap;
+    if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol, hairU)); head.add(b); onHead.push(b); b.userData.col = hairCol; }
+    if (look.cap) { const capCol = look.look === 'fan' ? new THREE.Color(pick([0xf2f2ee, 0x15171a, 0xd8312a, 0x2a62c9, 0x9a9da3])) : new THREE.Color(0xf2f2ee); const c = capMesh(s, capCol); head.add(c); onHead.push(c); c.userData.col = capCol; }
   }
-  for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
+  for (const o of onHead) { o.castShadow = false; o.layers.enableAll(); }
   // the pit crew's helmet, in place of the head, in their helmet colour
   // (shown at every distance: under it there's no head)
   const helmet = look.helmet ? helmetOn(head, S, look.helmetCol || mats.helmet?.color || new THREE.Color(0xf2f2f2)) : null;
-  const bodyObj = { feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
+  // ONE PIECE for the middle distance: the shoes, hair, brows, cap and glasses all merged into one skinned shape in
+  // their own colours (one thing to draw instead of a dozen). Close up the separate, finer pieces are used instead
+  const acc = accPiece(S, skel, [...feet.map((m) => [m, m.userData.bone]), ...onHead.filter((m) => m.userData.col).map((m) => [m, S.idx.Head])]);
+  rig.add(acc);
+  const bodyObj = { acc, feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
   p.body = bodyObj;
   if (look.look === 'marshal') addRadio(p);
@@ -523,19 +609,65 @@ export function dress(p) {
     p.root.scale.setScalar(tall); rig.scale.set(wide, 1, wide); p.teen = teen; }
 }
 // the eyes, and the lids over them: blinking every few seconds (the eye drawn in his skin's colour for a moment)
-function eyeMat(look) {
-  const m = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), roughness: 0.25 });
-  look.blink = { value: 0 }; const lid = { value: look.skin.clone().multiplyScalar(0.85) };
+function eyeMat(look, r) {
+  // (the whites toned down, so they never stare out; a lid coming down from the top: calm, a little lowered;
+  // blinking, all the way; surprised, up out of the way)
+  const m = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), roughness: 0.35, color: new THREE.Color(0.78, 0.76, 0.74) });
+  look.blink = { value: 0 }; const lid = { value: look.skin.clone().multiplyScalar(0.8) };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBlink = look.blink; sh.uniforms.uLid = lid;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBlink; uniform vec3 uLid;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, uLid, uBlink);');
+    sh.uniforms.uBlink = look.blink; sh.uniforms.uLid = lid; sh.uniforms.uER = { value: r };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vEyeY; uniform float uER;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vEyeY = position.y / uER;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBlink; uniform vec3 uLid; varying float vEyeY;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float lidAt = mix(0.75, -1.05, uBlink);
+        if (vEyeY > lidAt) diffuseColor.rgb = uLid * (1.0 - 0.25 * smoothstep(lidAt + 0.25, lidAt, vEyeY));
+        else diffuseColor.rgb *= 0.85 + 0.15 * smoothstep(lidAt - 0.6, lidAt - 0.1, -vEyeY + 2.0 * lidAt);`);
   };
   m.customProgramCacheKey = () => 'tt-eye';
   return m;
 }
 // HAIR that moves: the strands further from the scalp swing more, behind the head's moves and with the wind,
 // and flutter in it (long hair a lot, cropped hair hardly at all)
+// THE BROWS, moved by the mood: up (surprised, interested), knit together and down at the inner ends (frowning)
+function browMat(col, mood, sep) {
+  const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uMood = { value: mood }; sh.uniforms.uSep = { value: sep };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uMood; uniform float uSep;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float inner = 1.0 - smoothstep(uSep * 0.15, uSep * 0.75, abs(position.x));
+          transformed.y += uMood.y * uSep * 0.1 * (0.6 + 0.4 * inner) - uMood.z * uSep * 0.08 * inner;
+          transformed.x *= 1.0 - uMood.z * 0.06 * inner; }`);
+  };
+  m.customProgramCacheKey = () => 'tt-brow';
+  return m;
+}
+// GLASSES: two lenses, a bridge, the arms back to the ears; sunglasses dark lenses, glasses thin frames
+const _glass = {};
+function glassesMesh(S, shades) {
+  const k = (S === SH.m ? 'm' : 'f') + (shades ? 's' : 'g');
+  if (!_glass[k]) {
+    const [a, b] = S.eyePair.map((e) => e.at), sep = Math.abs(a.x - b.x), r = sep * 0.36, z = Math.max(a.z, b.z) + S.eyeR * 0.9, y = (a.y + b.y) / 2;
+    const parts = [];
+    for (const e of [a, b]) {
+      if (shades) { const l = new THREE.CylinderGeometry(r, r * 0.92, 0.003, 20).rotateX(Math.PI / 2).scale(1.12, 0.82, 1).translate(e.x, y - r * 0.05, z); parts.push(l); }
+      else { const t = new THREE.TorusGeometry(r * 0.95, 0.0016, 6, 24).scale(1.1, 0.8, 1).translate(e.x, y - r * 0.05, z); parts.push(t); }
+      const side = Math.sign(e.x), arm = new THREE.BoxGeometry(0.003, 0.004, sep * 1.5).translate(e.x + side * r * 1.08, y, z - sep * 0.75); parts.push(arm);
+    }
+    parts.push(new THREE.BoxGeometry(sep - r * 2.1, 0.003, 0.003).translate(0, y + r * 0.2, z));
+    _glass[k] = mergeMany(parts);
+  }
+  return new THREE.Mesh(_glass[k], shades ? (_glass.ms || (_glass.ms = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.12, metalness: 0.4 })))
+    : (_glass.mg || (_glass.mg = new THREE.MeshStandardMaterial({ color: 0x26221f, roughness: 0.4, metalness: 0.3 }))));
+}
+function mergeMany(list) {
+  let nv = 0, ni = 0; const gs = list.map((g) => { g = g.index ? g : g.setIndex([...Array(g.attributes.position.count).keys()]); nv += g.attributes.position.count; ni += g.index.count; return g; });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let v = 0, i = 0;
+  for (const g of gs) { pos.set(g.attributes.position.array, v * 3); nor.set(g.attributes.normal.array, v * 3); for (let k = 0; k < g.index.count; k++) idx[i++] = g.index.array[k] + v; v += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
 const HAIR_K = { long: 1, buns: 0.35, short: 0.28, buzz: 0.04, beard: 0.12 };
 export const hairTime = { value: 0 };
 function hairMat(style, col, U, capped = false) {
@@ -693,10 +825,22 @@ function life(p, dt, t) {
   L.breathPh = (L.breathPh + dt * rate) % 1;
   const b = L.breathPh, ss = (x) => x * x * (3 - 2 * x);
   L.breath.value = b < 0.33 ? ss(b / 0.33) : b < 0.78 ? 1 - ss((b - 0.33) / 0.45) : 0;
+  // THE MOOD on their face: calm by default (a slight, easy smile, the lids a little lowered); now and then a
+  // smile at nothing much; cheering, a big open smile; a car flashing past close, surprise (brows up, mouth
+  // open, eyes wide); watching a car go by, interest; hurt, a wince; out cold, eyes shut
+  { const T = L.moodT, M = L.mood; let lid = 0.22;
+    L.smileAt -= dt; if (L.smileAt < -2.5) L.smileAt = 6 + Math.random() * 14;
+    T.set(L.calm + (L.smileAt < 0 ? 0.35 : 0), 0, 0, 0);
+    if (p.want === 'CHEER') { T.set(0.95, 0.45, 0, 0.55); lid = 0.05; }
+    else if (p.flinchT > 0 || p.panic) { T.set(-0.15, 1, 0.25, 0.6); lid = 0; }
+    else if (p.hurt) { T.set(-0.4, 0, 1, 0.25); lid = 0.55; }
+    else if (p._lookCar) { T.y = 0.3; lid = 0.12; }
+    const k = Math.min(1, dt * (p.flinchT > 0 ? 14 : 4)); M.lerp(T, k);
+    L.lid = (L.lid ?? lid) + (lid - (L.lid ?? lid)) * k; }
   if (L.blink) {
     L.blinkAt -= dt;
     if (L.blinkAt <= 0) { L.blinkAt = 2 + Math.random() * 4.5; L.blinkT = 0.13; }
-    if (L.blinkT > 0) { L.blinkT -= dt; L.blink.value = 1; } else L.blink.value = p.rag || p.dead ? 1 : 0;   // (out cold: eyes shut)
+    if (L.blinkT > 0) { L.blinkT -= dt; L.blink.value = 1; } else L.blink.value = p.rag || p.dead ? 1 : L.lid || 0;   // (out cold: eyes shut)
   }
 }
 // THE VEST AS CLOTH. Each point of it has where the body would hold it (the clothes' bones carrying it,
@@ -864,8 +1008,9 @@ export function updateHumans(camera, Person, quality = 1) {
       if (B.helmet?.levels) B.helmet.levels.forEach((L, i) => { for (const m of L) m.visible = i === lod; });
       for (const m of B.shell) m.visible = lod === 0; if (B.vest) B.vest.visible = lod === 0;
       if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; for (const m of [B.vest, ...B.shell]) if (m?.userData.vc) m.userData.vc.on = false; }
-      for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
-      for (const f of B.feet || []) f.visible = lod === 0 || lod === 1;
+      for (const h of B.onHead) h.visible = lod === 0;
+      for (const f of B.feet || []) f.visible = lod === 0;
+      if (B.acc) B.acc.visible = lod === 1;
       if (B.radio) { B.radio.mesh.visible = lod === 0; if (lod === 0) B.radio.bob = null; }
       for (const m of B.meshes) m.material.userData.u.uShoes.value = lod <= 1 ? 1 : 0;
       B.lod = lod;
@@ -940,7 +1085,7 @@ export function crowdMaterial(s) {
     sh.uniforms.uWaistR = { value: S.waistY }; sh.uniforms.uNeckR = { value: S.neck };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRest; attribute float aZone; attribute vec3 iSkin; attribute vec3 iTop; attribute vec3 iBot; attribute vec3 iHair; attribute vec2 iCover;
-      uniform float uHairY; uniform float uHairZ; varying vec3 vCrowd;
+      uniform float uHairY; uniform float uHairZ; varying vec3 vCrowd; varying vec3 vCR; varying float vCF;
       // EACH ONE SAT THEIR OWN WAY: turned a little in the seat, leaning in or back, the head turned and slowly
       // looking about (iVar: body turn, lean, a phase, head turn), so no two sit or stare quite alike
       attribute vec4 iVar; uniform float uT; uniform vec3 uHip; uniform vec3 uNeck; uniform float uWaistR; uniform float uNeckR;
@@ -965,9 +1110,17 @@ export function crowdMaterial(s) {
           else if (z == 2) c = abs(aRest.x) < iCover.x ? iTop : iSkin;
           else if (z == 3) c = aRest.y > iCover.y ? iBot : iSkin;
           else if (z == 4) c = vec3(0.16);
-          vCrowd = c; }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vCrowd;');
+          vCrowd = c; vCR = aRest; vCF = (z == 0 && c == iSkin) ? normal.z : -1.0; }`);
+    // (their faces, from the stands: dark eyes and a mouth, as a face reads from that far; never white eyes)
+    sh.uniforms.uFace = { value: faceOf(S) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrowd; varying vec3 vCR; varying float vCF; uniform vec4 uFace;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = vCrowd;
+        if (vCF > 0.3) { float sep = uFace.y, ax = abs(vCR.x), dy = vCR.y - uFace.x;
+          float e = length(vec2((ax - sep * 0.5) / (sep * 0.28), dy / (sep * 0.14)));
+          diffuseColor.rgb *= 1.0 - 0.55 * (1.0 - smoothstep(0.6, 1.0, e));
+          float mo = step(ax, sep * 0.38) * (1.0 - smoothstep(sep * 0.05, sep * 0.1, abs(dy + uFace.w)));
+          diffuseColor.rgb *= 1.0 - 0.3 * mo; }`);
   };
   m.customProgramCacheKey = () => 'tt-crowd';
   return m;
