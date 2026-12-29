@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 12;
+export const BUILD = 13;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -325,6 +325,12 @@ export class Sandbox {
       const hits = ray.intersectObject(o, true);
       if (hits.length && (!best || hits[0].distance < best.hit.distance)) best = { ent, hit: hits[0] };
     }
+    // (a spectator in a stand, near or far: made real and handed over to the sandbox, then picked)
+    const fan = this.ctx.fanOnRay?.(ray.clone ? ray : ray);
+    if (fan && (!best || fan.distance < best.hit.distance)) {
+      const p = this.ctx.takeFan(fan.C, fan.q);
+      if (p) { this.people.push(p); p.sandbox = true; return { ent: { kind: 'person', p }, hit: { point: fan.point, distance: fan.distance } }; }
+    }
     // (people are thin: near enough the ray counts)
     if (!best) for (const [o, ent] of list) {
       if (ent.kind !== 'person') continue;
@@ -354,6 +360,7 @@ export class Sandbox {
     const got = this.pick(sx, sy);
     if (!got) return false;
     const { ent, hit } = got, cam = this.ctx.camera;
+    if (ent.kind === 'person' && ent.p._fanL) { const q = this.ctx.releaseLive(ent.p); if (q) { this.people.push(q); q.sandbox = true; } }
     if (this.tool === 'delete') { this.remove(ent); return true; }
     if (this.tool === 'control') { if (ent.kind === 'person') this.become(ent.p); return true; }
     _v.copy(hit.point).sub(cam.position).normalize();
@@ -394,6 +401,7 @@ export class Sandbox {
     else this.carVel(ent.c.physics, vx * 0.6, vz * 0.6, false);
   }
   blast(at, R, power) {
+    for (const { C, q } of this.ctx.fansNear?.(at, R) || []) { const p = this.ctx.takeFan(C, q); if (p) { this.people.push(p); p.sandbox = true; } }
     for (const [o, ent] of this.pickables()) {
       o.getWorldPosition(_v); const d = _v.distanceTo(at); if (d > R) continue;
       const k = power * (1 - d / R) ** 1.2; _w.copy(_v).sub(at).setY(0); if (_w.lengthSq() < 1e-4) _w.set(Math.random() - 0.5, 0, Math.random() - 0.5); _w.normalize();
@@ -442,6 +450,7 @@ export class Sandbox {
   // ---------------------------------------------------------------- being someone
   become(p) {
     if (this.me && p !== this.me) { const keep = this.captured; this.leave(); if (keep) this.captured = false; }
+    if (p._fanL) { const q = this.ctx.releaseLive(p); if (q) { p = q; this.people.push(p); p.sandbox = true; } }
     if (!this.people.includes(p)) {
       // (one of the game's own people has a job; you take over a copy standing where they are)
       p.root.getWorldPosition(_v);

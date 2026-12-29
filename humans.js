@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 32;
+export const BUILD = 33;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -359,10 +359,12 @@ const FAN_TOPS = [0xd8312a, 0x2a62c9, 0xf2c12e, 0x2b9a52, 0xf4f4f0, 0x15171a, 0x
 const FAN_BOTTOMS = [0x2f4d78, 0x3b5f8f, 0x1c1d20, 0xc6b48a, 0x55606a, 0x7a6a52, 0xe8e4da];
 const FAN_SKIRTS = [0x1c1d20, 0x2f4d78, 0xd8312a, 0xf4f4f0, 0xe68fb0, 0x6b6f2a, 0xc6b48a];
 const weighted = (w) => { let t = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { t -= w[i]; if (t <= 0) return i; } return w.length - 1; };
+// HAIR: black, brown or blonde; blonde only with the two fairest skins (types I and II)
+const HAIR_BLACK = 0x161210, HAIR_BROWNS = [0x2d1f16, 0x4a3222, 0x6b4a30], HAIR_BLONDES = [0xa8844f, 0xc4a466, 0xd8be82];
 function hairColour(photo) {
-  if (region.hair) return region.hair[weighted(region.hair.map((h) => h[1]))][0];
-  // (fair skin: any hair; darker skin: dark hair, mostly)
-  return photo <= 1 ? pick(HAIRCOL) : photo === 2 ? pick(HAIRCOL.slice(0, 4)) : pick(HAIRCOL.slice(0, 2));
+  const r = Math.random();
+  if (photo <= 1) return r < 0.25 ? HAIR_BLACK : r < 0.6 ? pick(HAIR_BROWNS) : pick(HAIR_BLONDES);
+  return r < 0.55 ? HAIR_BLACK : pick(HAIR_BROWNS);
 }
 const _q = new THREE.Quaternion(), _qa = new THREE.Quaternion();
 // (a T-posed arm, turned to hang: 10 degrees short of straight down, so the sleeve clears the side of the overalls)
@@ -859,10 +861,10 @@ export function crowdShape(s, Person) {
 }
 // the copies' colours: their skin, shirt, shorts or skirt, hair, and where their sleeves and legs end
 export function crowdLook(s) {
-  const S = SH[s], P = PHOTO[weighted(region.photo)];
+  const S = SH[s], ph = weighted(region.photo), P = PHOTO[ph];
   const skirt = s === 'f' && Math.random() < 0.4, singlet = s === 'm' && Math.random() < 0.3;
   return { skin: new THREE.Color(P.flat), top: new THREE.Color(pick(FAN_TOPS)), bottom: new THREE.Color(pick(skirt ? FAN_SKIRTS : FAN_BOTTOMS)),
-    hair: new THREE.Color(region.hair ? region.hair[0][0] : pick(HAIRCOL)), cover: [singlet ? S.coverArm[1] : S.coverArm[0], skirt ? S.coverLeg + 0.03 : S.coverLeg] };
+    hair: new THREE.Color(hairColour(ph)), cover: [singlet ? S.coverArm[1] : S.coverArm[0], skirt ? S.coverLeg + 0.03 : S.coverLeg] };
 }
 export function crowdMaterial(s) {
   const S = SH[s], hj = S.J[S.idx.Head];

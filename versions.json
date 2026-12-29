@@ -8,7 +8,7 @@
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 7,
-    "rendering.js": 276,
+    "rendering.js": 277,
     "rain.js": 5,
     "hud.js": 23,
     "physics.js": 37,
@@ -21,7 +21,7 @@
     "skids.js": 7,
     "tyres.js": 5,
     "suzuka.js": 9,
-    "sepang.js": 49,
+    "sepang.js": 50,
     "flora.js": 17,
     "racingline.js": 14,
     "ground.js": 2,
@@ -29,7 +29,7 @@
     "f1.js": 255,
     "garage.js": 69,
     "pits.js": 42,
-    "trackside.js": 13,
+    "trackside.js": 15,
     "assets.js": 1,
     "racecontrol.js": 13,
     "softbody.js": 4,
@@ -37,7 +37,7 @@
     "globe.js": 1,
     "lod.js": 2,
     "wake.js": 1,
-    "sandbox.js": 12,
-    "humans.js": 32
+    "sandbox.js": 13,
+    "humans.js": 33
   }
 }

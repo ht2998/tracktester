@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 13;
+export const BUILD = 15;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -75,7 +75,7 @@ const WAVED = new Set(['yellow', 'yellow2', 'blue', 'red', 'chequered', 'oil']);
 // which flags blink on the light panels
 const BLINK = new Set(['yellow', 'yellow2', 'red', 'blue', 'sc', 'vsc']);
 
-export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corners, startI, heightAt = () => 0, isMobile = false, title = 'SEPANG · TEST TRACK' }) {
+export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt, colliders, corners, startI, heightAt = () => 0, isMobile = false, title = 'SEPANG · TEST TRACK' }) {
   const TITLE = title;
   const groundAt = heightAt;
   const m = line.length;
@@ -896,10 +896,12 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
     ]);
     const skins = [0xd9a07a, 0xb57a52, 0x8a5a3a, 0xe8b896, 0xc68e64];
     const personGeo = shirtGeo;
-    const stand = (spot, len, rows, roof) => {
+    // (ry, roll: given for the main straight's row, set square to the straight and tipped to the ground's
+    // slope along it, as the barriers are)
+    const stand = (spot, len, rows, roof, ry0 = null, roll = 0) => {
       const g = new THREE.Group();
-      const y = groundAt(spot.x, spot.z), ry = towardTrack(spot.x, spot.z, spot.i);
-      g.position.set(spot.x, y, spot.z); g.rotation.y = ry;
+      const y = groundAt(spot.x, spot.z), ry = ry0 ?? towardTrack(spot.x, spot.z, spot.i);
+      g.position.set(spot.x, y, spot.z); g.rotation.set(0, ry, roll, 'YXZ');
       // BUILT AS A REAL ONE IS (after a CC-BY stand model): not solid blocks but an open steel frame,
       // raker beams sloping up on columns every 6 m, thin treads and risers on them, a plastic seat
       // with a back on every place, railings at the back and up the sides, the advertising boards
@@ -971,7 +973,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         seats.push({ x, y: 0.07 + r * 0.45, z: -r * 0.85 + 0.12, ph: Math.random() * 6, s: Math.random() < 0.4 ? 'f' : 'm', live: null, tall, wide });
       }
       group.add(g);
-      const C = { g, seats, cheer: 0, x: spot.x, z: spot.z, meshes: null };
+      const C = { g, seats, cheer: 0, x: spot.x, z: spot.z, meshes: null, len, rows };
       crowds.push(C);
       // its hit box: the stand's own footprint, turned with it
       { const D = rows * 0.85 + 0.6, ax = Math.cos(ry), az = -Math.sin(ry), bx = Math.sin(ry), bz = Math.cos(ry);
@@ -985,6 +987,16 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       if (!c) continue;
       const spot = placeOut(c.apex, -c.side, 14, len / 2 + 2);
       if (spot) stand(spot, len, rows, roof);
+    }
+    // THE MAIN STRAIGHT: a row of the same stands along it where the big one stood, each level along its own
+    // length but tipped to follow the ground's slope down the straight
+    if (mainStand) {
+      const [sx, z0, z1] = mainStand, n = Math.max(1, Math.round((z1 - z0) / 42)), seg = (z1 - z0) / n, len = seg - 2;
+      for (let k = 0; k < n; k++) {
+        const zc = z0 + (k + 0.5) * seg, x = sx + 4;
+        const yA = groundAt(x, zc - len / 2), yB = groundAt(x, zc + len / 2);     // (its local +x end is towards -z)
+        stand({ x, z: zc, i: startI }, len, 12, true, Math.PI / 2, Math.atan2(yA - yB, len));
+      }
     }
   }
   // (the copies: one batch for the men, one for the women, made once the bodies are in)
@@ -1009,7 +1021,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
     const mm2 = new THREE.Matrix4(), p2 = new THREE.Vector3(), s2 = new THREE.Vector3(1, 1, 1), q2 = new THREE.Quaternion();
     for (const q of C.seats) {
       const mesh = C.meshes[q.s]; if (!mesh) continue;
-      if (q.live) { mesh.setMatrixAt(q.k, zero); continue; }   // (a real person sat there now)
+      if (q.live || q.gone) { mesh.setMatrixAt(q.k, zero); continue; }   // (a real person sat there now, or got up and left)
       const up = cheer * (0.25 + 0.2 * Math.max(0, Math.sin(t * 9 + q.ph)));
       mesh.setMatrixAt(q.k, mm2.compose(p2.set(q.x, q.y + up, q.z), q2, s2.set(q.wide || 1, q.tall || 1, q.wide || 1)));
     }
@@ -1028,18 +1040,18 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       for (const C of crowds) {
         if (!C.meshes || (C.x - cx) ** 2 + (C.z - cz) ** 2 > 90 * 90) { for (const q of C.seats) if (q.live) { q.live.seat = null; q.live.person.root.visible = false; q.live = null; } continue; }
         C.g.updateMatrixWorld();
-        for (const q of C.seats) { _sw.set(q.x, q.y + 0.9, q.z).applyMatrix4(C.g.matrixWorld); const d = (_sw.x - cx) ** 2 + (_sw.y - cy) ** 2 + (_sw.z - cz) ** 2; if (d < 35 * 35) cand.push({ C, q, d }); }
+        for (const q of C.seats) { if (q.gone) continue; _sw.set(q.x, q.y + 0.9, q.z).applyMatrix4(C.g.matrixWorld); const d = (_sw.x - cx) ** 2 + (_sw.y - cy) ** 2 + (_sw.z - cz) ** 2; if (d < 35 * 35) cand.push({ C, q, d }); }
       }
       cand.sort((a, b) => a.d - b.d);
       const want = new Set(cand.slice(0, max).map((e) => e.q));
       const touched = new Set();
-      for (const L of fanPool) if (L.seat && !want.has(L.seat)) { L.seat.live = null; touched.add(L.C); L.seat = null; L.person.root.visible = false; }
+      for (const L of fanPool) if (L.seat && !L.pinned && !want.has(L.seat)) { L.seat.live = null; touched.add(L.C); L.seat = null; L.person.root.visible = false; }
       for (const { C, q } of cand.slice(0, max)) {
         if (q.live) continue;
         let L = fanPool.find((l) => !l.seat && l.person.sex === q.s);
         if (!L) { const person = new Person(fanMats, 0); person.sex = q.s; L = { person }; fanPool.push(L); }
         if (L.person.root.parent !== C.g) C.g.add(L.person.root);
-        L.seat = q; L.C = C; q.live = L; touched.add(C);
+        L.seat = q; L.C = C; q.live = L; L.person._fanL = L; touched.add(C);
         L.person.place(q.x, q.z, 0); L.person.want = 'SEAT'; L.person.root.visible = true;
       }
       for (const C of touched) setCrowd(C, C.cheer, time);
@@ -1050,6 +1062,63 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       P.want = L.C.cheer > 0.5 ? 'CHEER' : 'SEAT';
       P.update(dt, () => q.y);
     }
+  }
+  // (a seat's spectator made real, now, for the sandbox to take: wherever the camera is)
+  function liveFan(C, q) {
+    if (q.gone) return null;
+    let L = q.live;
+    if (!L) {
+      L = fanPool.find((l) => !l.seat && l.person.sex === q.s);
+      if (!L) { const person = new Person(fanMats, 0); person.sex = q.s; L = { person }; fanPool.push(L); }
+      if (L.person.root.parent !== C.g) C.g.add(L.person.root);
+      L.seat = q; L.C = C; q.live = L; L.person._fanL = L; L.person.place(q.x, q.z, 0); L.person.want = 'SEAT'; L.person.root.visible = true;
+      L.person.update(0.05, () => q.y);
+    }
+    return L;
+  }
+  // (and handed over: out of the stand into the world, the seat left empty; the stand stops looking after them)
+  function releaseFan(L) {
+    const P = L.person, q = L.seat, C = L.C;
+    C.g.updateMatrixWorld(); scene.attach(P.root);
+    P.x = P.root.position.x; P.z = P.root.position.z; P.face += C.g.rotation.y; P.want = 'STAND';
+    if (q) { q.live = null; q.gone = true; }
+    fanPool.splice(fanPool.indexOf(L), 1); P._fanL = null;
+    setCrowd(C, C.cheer, time);
+    return P;
+  }
+  // which spectator a ray from the camera meets first (near ones real, far ones the drawn copies)
+  const _rh = [];
+  function fanOnRay(ray) {
+    let best = null;
+    for (const C of crowds) {
+      if (!C.meshes) continue;
+      for (const [sx, mesh] of Object.entries(C.meshes)) {
+        _rh.length = 0; mesh.raycast(ray, _rh);
+        for (const h of _rh) { const q = C.seats.find((s2) => s2.s === sx && s2.k === h.instanceId); if (q && !q.gone && !q.live && (!best || h.distance < best.distance)) best = { C, q, distance: h.distance, point: h.point.clone() }; }
+      }
+    }
+    return best;
+  }
+  // every spectator within r of a point (for a blast)
+  function fansNear(pt, r) {
+    const out = [];
+    for (const C of crowds) { if (!C.meshes) continue; C.g.updateMatrixWorld();
+      for (const q of C.seats) { if (q.gone || q.live) continue; _sw.set(q.x, q.y + 0.8, q.z).applyMatrix4(C.g.matrixWorld); if (_sw.distanceTo(pt) < r) out.push({ C, q }); } }
+    return out;
+  }
+  // the stands underfoot: how high the step is at (x, z), or null off them
+  const _sl = new THREE.Vector3();
+  function standY(x, z) {
+    let best = null;
+    for (const C of crowds) {
+      C.g.updateMatrixWorld();
+      _sl.set(x, C.g.position.y + 5, z); C.g.worldToLocal(_sl);
+      if (Math.abs(_sl.x) > C.len / 2 || _sl.z > 0.5 || _sl.z < -C.rows * 0.85 + 0.4) continue;
+      const r = Math.max(0, Math.min(C.rows - 1, Math.round(-_sl.z / 0.85)));
+      _sl.set(_sl.x, 0.45 + r * 0.45, _sl.z); C.g.localToWorld(_sl);
+      if (best === null || _sl.y > best) best = _sl.y;
+    }
+    return best;
   }
   function updateCrowds(dt, state, cx, cz, cy) {
     const P = state.player;
@@ -1100,5 +1169,5 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
   }
   const setPitExit = (open) => { pitLights.red.color.setHex(open ? 0x2a0d0b : 0xff2a1a); pitLights.green.color.setHex(open ? 0x22ff66 : 0x0b2412); };
 
-  return { group, posts, setPitExit, crowds, cameras, boards, bills, update, setStartLights, sectorOf, nearestLine, result };
+  return { group, posts, setPitExit, crowds, liveFan, releaseFan, fanOnRay, fansNear, standY, cameras, boards, bills, update, setStartLights, sectorOf, nearestLine, result };
 }

@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 276;
+const BUILD = 277;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1785,7 +1785,12 @@ setHumanRegion(SUZUKA ? 'jp' : SEPANG ? 'my' : null);   // (who turns up: the lo
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 function openSandbox() {
   if (!sandbox) sandbox = new Sandbox({
-    scene, camera, renderer, groundAt, Person: PersonFigure, POSES: PERSON_POSES, mats: { marshal: marshalMats },
+    scene, camera, renderer, Person: PersonFigure,
+    // (the ground, or the stands' steps where there's a stand: people walk up them and land on them)
+    groundAt: (x, z) => { const g = groundAt(x, z), s = trackside?.standY?.(x, z); return s != null && s > g ? s : g; },
+    fanOnRay: (ray) => trackside?.fanOnRay?.(ray) || null, fansNear: (pt, r) => trackside?.fansNear?.(pt, r) || [],
+    takeFan: (C, q) => { const L = trackside?.liveFan?.(C, q); return L ? trackside.releaseFan(L) : null; },
+    releaseLive: (p) => { const L = (trackside?.crowds || []).length ? p._fanL : null; return L ? trackside.releaseFan(L) : null; }, POSES: PERSON_POSES, mats: { marshal: marshalMats },
     player: () => ({ physics, obj: carModel.car }),
     aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
     setFreeJoy: (x, y) => { spec.joy.x = x; spec.joy.y = y; },
