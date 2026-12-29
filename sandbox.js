@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 24;
+export const BUILD = 25;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -103,7 +103,7 @@ export class Sandbox {
     this.toolBtns = [];
     label('Mouse does');
     const tr = row();
-    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
+    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['none', 'Nothing'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
     for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['fan', 'Spectator'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
@@ -385,6 +385,8 @@ export class Sandbox {
     const sx = e.clientX, sy = e.clientY;
     if (this.tool === 'spawn') { const g = this.groundHit(sx, sy); if (g) this.spawn(this.spawnKind, g); return !!g; }
     if (this.tool === 'blast') { const g = this.groundHit(sx, sy); if (g) this.blast(g, 9, 18); return !!g; }
+    // NOTHING: clicks and taps do nothing at all (to run about harmlessly)
+    if (this.tool === 'none') return false;
     // HIT: as someone, a punch at whatever's in front of you (it lands as the arm goes out); with the free
     // camera, a smack to what you click, smaller than a fling
     if (this.tool === 'hit') {
