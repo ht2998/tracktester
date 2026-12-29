@@ -447,12 +447,9 @@ const GRASS = { minX: -24, maxX: -5, minZ: 16, maxZ: 44 };
 // wherever the camera is looking (thinning out and fading into the painted
 // grass far away), and the gravel traps get loose stones the same way.
 // They keep a little away from the edges, and out of the buildings.
-const surfaceClear = (want) => (x, z) => {
-  const S = sepang.surfaceAt;
-  return S(x, z) === want && S(x + 0.7, z) === want && S(x - 0.7, z) === want
-    && S(x, z + 0.7) === want && S(x, z - 0.7) === want && !(rain.roofAt(x, z) > 0)
-    && sepang.cleanly(want, x, z);   // (grass never on the gravel, gravel stones never on the grass)
-};
+// (grass right up to the track's edge, a hand's width off, and 70 cm off beside a kerb; never on
+// the gravel, gravel stones never on the grass, nothing in the pit lane or under a roof: see cleanly)
+const surfaceClear = (want) => (x, z) => !(rain.roofAt(x, z) > 0) && !pits?.inLane?.(x, z) && sepang.cleanly(want, x, z);
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
     groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), outer: 1.5,   // (outer: the light grass reaching half as far again) density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)

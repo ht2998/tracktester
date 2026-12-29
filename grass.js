@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 25;
+export const BUILD = 26;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -359,7 +359,9 @@ class ChunkScatter {
 //  - where tyres have run over it (one dot per 25 cm): half of those
 //    tufts are torn out, the other half stay, pressed down and crumpled.
 // ---------------------------------------------------------------------
-const MASK_RES = 1;          // metres per dot: where grass grows, the ground's height
+const MASK_RES = 1;          // metres per dot: where grass grows, the ground's height (far)
+const FINE_RES = 0.5;        // ...and close to the camera, where you can see the edge
+const FINE_REACH = 40;       // (m each way from the camera)
 const CRUSH_RES = 0.25;      // metres per dot: where tyres have run
 const CRUSH_REACH = 45;      // metres round the camera where run-over grass shows as run over
 
@@ -384,7 +386,7 @@ function cardGeometry(segs) {
 
 const GRASS_VERT_HEAD = /* glsl */`
 uniform vec2 uWind; uniform float uTime;
-uniform highp sampler2D uMask; uniform float uMaskN;
+uniform highp sampler2D uMaskF; uniform float uMaskFN; uniform highp sampler2D uMaskC; uniform float uMaskCN; uniform float uFineR;
 uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
 uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetail;
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
@@ -395,18 +397,21 @@ uvec2 gPcg(uvec2 v) { v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y
 vec4 gRand(ivec2 c, uint salt) { uvec2 h = gPcg(uvec2(c + ivec2(1 << 20)) + uvec2(salt, salt * 7u));
   uvec2 k = gPcg(h ^ uvec2(0x9e3779b9u, 0x85ebca6bu));
   return vec4(float(h.x >> 8u), float(h.y >> 8u), float(k.x >> 8u), float(k.y >> 8u)) / 16777215.0; }
-vec2 gMaskAt(ivec2 i) { return texelFetch(uMask, ivec2(mod(vec2(i), uMaskN)), 0).rg; }
-// (where grass grows there (0-1), and the ground's height: blended between the four nearest dots)
-vec2 gMask(vec2 p) {
-  vec2 q = p / ${MASK_RES.toFixed(1)}; ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
-  vec2 a = gMaskAt(i), b = gMaskAt(i + ivec2(1, 0)), c = gMaskAt(i + ivec2(0, 1)), d = gMaskAt(i + ivec2(1, 1));
+// (where grass grows there (0-1), and the ground's height: blended between the four nearest dots;
+// the height only from dots that are grass, since a dot not filled in yet holds an old height)
+vec2 gBlend(vec2 a, vec2 b, vec2 c, vec2 d, vec2 f) {
   vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-  float m = dot(w, vec4(a.x, b.x, c.x, d.x));
-  // (the height only from dots that are grass: a dot not filled in yet holds an old height from
-  // somewhere else, and mixing that in lifted tufts into the air)
   vec4 wg = w * vec4(a.x, b.x, c.x, d.x);
-  float h = dot(wg, vec4(a.y, b.y, c.y, d.y)) / max(dot(wg, vec4(1.0)), 1e-4);
-  return vec2(m, h);
+  return vec2(dot(w, vec4(a.x, b.x, c.x, d.x)), dot(wg, vec4(a.y, b.y, c.y, d.y)) / max(dot(wg, vec4(1.0)), 1e-4));
+}
+#define G_MAP(TEX, N, RES) { vec2 q = p / RES; ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q); \
+  return gBlend(texelFetch(TEX, ivec2(mod(vec2(i), N)), 0).rg, texelFetch(TEX, ivec2(mod(vec2(i + ivec2(1, 0)), N)), 0).rg, \
+    texelFetch(TEX, ivec2(mod(vec2(i + ivec2(0, 1)), N)), 0).rg, texelFetch(TEX, ivec2(mod(vec2(i + ivec2(1, 1)), N)), 0).rg, f); }
+// (the fine map, 50 cm a dot, close to the camera; the coarse one, a metre a dot, beyond)
+vec2 gMask(vec2 p) {
+  if (max(abs(p.x - uCam.x), abs(p.y - uCam.z)) < uFineR) G_MAP(uMaskF, uMaskFN, ${FINE_RES.toFixed(2)})
+  G_MAP(uMaskC, uMaskCN, ${MASK_RES.toFixed(2)})
+  return vec2(0.0);
 }
 `;
 const GRASS_VERT_BODY = /* glsl */`
@@ -505,6 +510,66 @@ function fieldMaterial(shared, ring) {
   return mat;
 }
 
+// A picture of where grass grows and how high the ground is, following the camera: res metres
+// per dot, reaching `reach` m each way. Dots it newly covers are cleared, then filled in a few at
+// a time, nearest first, within a time limit each frame.
+class GrassMap {
+  constructor(res, reach, isGrass, groundY) {
+    this.res = res; this.isGrass = isGrass; this.groundY = groundY;
+    this.n = 2 * Math.ceil(reach / res) + 8;          // (always even: the window is centred on half of it)
+    const n = this.n;
+    this.data = new Float32Array(n * n * 2);
+    this.tex = new THREE.DataTexture(this.data, n, n, THREE.RGFormat, THREE.FloatType);
+    this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
+    this.tex.needsUpdate = true;
+    this.at = null; this.queue = []; this.qHead = 0;
+    const order = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) order.push([i, j, Math.hypot(i - n / 2, j - n / 2)]);
+    order.sort((a, b) => a[2] - b[2]);
+    this.fillOrder = new Int16Array(order.length * 2);
+    order.forEach((o, k) => { this.fillOrder[k * 2] = o[0]; this.fillOrder[k * 2 + 1] = o[1]; });
+  }
+  wrap(i) { const n = this.n; return ((i % n) + n) % n; }
+  move(x, z) {
+    const n = this.n, nx = Math.floor(x / this.res) - n / 2, nz = Math.floor(z / this.res) - n / 2, old = this.at;
+    if (old && old[0] === nx && old[1] === nz) return;
+    const d = this.data;
+    if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
+      this.queue = []; this.qHead = 0; d.fill(0);
+      const f = this.fillOrder;
+      for (let k = 0; k < f.length; k += 2) this.queue.push(nx + f[k], nz + f[k + 1]);
+    } else {
+      const q = this.queue;
+      for (let i = nx; i < nx + n; i++) {
+        const newCol = i < old[0] || i >= old[0] + n;
+        for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) { d[(this.wrap(j) * n + this.wrap(i)) * 2] = 0; q.push(i, j); }
+      }
+    }
+    this.at = [nx, nz];
+    this.tex.needsUpdate = true;
+  }
+  // fill in what's waiting, until `until` (a performance.now() time); true if anything's left
+  fill(until) {
+    const q = this.queue;
+    if (this.qHead >= q.length) return false;
+    const d = this.data, n = this.n, [ax, az] = this.at;
+    let k = this.qHead;
+    while (k < q.length) {
+      const i = q[k], j = q[k + 1]; k += 2;
+      if (i < ax || i >= ax + n || j < az || j >= az + n) continue;    // (slid out of the window again)
+      const wx = i * this.res, wz = j * this.res, o = (this.wrap(j) * n + this.wrap(i)) * 2;
+      d[o] = this.isGrass(wx, wz) ? 1 : 0;
+      d[o + 1] = this.groundY + groundAt(wx, wz);
+      if ((k & 127) === 0 && performance.now() > until) break;
+    }
+    this.qHead = k;
+    if (k >= q.length) { this.queue = []; this.qHead = 0; }
+    else if (k > 200000) { this.queue = q.slice(k); this.qHead = 0; }
+    this.tex.needsUpdate = true;
+    return this.qHead < this.queue.length;
+  }
+}
+
 export class GrassField {
   // isGrass(x, z): does grass grow there? near: the dense ring's reach; far: the furthest
   // tuft; density: tufts per square metre in the old 7-card tufts (the new cards are placed
@@ -524,20 +589,10 @@ export class GrassField {
     rings[rings.length - 1].R = far * outer;
     far *= outer;
     this.far = far;
-    // Where grass grows, and the ground's height: a picture that follows the camera
-    this.maskN = 2 * Math.ceil(far / MASK_RES) + 8;    // (always even: the window is centred on half of it)
-    this.maskData = new Float32Array(this.maskN * this.maskN * 2);
-    this.maskTex = new THREE.DataTexture(this.maskData, this.maskN, this.maskN, THREE.RGFormat, THREE.FloatType);
-    this.maskTex.minFilter = this.maskTex.magFilter = THREE.NearestFilter;
-    this.maskTex.needsUpdate = true;
-    this.maskAt = null;              // the window's corner (in dots), once placed
-    this.queue = [];                 // dots still to fill in: [x, z, x, z, ...]
-    this.qHead = 0;
-    const order = [];                // (filling the whole window: nearest dots first)
-    for (let i = 0; i < this.maskN; i++) for (let j = 0; j < this.maskN; j++) order.push([i, j, Math.hypot(i - this.maskN / 2, j - this.maskN / 2)]);
-    order.sort((a, b) => a[2] - b[2]);
-    this.fillOrder = new Int16Array(order.length * 2);
-    order.forEach((o, k) => { this.fillOrder[k * 2] = o[0]; this.fillOrder[k * 2 + 1] = o[1]; });
+    // Where grass grows, and the ground's height: two pictures that follow the camera (a fine
+    // one close by, where you can see the grass's edge, and a coarse one out to the furthest grass)
+    this.fine = new GrassMap(FINE_RES, FINE_REACH, isGrass, groundY);
+    this.coarse = new GrassMap(MASK_RES, far, isGrass, groundY);
     // Where tyres have run: another, finer one (and every spot run over, kept for good)
     const reach = Math.min(far, CRUSH_REACH);
     this.crushN = 2 * Math.ceil(reach / CRUSH_RES) + 8;
@@ -550,7 +605,8 @@ export class GrassField {
     this.crushed = new Set();
     this.shared = {
       uWind: { value: new THREE.Vector2() }, uTime: { value: 0 },
-      uMask: { value: this.maskTex }, uMaskN: { value: this.maskN },
+      uMaskF: { value: this.fine.tex }, uMaskFN: { value: this.fine.n }, uMaskC: { value: this.coarse.tex }, uMaskCN: { value: this.coarse.n },
+      uFineR: { value: FINE_REACH - 1 },
       uCrush: { value: this.crushTex },
       uCam: { value: new THREE.Vector3() }, uCentre: { value: new THREE.Vector2() }, uPx: { value: 400 }, uDetail: { value: 1 },
       uTrans: { value: 0.55 },
@@ -618,47 +674,6 @@ export class GrassField {
     this.crushTex.needsUpdate = true;
   }
 
-  // Slide the "where grass grows" picture with the camera: the dots it newly covers are
-  // cleared, then filled in a few at a time (nearest first), within a little time each frame
-  _moveMask(x, z) {
-    const n = this.maskN, nx = Math.floor(x / MASK_RES) - n / 2, nz = Math.floor(z / MASK_RES) - n / 2;
-    const old = this.maskAt;
-    if (!old || old[0] !== nx || old[1] !== nz) {
-      const q = this.queue, d = this.maskData;
-      const clear = (i, j) => { const o = (this._wrap(j, n) * n + this._wrap(i, n)) * 2; d[o] = 0; q.push(i, j); };
-      if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
-        this.queue = []; this.qHead = 0; d.fill(0);
-        const f = this.fillOrder;
-        for (let k = 0; k < f.length; k += 2) this.queue.push(nx + f[k], nz + f[k + 1]);
-      } else {
-        for (let i = nx; i < nx + n; i++) {
-          const newCol = i < old[0] || i >= old[0] + n;
-          for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) clear(i, j);
-        }
-      }
-      this.maskAt = [nx, nz];
-      this.maskTex.needsUpdate = true;
-    }
-    // fill in what's waiting (for at most ~1.5 ms a frame)
-    const q = this.queue;
-    if (this.qHead >= q.length) return;
-    const d = this.maskData, t0 = performance.now(), [ax, az] = this.maskAt;
-    let k = this.qHead;
-    while (k < q.length) {
-      const i = q[k], j = q[k + 1]; k += 2;
-      if (i < ax || i >= ax + n || j < az || j >= az + n) continue;    // (slid out of the window again)
-      const wx = i * MASK_RES, wz = j * MASK_RES;
-      const o = (this._wrap(j, n) * n + this._wrap(i, n)) * 2;
-      d[o] = this.isGrass(wx, wz) ? 1 : 0;
-      d[o + 1] = this.groundY + groundAt(wx, wz);
-      if ((k & 127) === 0 && performance.now() - t0 > (q.length - k > 6000 ? 6 : 1.5)) break;   // (more at once while a lot is waiting: a new track, a reset)
-    }
-    this.qHead = k;
-    if (k >= q.length) { this.queue = []; this.qHead = 0; }
-    else if (k > 200000) { this.queue = q.slice(k); this.qHead = 0; }
-    this.maskTex.needsUpdate = true;
-  }
-
   // Every frame: where the camera is, which way it looks (dx, dz), half the width of its
   // view (radians) and how high it is (y)
   update(x, z, dx, dz, halfView, y) {
@@ -677,7 +692,12 @@ export class GrassField {
     const cx = x + this._o.x, cz = z + this._o.y;
     S.uCentre.value.set(cx, cz);
     for (const r of this.rings) r.u.uOrigin.value.set(Math.floor(cx / r.s) - r.n / 2, Math.floor(cz / r.s) - r.n / 2);
-    this._moveMask(x, z);
+    // (the pictures slide with the camera, and fill in within ~1.5 ms a frame, 6 while a lot's
+    // waiting: the fine one first)
+    this.fine.move(x, z); this.coarse.move(x, z);
+    const busy = this.fine.queue.length - this.fine.qHead + this.coarse.queue.length - this.coarse.qHead > 6000;
+    const until = performance.now() + (busy ? 6 : 1.5);
+    if (!this.fine.fill(until)) this.coarse.fill(until);
     this._moveCrush(x, z);
   }
 
