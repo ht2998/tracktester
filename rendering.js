@@ -65,13 +65,13 @@ import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
-import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, BUILD as HUMANS_BUILD } from './humans.js';
+import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, BUILD as HUMANS_BUILD } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 277;
+const BUILD = 278;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1781,7 +1781,16 @@ function peopleTread() {
 // THE SANDBOX (sandbox.js): only from this menu; made the first time it's opened
 let sandbox = null;
 // (the people's real bodies: loaded in the background; until then they wear the old ones)
-setHumanRegion(SUZUKA ? 'jp' : SEPANG ? 'my' : null);   // (who turns up: the local mix at each circuit, anyone at the test area)
+setHumanRegion(SUZUKA ? 'jp' : SEPANG ? 'my' : null);
+// (the driver: a man or a woman, chosen in the hidden menu and remembered)
+let driverSex = 'm'; try { driverSex = localStorage.getItem('tracktester-driver-sex') === 'f' ? 'f' : 'm'; } catch (e) { /* storage blocked */ }
+setDriverSex(driverSex);
+// (on the preview only: when it was last updated, small in the corner, so you know you've the newest)
+if (typeof location !== 'undefined' && /githack/.test(location.host)) fetch('versions.json?t=' + Date.now()).then((r) => r.json()).then((v) => {
+  if (!v.updated) return; const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.55);color:#f5d36b;font:600 11px system-ui,sans-serif;pointer-events:none';
+  b.textContent = 'Preview · updated ' + v.updated; document.body.appendChild(b);
+}).catch(() => {});   // (who turns up: the local mix at each circuit, anyone at the test area)
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 function openSandbox() {
   if (!sandbox) sandbox = new Sandbox({
@@ -1804,6 +1813,10 @@ function openVehicleMenu() {
   vehicleMenu.appendChild(menuButton(heavyMode ? `${packed.NAME}  ✓` : packed.NAME, () => { if (!heavyMode) enterCode('SWAP'); vehicleMenu.style.display = 'none'; }));
   if (heavyMode) vehicleMenu.appendChild(menuButton('Back to the car', () => { enterCode('SWAP'); vehicleMenu.style.display = 'none'; }, true));
   vehicleMenu.appendChild(menuButton('Sandbox', () => { openSandbox(); vehicleMenu.style.display = 'none'; }));
+  vehicleMenu.appendChild(menuButton(`Driver: ${driverSex === 'f' ? 'Female' : 'Male'}`, () => {
+    driverSex = driverSex === 'f' ? 'm' : 'f'; setDriverSex(driverSex);
+    try { localStorage.setItem('tracktester-driver-sex', driverSex); } catch (e) { /* storage blocked */ }
+    openVehicleMenu(); }));
   vehicleMenu.appendChild(menuButton('Close', () => { vehicleMenu.style.display = 'none'; }, true));
   vehicleMenu.style.maxHeight = '86vh';
   vehicleMenu.style.overflowY = 'auto';
