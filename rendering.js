@@ -506,10 +506,10 @@ const fernAt = (x, z) => {
 };
 const grassAt = SEPANG ? surfaceClear('grass') : null;
 const tallGrass = SEPANG ? new GrassField(scene, tallGrassAt, {
-  groundY: sepang.groundY, near: 7, far: Q(45, 70), density: Q(2.2, 3.2), heightK: 3.2, widthK: 1.7, tint: [1.06, 1.0, 0.82], budget: 0.6,
+  groundY: sepang.groundY, near: 7, far: Q(32, 60), density: Q(1.8, 3.2), heightK: 3.2, widthK: 1.7, tint: [1.06, 1.0, 0.82], budget: 0.6,
 }) : null;
 const ferns = SEPANG ? new GrassField(scene, fernAt, {
-  groundY: sepang.groundY, near: 6, far: Q(35, 55), density: Q(1.2, 1.8), heightK: 2.0, widthK: 3.4, tex: fernTexture(), budget: 0.5,
+  groundY: sepang.groundY, near: 6, far: Q(26, 50), density: Q(1.0, 1.8), heightK: 2.0, widthK: 3.4, tex: fernTexture(), budget: 0.5,
 }) : null;
 const stones = SEPANG
   ? new StoneField(scene, surfaceClear('gravel'), { groundY: 0.0005, near: 10, far: Q(25, 45), density: 7, maxStones: Q(2500, 8000), shades: GRAVEL_SHADES })
