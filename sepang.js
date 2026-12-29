@@ -334,7 +334,7 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   const GW = Math.ceil(maxX - minX), GH = Math.ceil(maxZ - minZ);
   const terrain = buildTerrain(line, minX, maxX, minZ, maxZ, isMobile ? 6 : 4);
   TERRAIN = terrain; DEBUG_TRACK.line = line; DEBUG_TRACK.terrain = terrain;
-  DEBUG_TRACK.surface = (x, z) => surface(x, z);   // (for testing in the browser)
+  DEBUG_TRACK.surface = (x, z) => surface(x, z); DEBUG_TRACK.deckAt = (x, z) => deckAt?.(x, z) ?? null;   // (for testing in the browser)
   // THE ROAD SMOOTHED: its height along the lap (as driven: the ground, or on a bridge the deck
   // eased in) evened out over about 20 m, and the ground under it moved to match, twice over, so
   // there are no lumps where two bits of track meet in the ground (as under the bridge) or
@@ -366,12 +366,17 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   const deckAt = deckPts.length ? (x, z) => {
     let best = null, bd = Infinity;
     for (const p of deckPts) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
-    if (!best || bd > 6) return null;
+    // (as far out as the deck is wide: it used to look only 6 m from the middle, so near its
+    // sides the deck came and went, and a wheel there dropped through to the road below)
+    if (!best || bd > best.width / 2 + KERB + 2) return null;
     const lat = Math.abs((x - best.x) * best.lx + (z - best.z) * best.lz);
     if (lat > best.width / 2 + KERB + 0.5) return null;
     // (between the two nearest points along the road, so the deck's slope is smooth, not in steps)
     const i = line.indexOf(best), nx = line[(i + 1) % m], pv = line[(i - 1 + m) % m];
     const along = (x - best.x) * best.ux + (z - best.z) * best.uz, q = along >= 0 ? nx : pv;
+    // (past the deck's last point: the ground's own road, not the deck carried on towards a height
+    // the road was only planned at; that overshot by up to 40 cm, a step up onto the bridge and off it)
+    if (!q.deck) return null;
     const seg = Math.hypot(q.x - best.x, q.z - best.z) || 1;
     const yd = best.y + (q.y - best.y) * Math.min(1, Math.abs(along) / seg);
     // (near the deck's ends, eased into the ground's own height there: they didn't quite meet, so
