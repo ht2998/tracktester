@@ -14,7 +14,7 @@
     "physics.js": 37,
     "oil.js": 6,
     "sound.js": 36,
-    "grass.js": 21,
+    "grass.js": 22,
     "smoke.js": 4,
     "input.js": 8,
     "touch.js": 11,
@@ -35,6 +35,6 @@
     "softbody.js": 4,
     "tuning.js": 3,
     "globe.js": 1,
-    "lod.js": 1
+    "lod.js": 2
   }
 }

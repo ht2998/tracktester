@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 21;
+export const BUILD = 22;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -415,15 +415,15 @@ const GRASS_VERT_BODY = /* glsl */`
   float gD = distance(gRoot, uCentre), gD3 = distance(gRoot3, uCam);   // (the rings round the bubble's centre: a little ahead of the camera)
   // how much of the grass this ring grows here: fading in where the ring inside it fades out,
   // fading out at its own edge, thinning with distance, and with how small a tuft looks on screen
-  float keep = smoothstep(uRout, uRout * 0.7, gD);
-  if (uRin > 0.0) keep *= smoothstep(uRin * 0.7, uRin, gD);
+  float keep = smoothstep(uRout, uRout * 0.5, gD);
+  if (uRin > 0.0) keep *= smoothstep(uRin * 0.5, uRin, gD);   // (wide handovers between the rings: no band to see)
   keep *= clamp(pow(uThin / max(gD, 1.0), 1.1), 0.12, 1.0);
   keep *= smoothstep(0.6, 1.6, 0.18 * uPx * uDetail / max(gD3, 0.5));
   // only where grass grows (thinning out at its edge, never past halfway to the next dot)
   if (gm.x < 0.5 + 0.5 * r1.z) keep = 0.0;
   // each tuft fades in (through a fine dot pattern, at nearly its full height) as its share comes up,
   // rather than growing up out of the ground
-  float sz = clamp((keep - r1.w) * 5.0, 0.0, 1.0);
+  float sz = clamp((keep - r1.w) * 3.0, 0.0, 1.0);
   vShow = sz;
   // run over by a tyre? half torn out, half pressed down and crumpled
   float crushed = 0.0;
@@ -509,8 +509,9 @@ export class GrassField {
     this.far = far;
     // The rings: dense bent cards close by, then one or two rings of plain cards
     const s0 = 1 / Math.sqrt(density * 2.2);
-    // (the lush ring: about 24 m across, fully thick for the middle 17 m, three to four car lengths)
-    const rings = [{ s: s0, R: near * 1.5, segs: 2, wide: 1 }];
+    // (the lush ring: about 28 m across, fully thick for the middle 14 m, three car lengths, then
+    // handing over gently to the plain cards)
+    const rings = [{ s: s0, R: near * 1.75, segs: 2, wide: 1 }];
     if (far <= 60) rings.push({ s: s0 * 2, R: far, segs: 1, wide: 1.3 });
     else rings.push({ s: s0 * 2, R: Math.min(40, far * 0.4), segs: 1, wide: 1.3 }, { s: s0 * 5, R: far, segs: 1, wide: 1.8 });
     // Where grass grows, and the ground's height: a picture that follows the camera

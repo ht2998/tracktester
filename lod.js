@@ -21,7 +21,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 1;
+export const BUILD = 2;
 
 const ALL = new Set();
 let detail = 1;                 // 1 normal; lower brings the simpler shapes in sooner
@@ -62,7 +62,8 @@ export class LodInstances extends THREE.Object3D {
   constructor(material, count, levels, { cell = 30, fade = 0.5, behind = 120 } = {}) {
     super();
     this.isInstancedMesh = true;           // (so the hills lift it like one: see liftOntoGround)
-    this.count = count;
+    this.count = count;                    // (how many are in use: the builder may lower it)
+    this.cap = count;                      // (how many there's room for)
     this.cellSize = cell;
     this.fadeTime = fade;
     this.behind = behind;
@@ -99,7 +100,7 @@ export class LodInstances extends THREE.Object3D {
   getMatrixAt(i, m) { return m.fromArray(this.mats, i * 16); }
   setColorAt(i, c) {
     if (!this.cols) {
-      this.cols = new Float32Array(this.count * 3).fill(1);
+      this.cols = new Float32Array(this.cap * 3).fill(1);
       const self = this;
       this.instanceColor = { array: this.cols, set needsUpdate(v) { if (v) self.dirty = true; } };
       for (const l of this.levels) if (l.mesh) l.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
