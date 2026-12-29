@@ -21,11 +21,22 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 206;
+export const BUILD = 207;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 162, date: '29 Dec 2026', title: 'Woods, haze and undergrowth',
+    items: [
+      ['A tree belt', 'Trees, bushes and long grass packed all the way round from just behind the barriers, with saplings and bushes along the edge so the woods step down to the grass. Far-off trees are soft leafy clumps', 'new'],
+      ['Haze and sky', 'The sky is deeper blue overhead and pale and hazy at the horizon, with a glow round the sun; the distance fades into it, more so down in dips and valleys', 'new'],
+      ['Undergrowth', 'Long grass at the foot of barriers, walls and buildings, in patches off the mown strip and round trunks; ferns in the woods. All of it sways in the wind', 'new'],
+      ['Grass in the gaps', 'Grass now grows in the strip between the kerbs or track and a run-off or gravel trap, instead of a bare green band', 'fix'],
+      ['Walls on hills', 'Concrete walls lean with the slope, so they run smoothly up and down hills instead of stepping like a staircase', 'fix'],
+      ['No gore', 'Someone hit by a car or debris is knocked down or thrown, never torn apart, and there\'s no blood', 'new'],
+    ],
+  },
   {
     id: 161, date: '29 Dec 2026', title: 'No more hidden bumps',
     items: [
