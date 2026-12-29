@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -173,8 +173,17 @@ export class Sandbox {
       if (!this.open) return;
       if (this.me) {
         // (a person, unlocked: a click on the world locks the mouse again; on a phone, a drag looks round)
-        if (e.pointerType === 'mouse') { if (!this.captured) this.setCaptured(true); }
-        else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        if (e.pointerType === 'mouse') {
+          if (!this.captured) this.setCaptured(true);
+          else {
+            // (looking through the crosshair: right-click places there, left-click does the tool on what it's on)
+            const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            if (e.button === 2) { const g = this.groundHit(cx, cy); if (g) this.spawn(this.spawnKind, g); }
+            else if (e.button === 0 && this.tool !== 'spawn') { this.pointerDown({ clientX: cx, clientY: cy, pointerId: e.pointerId }); if (this.held) this.held.centre = true; }
+            else if (e.button === 0) { const g = this.groundHit(cx, cy); if (g) this.spawn(this.spawnKind, g); }
+          }
+          e.preventDefault();
+        } else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
         e.stopImmediatePropagation(); return;
       }
       // (free camera: a right-click places whatever's picked under "Place what", whatever the mouse is set to)
@@ -236,7 +245,7 @@ export class Sandbox {
   // everything that can be picked: [object, entity]
   pickables() {
     const out = [];
-    for (const p of this.ctx.Person.all) if (p.root.parent && p.root.visible) out.push([p.root, { kind: 'person', p }]);
+    for (const p of this.ctx.Person.all) if (p.root.parent && p.root.visible && p !== this.me) out.push([p.root, { kind: 'person', p }]);
     for (const q of this.props) out.push([q.mesh, { kind: 'prop', q }]);
     const pl = this.ctx.player(); if (pl?.obj) out.push([pl.obj, { kind: 'car', c: pl }]);
     for (const c of this.ctx.aiCars()) if (c.obj?.visible) out.push([c.obj, { kind: 'car', c }]);
@@ -366,6 +375,7 @@ export class Sandbox {
 
   // ---------------------------------------------------------------- being someone
   become(p) {
+    if (this.me && p !== this.me) { const keep = this.captured; this.leave(); if (keep) this.captured = false; }
     if (!this.people.includes(p)) {
       // (one of the game's own people has a job; you take over a copy standing where they are)
       p.root.getWorldPosition(_v);
@@ -452,6 +462,7 @@ export class Sandbox {
     // what the mouse is holding
     const h = this.held;
     if (h) {
+      if (h.centre) { const r = this.ctx.renderer.domElement.getBoundingClientRect(); h.sx = r.left + r.width / 2; h.sy = r.top + r.height / 2; }
       const t = this.holdTarget();
       h.vel.copy(t).sub(h.last).divideScalar(Math.max(dt, 1e-3)); h.last.copy(t);
       if (h.vel.length() > 40) h.vel.setLength(40);
