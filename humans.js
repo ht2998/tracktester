@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 51;
+export const BUILD = 52;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -167,6 +167,13 @@ function prepare(s) {
     coverArm: [Math.abs(J[idx.upperarm_l].x) + (Math.abs(J[idx.lowerarm_l].x) - Math.abs(J[idx.upperarm_l].x)) * 0.45, Math.abs(J[idx.upperarm_l].x) - 0.01],
     coverLeg: J[idx.calf_l].y + 0.13, waistY: J[idx.pelvis].y + 0.05,
     hipX: (() => { const P = A.l0_pos, Z = A.l0_z, wy = J[idx.pelvis].y + 0.05; let m = 0; for (let i = 0; i < Z.length; i++) if (Z[i] === 1 && Math.abs(P[i * 3 + 1] - wy) < 0.03) m = Math.max(m, Math.abs(P[i * 3])); return m || 0.16; })() + 0.03,
+    // (how thick his thighs really are, at the top and just above the knee: the trousers' legs are only ever kept
+    // off the leg itself, never pushed out wider than it, so the hips meet the pelvis as they should)
+    legR: (() => { const P = A.l0_pos, Z = A.l0_z, th = J[idx.thigh_l], kn = J[idx.calf_l], top = [], low = [];
+      for (let i = 0; i < Z.length; i++) { if (Z[i] !== 3 || P[i * 3] < 0) continue; const y = P[i * 3 + 1], d = Math.hypot(P[i * 3] - th.x, P[i * 3 + 2] - th.z);
+        if (y < th.y - 0.06 && y > th.y - 0.16) top.push(d); else if (y < kn.y + 0.16 && y > kn.y + 0.08) low.push(d); }
+      const q = (a) => { a.sort((x, y) => x - y); return a.length ? a[Math.floor(a.length * 0.6)] : 0.08; };
+      return [q(top), q(low)]; })(),
     creases: new THREE.Vector4(Math.abs(J[idx.lowerarm_l].x), J[idx.calf_l].y, J[idx.pelvis].y + 0.05, J[idx.foot_l].y), chestY: J[idx.spine_03].y,
   };
   for (const h of HAIR[s].concat(s === 'm' ? ['beard'] : [])) if (!SH['hair_' + h]) SH['hair_' + h] = geo(DATA['hair_' + h].A, '', true);
@@ -179,6 +186,7 @@ function prepare(s) {
       a.needsUpdate = true; g.computeBoundingSphere();
     }
     S.hipX *= narrow(J[idx.pelvis].y + 0.05);
+    S.legR[0] *= narrow(J[idx.thigh_l].y - 0.11); S.legR[1] *= narrow(J[idx.calf_l].y + 0.12);
   }
 }
 
@@ -973,7 +981,7 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
       const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x - ax, by = _b.y - ay, bz = _b.z - az, L2 = bx * bx + by * by + bz * bz || 1;
       for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
         const px = X[k] - ax, py = X[k + 1] - ay, pz = X[k + 2] - az, t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2));
-        const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, r = (0.1 - 0.025 * t) * (S === SH.f ? 0.87 : 1);
+        const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, r = S.legR[0] + (S.legR[1] - S.legR[0]) * t;
         if (d < r) { const f = (r - d) / d; X[k] += dx * f; X[k + 1] += dy * f; X[k + 2] += dz * f; } }
     }
   }
