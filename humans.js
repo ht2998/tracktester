@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 45;
+export const BUILD = 46;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -775,7 +775,9 @@ function pose(p) {
     // THE ANKLE AND TOES: walking, the heel lands with the toes up, the foot rolls flat, and pushes off from the
     // toes as the leg goes behind (running, landing more on the front of the foot); standing or sat, flat
     { const mv = p.moving || 0, rk = p.runK || 0, ph = (p.phase || 0) + (th === 'thR' ? Math.PI : 0), sn = Math.sin(ph);
-      const a = mv * (-(0.24 - 0.16 * rk) * Math.max(0, sn) + (0.36 + 0.1 * rk) * Math.max(0, -Math.sin(ph - 0.5)));
+      const aRun = mv * (-(0.24 - 0.16 * rk) * Math.max(0, sn) + (0.36 + 0.1 * rk) * Math.max(0, -Math.sin(ph - 0.5)));
+      // (walking: the foot as the walk itself sets it, heel strike to push-off; running: as it was)
+      const aWalk = th === 'thL' ? p.ankL : p.ankR, a = aWalk == null ? aRun : aRun * rk + aWalk;
       D[I[f]].copy(D[I[c]]).multiply(_qa.setFromAxisAngle(_X, a)); D[I[bl]].copy(D[I[f]]).multiply(_qa.setFromAxisAngle(_X, -a * 0.6)); }
   }
   // each bone: its turn, relative to its parent's

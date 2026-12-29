@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 45;
+export const BUILD = 46;
 
 import * as THREE from 'three';
 
@@ -145,6 +145,19 @@ const IDLE_BY = {
   fan: [...COMMON, ['FAN_PHONE', 4, 10], ['FAN_PHONE', 4, 10], ['FAN_FILM', 3, 6], ['FAN_DRINK', 2, 3.5], ['FAN_POINT', 1.5, 2.5]],
 };
 const IDLE_SEAT = [['SEAT_LEAN', 4, 9], ['SEAT_CLAP', 1.5, 3], ['SEAT_PHONE', 4, 10], ['SEAT_BACK', 4, 9], ['SEAT_FILM', 3, 6], ['SEAT_DRINK', 2, 3.5], ['SEAT_FAN', 2, 4]];
+// ONE LEG'S WALK, from its heel strike round to the next: [when, thigh forward (rad), knee bend (rad), ankle (toes up -)]
+const WALK = [
+  [0.00, 0.40, 0.05, -0.22],   // heel strike: leg reaching forward, near straight, toes up
+  [0.10, 0.36, 0.22, 0.0],     // the weight coming on: the knee gives a little, the foot flat
+  [0.30, 0.10, 0.10, 0.04],    // the body passing over it
+  [0.50, -0.17, 0.05, 0.08],   // trailing behind, near straight, still planted (the other foot just landed)
+  [0.60, -0.22, 0.35, 0.32],   // up onto the ball of the foot
+  [0.68, -0.12, 0.80, 0.38],   // pushing off the toes
+  [0.76, 0.12, 1.0, 0.05],     // the knee swinging the lower leg through
+  [0.87, 0.38, 0.45, -0.08],   // the shin hanging near straight down under the knee
+  [0.95, 0.42, 0.12, -0.2],    // reaching out to land
+  [1.00, 0.40, 0.05, -0.22],
+];
 const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'work', 'tilt', 'roll', 'lift', 'head', 'hipRoll'];
 
 const geoCache = {};
@@ -732,9 +745,22 @@ export class Person {
     this.elL.rotation.x = -(p.elL * (1 - free) + bend * free + (fast ? Math.max(0, -sw) * 0.4 : 0));
     this.elR.rotation.x = -(p.elR * (1 - free) + bend * free + (fast ? Math.max(0, sw) * 0.4 : 0));
     const legK = 1 - this.moving * (1 - air);
-    this.thL.rotation.x = -(p.thL * legK + sw); this.thR.rotation.x = -(p.thR * legK - sw);
-    this.knL.rotation.x = p.knL * legK + Math.max(0, -Math.sin(this.phase)) * (fast ? 1.4 : 0.9) * this.moving;
-    this.knR.rotation.x = p.knR * legK + Math.max(0, Math.sin(this.phase)) * (fast ? 1.4 : 0.9) * this.moving;
+    // WALKING, as people really walk (not a slowed-down run): the thigh does most of the moving. The leading leg
+    // lands near straight, heel first with the toes up; the knee gives a little as the weight comes on; the
+    // foot stays planted while the body passes over it, the leg trailing behind and straightening, until just
+    // after the other foot lands; then up onto the ball of the foot, a push off, and the knee swings the lower
+    // leg through, the shin hanging nearly straight down under the knee, reaching out just before it lands
+    const wk = this.moving * (1 - air), stride = Math.min(1.2, Math.max(0.6, speed / 1.4)) * (this.gait.knee || 1);
+    const W = (u) => {   // (one leg, u from 0 at its heel strike: thigh forward, knee bend, ankle (toes up -))
+      u = ((u % 1) + 1) % 1;
+      let i = 0; while (i < WALK.length - 2 && WALK[i + 1][0] <= u) i++;
+      const a = WALK[i], b = WALK[i + 1], t = (u - a[0]) / (b[0] - a[0]), e = t * t * (3 - 2 * t);
+      return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e];
+    };
+    const uL = (this.phase - Math.PI / 2) / (Math.PI * 2), wL = W(uL), wR = W(uL + 0.5);
+    this.thL.rotation.x = -(p.thL * legK + wL[0] * stride * wk); this.thR.rotation.x = -(p.thR * legK + wR[0] * stride * wk);
+    this.knL.rotation.x = p.knL * legK + wL[1] * wk; this.knR.rotation.x = p.knR * legK + wR[1] * wk;
+    this.ankL = wL[2] * wk * (1 - rk); this.ankR = wR[2] * wk * (1 - rk);     // (humans.js turns the feet by these)
     // RUNNING FLAT OUT is its own movement, not a bigger walk: the knee
     // driven high in front, the heel kicked up behind as the leg comes
     // through, a push off the toes; arms pumping hard and opposite, elbows
