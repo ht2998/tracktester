@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 14;
+export const BUILD = 15;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -490,13 +490,17 @@ export class Sandbox {
     // jumping: no walking; carried along by the run-up, posed for each part of it
     const j = this.jump;
     if (j.state) {
+      // (the run-up carried on through it: he keeps going, his stride with him, at the same pace; a running
+      // jump doesn't stop to crouch, and lands rolling straight on into the next stride)
+      const sp0 = Math.hypot(j.vx, j.vz), fast = sp0 > 4;
+      const carry = j.state === 'prep' ? (fast ? 1 : 0.5) : j.state === 'land' ? (fast ? 1 : 0.35) : 1, sp = sp0 * carry;
       p.queue.length = 0;
-      const carry = j.state === 'prep' ? 0.5 : j.state === 'land' ? 0.3 : 1;
-      p.x += j.vx * carry * dt; p.z += j.vz * carry * dt;
-      if (j.vx || j.vz) { let df = Math.atan2(j.vx, j.vz) - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * Math.min(1, dt * 8); }
+      if (sp > 0.2) { const ux = j.vx / sp0, uz = j.vz / sp0; p.queue.push(fast ? { go: [p.x + ux * 2, p.z + uz * 2], run: true } : { go: [p.x + ux * 2, p.z + uz * 2], v: sp }); p.gait.spd = fast ? sp / 4.6 : 1; }
+      p.airT = j.state === 'air' ? 1 : j.state === 'prep' && !fast ? 0.3 : 0;
       p.want = j.state === 'prep' ? 'SB_JPREP' : j.state === 'land' ? 'SB_JLAND' : j.v > 0.5 ? 'SB_JUP' : 'SB_JAIR';
       return;
     }
+    p.airT = 0;
     const W = this.wish(), fwd = W.fwd, side = W.side;
     // (the way the camera looks, flattened: forward and right)
     const fx = -Math.sin(this.look.yaw), fz = -Math.cos(this.look.yaw), rx = Math.cos(this.look.yaw), rz = -Math.sin(this.look.yaw);
@@ -524,7 +528,7 @@ export class Sandbox {
     if (j.state === 'prep') { j.t -= dt; if (j.t <= 0) { j.state = 'air'; j.v = this.crouch ? 3.2 : 4.2; } }
     else if (j.state === 'air') {
       j.v -= GRAV * dt; j.y += j.v * dt;
-      if (j.y <= 0) { j.y = 0; j.v = 0; j.state = 'land'; j.t = 0.22; }
+      if (j.y <= 0) { j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22; }
     } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
     p.root.position.y += j.y;
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;

@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 42;
+export const BUILD = 43;
 
 import * as THREE from 'three';
 
@@ -710,7 +710,10 @@ export class Person {
     // (longer strides, fewer of them: the same speed over the ground, the feet still not sliding)
     const walkRate = this.stagger ? 3 + speed * 2.5 : Math.min(6.8, 1.76 + speed * 2.72), runRate = Math.min(10.4, 4.8 + speed * 0.92);
     this.phase += dt * this.gait.cad * (walkRate + (runRate - walkRate) * rk) * (this.back ? -1 : 1);
-    const sw = Math.sin(this.phase) * this.moving * (0.53 + 0.47 * rk);
+    // (in the air on a jump: the stride carried on underneath, its swing tucked away, so it picks straight up on landing)
+    this.airK = (this.airK || 0) + ((this.airT || 0) - (this.airK || 0)) * Math.min(1, dt * 12);
+    const air = this.airK;
+    const sw = Math.sin(this.phase) * this.moving * (0.53 + 0.47 * rk) * (1 - air * 0.85);
     const p = this.p, carrying = this.held.length > 0;
     if (!speed) { this.panic = false; this.stagger = false; }
     const runLean = (this.panic ? 0.2 : 0.16) * rk + (this.stagger ? 0.25 : 0) * (1 - rk);
@@ -727,7 +730,7 @@ export class Person {
     this.shR.rotation.set(-(p.shR * (1 - free) + armSw - wob), 0, -p.outR * (1 - free) - 0.08 * free);
     this.elL.rotation.x = -(p.elL * (1 - free) + bend * free + (fast ? Math.max(0, -sw) * 0.4 : 0));
     this.elR.rotation.x = -(p.elR * (1 - free) + bend * free + (fast ? Math.max(0, sw) * 0.4 : 0));
-    const legK = 1 - this.moving;
+    const legK = 1 - this.moving * (1 - air);
     this.thL.rotation.x = -(p.thL * legK + sw); this.thR.rotation.x = -(p.thR * legK - sw);
     this.knL.rotation.x = p.knL * legK + Math.max(0, -Math.sin(this.phase)) * (fast ? 1.4 : 0.9) * this.moving;
     this.knR.rotation.x = p.knR * legK + Math.max(0, Math.sin(this.phase)) * (fast ? 1.4 : 0.9) * this.moving;
@@ -737,7 +740,7 @@ export class Person {
     // at a right angle, hands from the hip to the chin; up on the balls of
     // the feet with both off the ground between strides
     if (rk > 0.01 && !carrying) {
-      const M = this.moving * rk, ph = this.phase, G = this.gait;
+      const M = this.moving * rk * (1 - air), ph = this.phase, G = this.gait;
       const leg = (thigh, knee, f) => {
         thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.24 + 0.9 * G.knee * Math.sin(f)) * M;             // (a longer stride: forward to about 1.15, back to -0.65)
         knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.45 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
