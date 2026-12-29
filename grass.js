@@ -513,6 +513,7 @@ export class GrassField {
     this.isGrass = isGrass;
     this.groundY = groundY;
     this.far = far;
+    GrassField.last = this;            // (for testing in the browser)
     // The rings: dense bent cards close by, then one or two rings of plain cards
     const s0 = 1 / Math.sqrt(density * 2.2);
     // (the lush ring: about 28 m across, fully thick for the middle 14 m, three car lengths, then
