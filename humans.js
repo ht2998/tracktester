@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+export const BUILD = 35;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -837,8 +837,17 @@ export function updateHumans(camera, Person, quality = 1) {
     // far off: the bones moved every third frame (no one can tell)
     if (lod === 2 && (frame + (B.n = B.n || (Math.random() * 3) | 0)) % 3) continue;
     pose(p);
-    if (lod === 0) { clothes(p, dt); life(p, dt, now / 1000); vestCloth(p, dt); for (const m of B.shell) if (m.userData.sim) vestCloth(p, dt, m); }
-    if (lod <= 1 && B.hairU) hair(p, dt);
+    // THE BUBBLE for everything that moves on them: cloth, the vest, hair, the radio, wobble, creases, props:
+    // every frame within 10 m; every other frame (a double step) out to 26 m; none past that (the simpler bodies)
+    if (lod <= 1) {
+      const every = d < 10 ? 1 : 2;
+      B.acc = (B.acc || 0) + dt;
+      if (((frame + (B.n || 0)) % every) === 0) {
+        const step = Math.min(0.05, B.acc); B.acc = 0;
+        if (lod === 0) { clothes(p, step); life(p, step, now / 1000); vestCloth(p, step); for (const m of B.shell) if (m.userData.sim) vestCloth(p, step, m); }
+        if (B.hairU) hair(p, step);
+      }
+    }
   }
 }
 
