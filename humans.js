@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 7;
+export const BUILD = 8;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=4')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=5')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -32,12 +32,12 @@ async function bin(name) {
   for (const [k, [off, dt, shape]] of Object.entries(head.arrays)) A[k] = new T[dt](buf, base + off, shape.reduce((a, b) => a * b, 1));
   return { ...head, A };
 }
-const HAIR = { m: ['short', 'buzz', 'short', 'buzz'], f: ['long', 'buns', 'buzzf', 'long'] };
+const HAIR = { m: ['short', 'buzz', 'short'], f: ['long', 'buns', 'long'] };   // (women: long hair or buns; men: short or cropped)
 const HAIR_TEX = { short: 1, buzz: 1, beard: 1, buzzf: 1, long: 2, buns: 2 };
 export function loadHumans() {
   if (ready) return ready;
   ready = (async () => {
-    const names = ['body_m', 'body_f', 'hair_short', 'hair_buzz', 'hair_beard', 'hair_long', 'hair_buns', 'hair_buzzf'];
+    const names = ['body_m', 'body_f', 'hair_short', 'hair_buzz', 'hair_beard', 'hair_long', 'hair_buns', 'cap_m', 'cap_f'];
     const got = await Promise.all(names.map(bin));
     names.forEach((n, i) => { DATA[n] = got[i]; });
     for (const s of ['m', 'f']) prepare(s);
@@ -79,7 +79,8 @@ function prepare(s) {
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
   SH[s] = {
     D, J, idx, off,
-    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shell: geo(A, 'sh_', false),
+    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shell: geo(A, 'sh_', false), vestGeo: geo(A, 'vs_', false),
+    cap: geo(DATA['cap_' + s].A, '', false),
     eyes: geo(A, 'eyes_', true), brows: geo(A, 'brows_', false),
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
     // (where the clothes' vest sits, and the reflective bands, measured on this body)
@@ -126,8 +127,7 @@ function bodyMaterial(s, lod, look) {
         // (no collar: the clothes lie flat against the neck, easing out over the shoulders and chest)
         if (aZone > 0.5 && aZone < 1.5) puff *= smoothstep(uNeckY + 0.01, uNeckY - 0.13, position.y);
         // (the hi-vis vest: its own layer, worn over the overalls; far off it's just painted on)
-        if (uLayer > 1.5) puff += 0.013;
-        else if (uLayer < 0.5 && uUnder < 0.5 && aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.008;
+        if (uLayer < 0.5 && uUnder < 0.5 && aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.008;
         transformed += normal * puff;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH_FS)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -214,7 +214,7 @@ export function dress(p) {
   // the hi-vis vest, over the overalls: its own piece (the clothes' chest and back, between its hem and its neck)
   let vest = null;
   if (look.vest) {
-    vest = new THREE.SkinnedMesh(vestGeo(S), bodyMaterial(s, 'vest', look));
+    vest = new THREE.SkinnedMesh(S.vestGeo, bodyMaterial(s, 'vest', look));
     vest.bind(skel, new THREE.Matrix4()); vest.castShadow = true; vest.frustumCulled = false; vest.visible = false;
     rig.add(vest);
   }
@@ -226,7 +226,7 @@ export function dress(p) {
     const brows = new THREE.Mesh(S.brows, new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.8), roughness: 0.9 })); head.add(brows); onHead.push(brows);
   }
   if (!look.helmet) {
-    const style = look.cap ? (s === 'm' ? 'buzz' : 'buzzf') : pick(HAIR[s]);     // (a cap only over cropped hair: nothing pokes through it)
+    const style = look.cap ? (s === 'm' ? pick(['buzz', 'short']) : 'long') : pick(HAIR[s]);     // (the cap is shaped over these: nothing pokes through it)
     const hm = new THREE.Mesh(SH['hair_' + style], hairMat(style, hairCol)); head.add(hm); onHead.push(hm);
     if (s === 'm' && Math.random() < 0.25) { const b = new THREE.Mesh(SH.hair_beard, hairMat('beard', hairCol)); head.add(b); onHead.push(b); }
     if (look.cap) { const c = capMesh(s, mats.cap?.color || (Math.random() < 0.5 ? new THREE.Color(0xff7a12) : new THREE.Color(0x1d1f24))); head.add(c); onHead.push(c); }
@@ -235,18 +235,6 @@ export function dress(p) {
   // the old head's helmet goes on the new head, where the old head was
   if (look.helmet) p.root.traverse((o) => { if (o.isMesh && keep.has(o.material)) o.layers.enableAll(); });
   p.body = { s, S, bones, rig, skel, meshes, shell, vest, onHead, old, lod: -1, n: 0 };
-}
-// the vest's shape: the clothes' triangles round the chest and back (with a little spare; the shader cuts the exact edge)
-function vestGeo(S) {
-  if (S.vestGeo) return S.vestGeo;
-  const g = S.shell, P = g.attributes.position.array, Z = g.attributes.aZone.array, I = g.index.array, keep = [];
-  for (let t = 0; t < I.length; t += 3) {
-    let ok = true;
-    for (let k = 0; k < 3; k++) { const v = I[t + k], y = P[v * 3 + 1]; if (Z[v] !== 1 || y < S.vest[0] - 0.05 || y > S.vest[1] + 0.05) { ok = false; break; } }
-    if (ok) keep.push(I[t], I[t + 1], I[t + 2]);
-  }
-  const v = g.clone(); v.setIndex(keep);
-  return (S.vestGeo = v);
 }
 let _eye = null;
 function eyeMat() { return _eye || (_eye = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), roughness: 0.25 })); }
@@ -257,16 +245,9 @@ function hairMat(style, col) {
 }
 const _caps = {};
 function capMesh(s, col) {
+  // (shaped offline over this body's head and the hair worn under it: see people/cap_*.bin)
   const k = s + col.getHexString();
-  let g = _caps['g' + s];
-  if (!g) {
-    // a crown over the top of the head and a brim out the front (sized to each body's head)
-    const r = s === 'm' ? 0.112 : 0.104, up = s === 'm' ? 0.105 : 0.095;
-    const crown = new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, 1.25).scale(0.96, 0.82, 1.06).translate(0, up, 0.005);
-    const brim = new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.01, 16, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95).translate(0, up + 0.02, r * 0.62);
-    g = _caps['g' + s] = mergeTwo(crown, brim);
-  }
-  return new THREE.Mesh(g, _caps[k] || (_caps[k] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 })));
+  return new THREE.Mesh(SH[s].cap, _caps[k] || (_caps[k] = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8, side: THREE.DoubleSide })));
 }
 function mergeTwo(a, b) {
   const g = new THREE.BufferGeometry(), pa = a.attributes.position, pb = b.attributes.position;
