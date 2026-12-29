@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 12;
+export const BUILD = 13;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -966,7 +966,9 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         while (taken.has(r * 1000 + j) && tries++ < 20) j = Math.floor(Math.random() * Math.floor((len - 0.6) / 0.5));
         if (taken.has(r * 1000 + j)) continue; taken.add(r * 1000 + j);
         const x = -len / 2 + 0.55 + j * 0.5;
-        seats.push({ x, y: 0.07 + r * 0.45, z: -r * 0.85 + 0.12, ph: Math.random() * 6, s: Math.random() < 0.4 ? 'f' : 'm', live: null });
+        // (each a little different: height and build; about one in five a teenager, smaller and slimmer)
+        const teen = Math.random() < 0.2, tall = teen ? 0.86 + Math.random() * 0.06 : 0.95 + Math.random() * 0.1, wide = teen ? 0.91 + Math.random() * 0.05 : 0.94 + Math.random() * 0.13;
+        seats.push({ x, y: 0.07 + r * 0.45, z: -r * 0.85 + 0.12, ph: Math.random() * 6, s: Math.random() < 0.4 ? 'f' : 'm', live: null, tall, wide });
       }
       group.add(g);
       const C = { g, seats, cheer: 0, x: spot.x, z: spot.z, meshes: null };
@@ -1009,7 +1011,7 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       const mesh = C.meshes[q.s]; if (!mesh) continue;
       if (q.live) { mesh.setMatrixAt(q.k, zero); continue; }   // (a real person sat there now)
       const up = cheer * (0.25 + 0.2 * Math.max(0, Math.sin(t * 9 + q.ph)));
-      mesh.setMatrixAt(q.k, mm2.compose(p2.set(q.x, q.y + up, q.z), q2, s2));
+      mesh.setMatrixAt(q.k, mm2.compose(p2.set(q.x, q.y + up, q.z), q2, s2.set(q.wide || 1, q.tall || 1, q.wide || 1)));
     }
     for (const m of Object.values(C.meshes)) m.instanceMatrix.needsUpdate = true;
   }

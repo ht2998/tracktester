@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 41;
+export const BUILD = 42;
 
 import * as THREE from 'three';
 
@@ -111,8 +111,40 @@ Object.assign(POSES, {
   // up on their feet as a car comes by: arms up, cheering
   CHEER: { rate: 6, shL: 2.7, shR: 2.6, elL: 0.35, elR: 0.45, outL: 0.35, outR: 0.3, work: 0.5, head: -0.2 },
 });
-const IDLE = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2.5], ['IDLE_SCRATCH', 1.5, 2.5], ['IDLE_STRETCH', 2, 3]];
-const IDLE_SEAT = [['SEAT_LEAN', 4, 9], ['SEAT_CLAP', 1.5, 3], ['SEAT_PHONE', 4, 10], ['SEAT_BACK', 4, 9]];
+// MORE THINGS PEOPLE DO WAITING: hands in pockets, a neck roll or shrug, tapping a foot, rubbing their hands,
+// wiping their brow; marshals on the radio (talking into it, fiddling with it at the hip) and shading their eyes
+// to look down the track; pit crew hands on knees, ready, or at their gloves and helmet strap; spectators on
+// their phones (looking, filming), drinking, pointing things out; medics pulling their gloves on
+Object.assign(POSES, {
+  IDLE_POCKETS: { rate: 3, shL: -0.15, shR: -0.15, outL: 0.18, outR: 0.18, elL: 0.55, elR: 0.55 },
+  IDLE_NECK: { rate: 3 }, IDLE_FOOT: { rate: 3, thR: 0.05 },
+  IDLE_HANDS: { rate: 4, shL: 0.75, shR: 0.75, elL: 1.6, elR: 1.6, outL: -0.42, outR: -0.42, work: 0.5 },
+  IDLE_BROW: { rate: 4, shR: 2.3, elR: 2.4, outR: -0.2, head: 0.1, work: 0.2 },
+  MAR_RADIO_TALK: { rate: 5, shR: 1.5, elR: 2.35, outR: -0.25, head: 0.05 },
+  MAR_RADIO_FIDDLE: { rate: 4, shR: 0.15, elR: 1.2, outR: 0.12, head: 0.45, work: 0.25 },
+  MAR_SHADE: { rate: 4, shR: 2.2, elR: 2.2, outR: 0.1, head: -0.1 },
+  CREW_KNEES: { rate: 4, lean: 0.6, drop: 0.12, thL: 0.35, thR: 0.35, knL: 0.5, knR: 0.5, shL: 0.9, shR: 0.9, elL: 0.3, elR: 0.3, outL: -0.1, outR: -0.1 },
+  CREW_GLOVES: { rate: 4, shL: 0.8, shR: 0.85, elL: 1.5, elR: 1.5, outL: -0.4, outR: -0.35, work: 0.4, head: 0.4 },
+  CREW_STRAP: { rate: 4, shL: 2.0, shR: 2.0, elL: 2.3, elR: 2.3, outL: 0.15, outR: 0.15, head: -0.25 },
+  MED_GLOVES: { rate: 4, shL: 0.8, shR: 0.85, elL: 1.5, elR: 1.5, outL: -0.4, outR: -0.35, work: 0.4, head: 0.4 },
+  FAN_PHONE: { rate: 4, shL: 0.9, shR: 0.85, elL: 1.8, elR: 1.85, outL: -0.3, outR: -0.25, head: 0.4 },
+  FAN_FILM: { rate: 4, shR: 1.55, elR: 0.7, outR: -0.1, shL: 0.3, elL: 0.4 },
+  FAN_DRINK: { rate: 4, shR: 1.4, elR: 2.4, outR: -0.2, head: -0.35 },
+  FAN_POINT: { rate: 5, shR: 1.45, elR: 0.1, outR: 0.15 },
+  SEAT_FILM: { rate: 4, drop: 0.5, lean: 0.1, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shR: 1.55, elR: 0.7, outR: -0.1, shL: 0.35, elL: 0.9 },
+  SEAT_DRINK: { rate: 4, drop: 0.5, lean: 0.05, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shR: 1.4, elR: 2.4, outR: -0.2, head: -0.35, shL: 0.35, elL: 0.9 },
+  SEAT_FAN: { rate: 4, drop: 0.5, lean: 0.05, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shR: 1.6, elR: 2.2, outR: -0.1, work: 0.8, shL: 0.35, elL: 0.9 },
+});
+const COMMON = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2.5], ['IDLE_SCRATCH', 1.5, 2.5], ['IDLE_STRETCH', 2, 3],
+  ['IDLE_POCKETS', 5, 10], ['IDLE_NECK', 2, 3], ['IDLE_FOOT', 2, 4], ['IDLE_HANDS', 1.5, 3], ['IDLE_BROW', 1.2, 2]];
+const IDLE = COMMON;
+const IDLE_BY = {
+  marshal: [...COMMON, ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_FIDDLE', 2, 4], ['MAR_SHADE', 2, 4]],
+  crew: [...COMMON, ['CREW_KNEES', 4, 8], ['CREW_GLOVES', 2, 3], ['CREW_STRAP', 1.5, 2.5]],
+  medic: [...COMMON, ['MED_GLOVES', 2, 3]],
+  fan: [...COMMON, ['FAN_PHONE', 4, 10], ['FAN_PHONE', 4, 10], ['FAN_FILM', 3, 6], ['FAN_DRINK', 2, 3.5], ['FAN_POINT', 1.5, 2.5]],
+};
+const IDLE_SEAT = [['SEAT_LEAN', 4, 9], ['SEAT_CLAP', 1.5, 3], ['SEAT_PHONE', 4, 10], ['SEAT_BACK', 4, 9], ['SEAT_FILM', 3, 6], ['SEAT_DRINK', 2, 3.5], ['SEAT_FAN', 2, 4]];
 const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'work', 'tilt', 'roll', 'lift', 'head', 'hipRoll'];
 
 const geoCache = {};
@@ -637,9 +669,9 @@ export class Person {
     if (!idle) { this.idleAct = null; this.idleT = Math.max(this.idleT || 0, 2 + Math.random() * 4); }
     else if ((this.idleT = (this.idleT ?? 4) - dt) <= 0) {
       if (this.idleAct) { this.idleAct = null; this.idleT = 3 + Math.random() * 8; }
-      else { const L = this.want === 'SEAT' ? IDLE_SEAT : IDLE, [a, lo, hi] = L[Math.floor(Math.random() * L.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
+      else { const L = this.want === 'SEAT' ? IDLE_SEAT : IDLE_BY[this.mats?.look] || IDLE, [a, lo, hi] = L[Math.floor(Math.random() * L.length)]; this.idleAct = a; this.idleT = lo + Math.random() * (hi - lo); }
     }
-    if (idle && this.idleAct && !this.idleAct.startsWith(this.want === 'SEAT' ? 'SEAT_' : 'IDLE_')) this.idleAct = null;
+    if (idle && this.idleAct && (this.want === 'SEAT') !== this.idleAct.startsWith('SEAT_')) this.idleAct = null;
     // REACTING TO THE CARS as anyone would: (anyone not busy) the head turns to follow one coming past; one
     // flashing by close and fast makes them start; standing right by its path, they step back out of it
     const car = Person.car;
@@ -761,7 +793,8 @@ export class Person {
       const E = this.easeK;
       if (!this.restLeg || (this.restT -= dt) <= 0) { this.restLeg = this.restLeg === 1 ? -1 : 1; this.restT = 5 + Math.random() * 9; }
       this.restS = (this.restS ?? 0) + (this.restLeg - (this.restS ?? 0)) * Math.min(1, dt * 1.2);   // (the shift itself, slow)
-      const L = this.restS, sway = Math.sin(this.t * 0.45 + this.phase) * 0.006;
+      const L = this.restS, sway = Math.sin(this.t * 0.45 + this.phase) * 0.012 + Math.sin(this.t * 0.23 + 1.7) * 0.006;
+      this.torso.rotation.z += Math.sin(this.t * 0.37 + 0.6) * 0.015 * E; this.torso.rotation.x += Math.sin(this.t * 0.29) * 0.01 * E;
       this.hips.position.x = this.hips.position.x * (1 - E) + (L * 0.022 + sway) * E;
       this.swayZ = (this.swayZ || 0) * (1 - E) - L * 0.05 * E;
       this.torso.rotation.z += L * 0.035 * E;
@@ -770,6 +803,10 @@ export class Person {
       this.elL.rotation.x -= 0.16 * E; this.elR.rotation.x -= 0.18 * E;
       this.shL.rotation.z += 0.04 * E; this.shR.rotation.z -= 0.04 * E;
     }
+    // (the idle moves that move: a slow neck roll then a shrug; a tapping foot)
+    if (this.idleAct === 'IDLE_NECK') { const tt = this.t * 1.4; this._neckZ = Math.sin(tt) * 0.28; this._neckX = Math.cos(tt) * 0.12; this.shL.rotation.z += Math.max(0, Math.sin(tt * 0.5)) * 0.15; this.shR.rotation.z -= Math.max(0, Math.sin(tt * 0.5)) * 0.15; }
+    else { this._neckZ = (this._neckZ || 0) * 0.9; this._neckX = (this._neckX || 0) * 0.9; }
+    if (this.idleAct === 'IDLE_FOOT') { const tap = Math.max(0, Math.sin(this.t * 7)); this.knR.rotation.x += tap * 0.22; this.thR.rotation.x -= tap * 0.08; }
     // HURT: how an injury shows as he moves. limp: the bad leg kept stiff
     // and the body dipping and rolling onto it each time it takes his
     // weight; arm: held across his chest by the other hand; neck: a hand
@@ -836,7 +873,8 @@ export class Person {
     this.eyeY = Math.max(-0.35, Math.min(0.35, hy - this.head.rotation.y));
     this.eyeP = (this.lookP || 0) * 0.6;
     const S2 = this.stagK || 0;
-    this.head.rotation.set((p.head || 0) + (this.lookAt ? 0 : (this.lookP || 0) * 0.5) - (fast ? 0.12 : 0) * this.moving - (0.35 + 0.15 * Math.sin(this.t * 1.7)) * S2, this.head.rotation.y + (hy - this.head.rotation.y) * Math.min(1, dt * headRate), Math.sin(this.t * 1.3) * 0.2 * S2);
+    this.head.rotation.set((p.head || 0) + (this.lookAt ? 0 : (this.lookP || 0) * 0.5) - (fast ? 0.12 : 0) * this.moving - (0.35 + 0.15 * Math.sin(this.t * 1.7)) * S2, this.head.rotation.y + (hy - this.head.rotation.y) * Math.min(1, dt * headRate), Math.sin(this.t * 1.3) * 0.2 * S2 + (this._neckZ || 0));
+    this.head.rotation.x += this._neckX || 0;
   }
 }
 
