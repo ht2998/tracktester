@@ -334,6 +334,7 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   const GW = Math.ceil(maxX - minX), GH = Math.ceil(maxZ - minZ);
   const terrain = buildTerrain(line, minX, maxX, minZ, maxZ, isMobile ? 6 : 4);
   TERRAIN = terrain; DEBUG_TRACK.line = line; DEBUG_TRACK.terrain = terrain;
+  DEBUG_TRACK.surface = (x, z) => surface(x, z);   // (for testing in the browser)
   // THE ROAD SMOOTHED: its height along the lap (as driven: the ground, or on a bridge the deck
   // eased in) evened out over about 20 m, and the ground under it moved to match, twice over, so
   // there are no lumps where two bits of track meet in the ground (as under the bridge) or
