@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -568,7 +568,8 @@ export class Sandbox {
     }
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     this.markHome(p);
-    this.me = p; p.queue.length = 0; p.want = 'STAND';
+    if (this.me) this.me.isMe = false;
+    this.me = p; p.isMe = true; p.queue.length = 0; p.want = 'STAND';
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
     document.body.classList.add('sb-person');
@@ -614,7 +615,7 @@ export class Sandbox {
   }
   leave() {
     const p = this.me; this.me = null;
-    if (p) { p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
+    if (p) { p.isMe = false; p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
     document.body.classList.remove('sb-person');

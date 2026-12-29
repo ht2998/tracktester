@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 48;
+export const BUILD = 49;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -26,7 +26,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=13')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=14')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -149,7 +149,7 @@ function prepare(s) {
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
   SH[s] = {
     D, J, idx, off,
-    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shirt: geo(A, 'sh_', false), pants: geo(A, 'pt_', false), tee: geo(A, 'tee_', false), singlet: geo(A, 'sg_', false), shorts: geo(A, 'sr_', false), skirtGeo: geo(A, 'sk_', false), vestGeo: geo(A, 'vs_', false),
+    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], lodH: A.lh_pos ? geo(A, 'lh_', false) : null, shirt: geo(A, 'sh_', false), pants: geo(A, 'pt_', false), tee: geo(A, 'tee_', false), singlet: geo(A, 'sg_', false), shorts: geo(A, 'sr_', false), skirtGeo: geo(A, 'sk_', false), vestGeo: geo(A, 'vs_', false),
     cap: geo(DATA['cap_' + s].A, '', false),
     // ("Shoe" by abdullahyeahyea, CC-BY 4.0: sole and upper, cut down, fitted to this foot; the right one its mirror image)
     shoes: ['sole_', 'upper_'].map((k) => { const L = geo(DATA['shoe_' + s].A, k, false), R = L.clone();
@@ -173,7 +173,7 @@ function prepare(s) {
   // (the pelvis and thighs taken in: the body and every garment the same, so the clothes still fit as they did)
   if (narrow) {
     const S = SH.f, done = new Set();
-    for (const g of [...S.lods, S.shirt, S.pants, S.tee, S.singlet, S.shorts, S.skirtGeo, S.vestGeo]) {
+    for (const g of [...S.lods, S.lodH, S.shirt, S.pants, S.tee, S.singlet, S.shorts, S.skirtGeo, S.vestGeo]) {
       const a = g?.attributes.position; if (!a || done.has(a.array)) continue; done.add(a.array);
       for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * narrow(a.getY(i)));
       a.needsUpdate = true; g.computeBoundingSphere();
@@ -555,8 +555,11 @@ export function dress(p) {
   bones.forEach((b, i) => { b.position.copy(S.off[i]); const par = S.D.parents[i]; if (par >= 0) bones[par].add(b); });
   const rig = new THREE.Group(); rig.add(bones[0]); p.root.add(rig);
   const skel = new THREE.Skeleton(bones, S.inv.map((m) => m.clone()));
+  // (a spectator close up: half the full body's triangles, unless you become them; skin a plain colour then)
+  const half = look.look === 'fan' && S.lodH;
   const meshes = S.lods.map((g, lod) => {
-    const m = new THREE.SkinnedMesh(g, bodyMaterial(s, lod, look));
+    const m = new THREE.SkinnedMesh(lod === 0 && half ? S.lodH : g, bodyMaterial(s, lod, look));
+    if (lod === 0 && half) m.material.userData.u.uTex.value = 0;
     m.bind(skel, new THREE.Matrix4()); m.castShadow = lod < 2; m.receiveShadow = lod === 0; m.frustumCulled = false; m.visible = false;
     rig.add(m); return m;
   });
@@ -630,7 +633,7 @@ export function dress(p) {
   // their own colours (one thing to draw instead of a dozen). Close up the separate, finer pieces are used instead
   const acc = accPiece(S, skel, [...feet.map((m) => [m, m.userData.bone]), ...onHead.filter((m) => m.userData.col).map((m) => [m, S.idx.Head])]);
   rig.add(acc);
-  const bodyObj = { acc, feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
+  const bodyObj = { half, acc, feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
   p.body = bodyObj;
   if (look.look === 'marshal') addRadio(p);
@@ -1049,6 +1052,8 @@ export function updateHumans(camera, Person, quality = 1) {
       for (const m of B.meshes) m.material.userData.u.uShoes.value = lod <= 1 ? 1 : 0;
       B.lod = lod;
     }
+    // (a spectator you've become: the full body; anyone else's, half)
+    if (B.half) { const full = !!p.isMe, m0 = B.meshes[0]; if ((m0.geometry === B.S.lods[0]) !== full) { m0.geometry = full ? B.S.lods[0] : B.S.lodH; m0.material.userData.u.uTex.value = full ? 1 : 0; } }
     if (lod < 0) continue;
     // far off: the bones moved every third frame (no one can tell)
     if (lod === 2 && (frame + (B.n = B.n || (Math.random() * 3) | 0)) % 3) continue;
