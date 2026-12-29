@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 30;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -880,26 +880,26 @@ export function addRadio(p) {
   // (the clip: on the belt, at the right hip, just outside the overalls; in the hips' own frame)
   B.radio = { mesh, clip: new THREE.Vector3(-(S.hipX + 0.035), S.waistY - S.J[0].y, S.J[0].z + 0.02), bob: null, prev: null };
 }
-const _rp = new THREE.Vector3(), _rq = new THREE.Quaternion(), _rx = new THREE.Vector3(), _ry = new THREE.Vector3(), _rz = new THREE.Vector3(), _rm = new THREE.Matrix4();
+const _wp = new THREE.Vector3(), _wq = new THREE.Quaternion(), _wx = new THREE.Vector3(), _wy = new THREE.Vector3(), _wz = new THREE.Vector3(), _wm = new THREE.Matrix4();
 function radioSwing(p, dt) {
   const R = p.body.radio, m = R.mesh, par = m.parent; if (!par) return;
   // where the clip is now (the clothes' hip bone, into the space the radio's drawn in)
   const hb = p.body.cloth[0]; hb.updateWorldMatrix(true, false);
-  _rp.copy(R.clip).applyMatrix4(hb.matrixWorld); par.worldToLocal(_rp);
-  hb.getWorldQuaternion(_rq);
-  const out = _rx.set(-1, 0, 0).applyQuaternion(_rq);          // (outwards from his right hip)
-  if (!R.bob) { R.bob = _rp.clone().add(new THREE.Vector3(0, -0.07, 0)); R.prev = R.bob.clone(); }
+  _wp.copy(R.clip).applyMatrix4(hb.matrixWorld); par.worldToLocal(_wp);
+  hb.getWorldQuaternion(_wq);
+  const out = _wx.set(-1, 0, 0).applyQuaternion(_wq);          // (outwards from his right hip)
+  if (!R.bob) { R.bob = _wp.clone().add(new THREE.Vector3(0, -0.07, 0)); R.prev = R.bob.clone(); }
   const h = Math.min(dt, 1 / 30), L = 0.07;
   // swinging on: its own momentum, its weight, the air
-  airAt(_rp.x, _rp.y, _rp.z, _air);
-  const v = _ry.copy(R.bob).sub(R.prev).multiplyScalar(0.96);
+  airAt(_wp.x, _wp.y, _wp.z, _air);
+  const v = _wy.copy(R.bob).sub(R.prev).multiplyScalar(0.96);
   R.prev.copy(R.bob);
-  R.bob.add(v).add(_rz.set((_air.x + windX) * 0.02 * h, -9.81 * h * h, (_air.z + windZ) * 0.02 * h));
+  R.bob.add(v).add(_wz.set((_air.x + windX) * 0.02 * h, -9.81 * h * h, (_air.z + windZ) * 0.02 * h));
   // on its hinge: always its length from the clip, and never into his hip
-  _ry.copy(R.bob).sub(_rp); const into = _ry.dot(out); if (into < 0.004) _ry.addScaledVector(out, 0.004 - into);
-  _ry.setLength(L); R.bob.copy(_rp).add(_ry);
+  _wy.copy(R.bob).sub(_wp); const into = _wy.dot(out); if (into < 0.004) _wy.addScaledVector(out, 0.004 - into);
+  _wy.setLength(L); R.bob.copy(_wp).add(_wy);
   // the block hangs along clip -> bob, its face turned out from the hip
-  _ry.multiplyScalar(-1 / L);
-  _rz.copy(out).addScaledVector(_ry, -out.dot(_ry)).normalize(); _rx.crossVectors(_ry, _rz);
-  m.quaternion.setFromRotationMatrix(_rm.makeBasis(_rx, _ry, _rz)); m.position.copy(_rp);
+  _wy.multiplyScalar(-1 / L);
+  _wz.copy(out).addScaledVector(_wy, -out.dot(_wy)).normalize(); _wx.crossVectors(_wy, _wz);
+  m.quaternion.setFromRotationMatrix(_wm.makeBasis(_wx, _wy, _wz)); m.position.copy(_wp);
 }
