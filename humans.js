@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+export const BUILD = 21;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -601,6 +601,9 @@ function vestCloth(p, dt) {
     if (R[k + 1] > pin) { X[k] = P[k] = T[k]; X[k + 1] = P[k + 1] = T[k + 1]; X[k + 2] = P[k + 2] = T[k + 2]; continue; }    // (held on the shoulders)
     for (let c = 0; c < 3; c++) { const x = X[k + c], vel = (x - P[k + c]) * 0.95; P[k + c] = x; X[k + c] = x + vel + (c === 1 ? gy : 0); }
   }
+  // (a fitted vest: drawn back to the body's shape each step, so it follows it and only sways a little)
+  for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
+    X[k] += (T[k] - X[k]) * 0.18; X[k + 1] += (T[k + 1] - X[k + 1]) * 0.18; X[k + 2] += (T[k + 2] - X[k + 2]) * 0.18; }
   const E = vestEdges(S);
   for (let it = 0; it < 4; it++) {
     // keeping its shape
@@ -619,7 +622,7 @@ function vestCloth(p, dt) {
       const into = dx * N[k] + dy * N[k + 1] + dz * N[k + 2];
       if (into < 0) { X[k] -= N[k] * into; X[k + 1] -= N[k + 1] * into; X[k + 2] -= N[k + 2] * into; dx = X[k] - T[k]; dy = X[k + 1] - T[k + 1]; dz = X[k + 2] - T[k + 2]; }
       const far = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (far > 0.07) { const s = 0.07 / far; X[k] = T[k] + dx * s; X[k + 1] = T[k + 1] + dy * s; X[k + 2] = T[k + 2] + dz * s; }
+      if (far > 0.025) { const s = 0.025 / far; X[k] = T[k] + dx * s; X[k + 1] = T[k + 1] + dy * s; X[k + 2] = T[k + 2] + dz * s; }
     }
   }
   g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true;
