@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 25;
+export const BUILD = 26;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -37,11 +37,12 @@ const HAIR_TEX = { short: 1, buzz: 1, beard: 1, buzzf: 1, long: 2, buns: 2 };
 export function loadHumans() {
   if (ready) return ready;
   ready = (async () => {
-    const names = ['body_m', 'body_f', 'hair_short', 'hair_buzz', 'hair_beard', 'hair_long', 'hair_buns', 'cap_m', 'cap_f'];
+    const names = ['body_m', 'body_f', 'hair_short', 'hair_buzz', 'hair_beard', 'hair_long', 'hair_buns', 'cap_m', 'cap_f', 'shoe_m', 'shoe_f'];
     const got = await Promise.all(names.map(bin));
     names.forEach((n, i) => { DATA[n] = got[i]; });
     for (const s of ['m', 'f']) prepare(s);
     await loadHelmet().catch(() => null);
+    HELMET_TRIED = true;      // (nobody dressed till the helmet's in: a crewman dressed before it would have had no head)
     return true;
   })();
   return ready;
@@ -49,7 +50,7 @@ export function loadHumans() {
 
 // THE PIT CREW'S HELMET: the drivers' full racing helmet (helmet.bin, also used in the cars), its shell,
 // visor and dark trim, sized to a real helmet and put on in place of the head
-let HELMET = null;
+let HELMET = null, HELMET_TRIED = false;
 async function loadHelmet() {
   const buf = await (await fetch(new URL('./helmet.bin', import.meta.url).href)).arrayBuffer();
   const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
@@ -123,6 +124,13 @@ function prepare(s) {
     D, J, idx, off,
     lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shirt: geo(A, 'sh_', false), pants: geo(A, 'pt_', false), tee: geo(A, 'tee_', false), singlet: geo(A, 'sg_', false), shorts: geo(A, 'sr_', false), skirtGeo: geo(A, 'sk_', false), vestGeo: geo(A, 'vs_', false),
     cap: geo(DATA['cap_' + s].A, '', false),
+    // ("Shoe" by abdullahyeahyea, CC-BY 4.0: sole and upper, cut down, fitted to this foot; the right one its mirror image)
+    shoes: ['sole_', 'upper_'].map((k) => { const L = geo(DATA['shoe_' + s].A, k, false), R = L.clone();
+      const P = R.attributes.position.array.slice(), N = R.attributes.normal.array.slice();
+      for (let i = 0; i < P.length; i += 3) { P[i] = -P[i]; N[i] = -N[i]; }
+      R.setAttribute('position', new THREE.BufferAttribute(P, 3)); R.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
+      const I = R.index.array.slice(); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } R.setIndex(new THREE.BufferAttribute(I, 1));
+      return [L, R]; }),
     eyes: geo(A, 'eyes_', true), brows: geo(A, 'brows_', false),
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
     // (where the clothes' vest sits, and the reflective bands, measured on this body)
@@ -140,13 +148,20 @@ function prepare(s) {
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
 attribute float aZone; attribute float aPuff; attribute float aSoft; attribute float aEdge; uniform vec3 uSoft; uniform float uBreath; varying float vEdge; attribute vec3 aRest; uniform float uDyn;
-uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer; uniform vec2 uCover;
+uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder; uniform float uLayer; uniform vec2 uCover; uniform float uShoes;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;`;
 const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex; uniform float uLayer; uniform float uUnder; uniform vec3 uSkinTint; varying float vEdge; uniform vec2 uCover;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX; varying vec3 vRestP; varying vec3 vRestN;
 uniform float uPiece; uniform vec4 uCrease; uniform float uChestY; uniform sampler2D uDecal; uniform float uDecalKind; uniform vec3 uAccent;
 float clothK = 0.0; int zoneG = 0;
+uniform sampler2D uFabric;
+// the cloth's weave (a herringbone wool), laid on from three sides by the cloth's resting shape; a tile every 40 cm
+vec2 fabricAt(vec3 p, vec3 n) {
+  vec3 w = abs(n); w /= (w.x + w.y + w.z + 1e-4);
+  vec2 a = texture2D(uFabric, p.zy * 2.5).rg, b = texture2D(uFabric, p.xz * 2.5).rg, c = texture2D(uFabric, p.xy * 2.5).rg;
+  return a * w.x + b * w.y + c * w.z;
+}
 // creases and bunching, as a height over the cloth (in its resting shape): rings at the inside of the elbows and
 // knees, round the waist, folds piling up at the ankles over the boots, and soft long folds everywhere
 float creaseH(vec3 p, int z) {
@@ -163,7 +178,7 @@ function bodyMaterial(s, lod, look) {
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd6e01a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: lod === 'vest' || lod === 'skirt' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' || lod === 'skirt' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uShoes: { value: 0 }, uFabric: { value: fabricTex() }, uCover: { value: look.cover || new THREE.Vector2(9, -9) }, uSoft: { value: lod === 'vest' || lod === 'skirt' ? new THREE.Vector3() : look.softV }, uDyn: { value: lod === 'vest' || lod === 'skirt' ? 1 : 0 }, uSkinTint: { value: look.tint }, uBreath: look.breath, uUnder: { value: lod === 0 ? 1 : 0 }, uLayer: { value: lod === 'vest' ? 2 : ['shirt', 'pants', 'tee', 'singlet', 'shorts', 'skirt'].includes(lod) ? 1 : 0 }, uPiece: { value: ['shirt', 'tee', 'singlet'].includes(lod) ? 1 : ['pants', 'shorts'].includes(lod) ? 2 : 0 },
     uCrease: { value: S.creases }, uChestY: { value: S.chestY }, uDecal: { value: decalTex() }, uDecalKind: { value: look.decal || 0 }, uAccent: { value: look.accent || new THREE.Color(0xffffff) }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
@@ -184,6 +199,7 @@ function bodyMaterial(s, lod, look) {
         // (only what's covered: a spectator's bare arms below the sleeve and legs below the shorts stay as they are)
         bool coveredV = aZone > 0.5 && aZone < 1.5 || (aZone > 1.5 && aZone < 2.5 && abs(position.x) < uCover.x) || (aZone > 2.5 && aZone < 3.5 && position.y > uCover.y);
         if (uUnder > 0.5 && coveredV) puff = -0.02;
+        if (uShoes > 0.5 && aZone > 3.5 && aZone < 4.5) puff = -0.014;      // (the feet, inside their shoes)
         // (no collar: the clothes lie flat against the neck, easing out over the shoulders and chest)
         if (aZone > 0.5 && aZone < 1.5) puff *= smoothstep(uNeckY + 0.01, uNeckY - 0.13, position.y);
         // (the hi-vis vest: its own layer, worn over the overalls; far off it's just painted on)
@@ -243,12 +259,13 @@ function bodyMaterial(s, lod, look) {
             // (a little unevenness in the cloth: creases, wear)
             float n = fract(sin(dot(floor(vec2(vRestX, vRestY) * 40.0), vec2(12.9898, 78.233))) * 43758.5453);
             diffuseColor.rgb = c * (0.94 + 0.08 * n);
+            if (uLayer > 0.5) diffuseColor.rgb *= 0.8 + 0.4 * fabricAt(vRestP, vRestN).r;     // (the weave)
             if (clothK == 0.0) clothK = 1.0;
           } else if (uTex < 0.5) diffuseColor.rgb = uSkin; else diffuseColor.rgb *= uSkinTint;
         }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (uLayer > 0.5 && uLayer < 1.5 && zoneG > 0) {
-          float hb = creaseH(vRestP, zoneG);
+          float hb = creaseH(vRestP, zoneG) + (fabricAt(vRestP, vRestN).g - 0.5) * 0.0005;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1);
           vec3 grad = sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2);
@@ -265,6 +282,12 @@ function bodyMaterial(s, lod, look) {
 
 // THE BADGES (made here, no picture to load): [0-1/4] the crew's team badge, a chevron in a ring (white:
 // drawn in the team's accent colour); [1/4-1/2] the medics' red cross; [1/2-1] "MEDICAL", for their backs
+let _fabric = null;
+function fabricTex() {
+  if (_fabric) return _fabric;
+  _fabric = tex('fabric.jpg', false); _fabric.wrapS = _fabric.wrapT = THREE.RepeatWrapping; _fabric.anisotropy = 8;
+  return _fabric;
+}
 let _decal = null;
 function decalTex() {
   if (_decal || typeof document === 'undefined') return _decal;
@@ -393,6 +416,12 @@ export function dress(p) {
     vest.castShadow = true; vest.frustumCulled = false; vest.visible = false;
     (p.root.parent || p.root).add(vest);
   }
+  // shoes on both feet: the upper in their shoe colour, the sole
+  const feet = [];
+  { const soleCol = look.look === 'fan' ? (Math.random() < 0.6 ? 0xeeeeea : 0x2a2b2e) : 0x141516;
+    const mats2 = [new THREE.MeshStandardMaterial({ color: soleCol, roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: look.cols[4], roughness: look.look === 'fan' ? 0.7 : 0.45 })];
+    [S.idx.foot_l, S.idx.foot_r].forEach((bi, side) => S.shoes.forEach((pair, part) => {
+      const m = new THREE.Mesh(pair[side], mats2[part]); m.castShadow = true; bones[bi].add(m); feet.push(m); })); }
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
   const hairCol = new THREE.Color(hairColour(look.photo));
@@ -411,7 +440,7 @@ export function dress(p) {
   // the pit crew's helmet, in place of the head, in their helmet colour
   // (shown at every distance: under it there's no head)
   const helmet = look.helmet ? helmetOn(head, S, mats.helmet?.color || new THREE.Color(0xf2f2f2)) : null;
-  p.body = { helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
+  p.body = { feet, helmet, s, S, bones, rig, skel, clothSkel, meshes, shell, vest, onHead, old, lod: -1, n: 0, look, cloth, hairU, vc: null,
     sw: cloth.map(() => ({ e: new THREE.Vector3(), v: new THREE.Vector3(), T: new THREE.Quaternion(), on: false })), soft: null, hair: null };
 }
 // the eyes, and the lids over them: blinking every few seconds (the eye drawn in his skin's colour for a moment)
@@ -690,7 +719,7 @@ export function updateHumans(camera, Person, quality = 1) {
   _f.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   let full = 0;
   for (const p of Person.all) {
-    if (!p.body) { if (SH.m && p.mats) dress(p); if (!p.body) continue; }
+    if (!p.body) { if (SH.m && HELMET_TRIED && p.mats) dress(p); if (!p.body) continue; }
     const B = p.body;
     // (not out there, or hidden: nothing to do)
     let o = p.root, shown = !!p.root.parent; while (o && shown) { if (!o.visible) shown = false; o = o.parent; }
@@ -707,6 +736,8 @@ export function updateHumans(camera, Person, quality = 1) {
       for (const m of B.shell) m.visible = lod === 0; if (B.vest) B.vest.visible = lod === 0;
       if (lod === 0) { for (const st of B.sw) st.on = false; B.soft = null; B.hair = null; if (B.vc) B.vc.on = false; }
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
+      for (const f of B.feet || []) f.visible = lod === 0 || lod === 1;
+      for (const m of B.meshes) m.material.userData.u.uShoes.value = lod <= 1 ? 1 : 0;
       B.lod = lod;
     }
     if (lod < 0) continue;
