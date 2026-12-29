@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 279;
+const BUILD = 280;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1804,6 +1804,11 @@ function openSandbox() {
     aiCars: () => (aiField?.cars || []).filter((c) => !c.parked && c.model?.car).map((c) => ({ physics: c.physics, obj: c.model.car })),
     setFreeJoy: (x, y) => { spec.joy.x = x; spec.joy.y = y; },
     // (a fire the sandbox lit: flames and black smoke there, as the car's own fires have)
+    // (the car's own driver, out beside it: where he stands, which way he faces, what he wears; and back in)
+    driverOut: () => { const c = carModel.car; c.updateMatrixWorld(true); const at = new THREE.Vector3(1.3, 0, 0).applyMatrix4(c.matrixWorld);
+      const q = c.getWorldQuaternion(new THREE.Quaternion()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      driverInCar(false); return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
+    driverIn: () => driverInCar(true),
     fire: (key, at, level, dt) => { flames.emitFrom(key, at, level, ZERO_V, dt); engineSmoke.emitFrom(key, at, level * 0.7, ZERO_V, dt); },
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });

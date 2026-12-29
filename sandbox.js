@@ -108,6 +108,8 @@ export class Sandbox {
     const vw = row();
     this.freeBtn = btn(vw, 'Free camera', () => { this.free = !this.free; if (this.me) this.leave(); this.ctx.setFreeCam(this.free); this.paint(); this.phoneControls(); });
     this.wireBtn = btn(vw, 'Wireframe', () => this.toggleWire());
+    // (the car's own driver: out of the car and you're him; again, and he's back in his seat)
+    this.driverBtn = btn(vw, 'Be the driver', () => this.toggleDriver());
     this.info = css(document.createElement('div'), 'color:#cfd;font:500 11px ui-monospace,monospace;white-space:pre'); panel.appendChild(this.info);
     label('');
     const end = row();
@@ -189,6 +191,7 @@ export class Sandbox {
   }
   close() {
     if (this.me) this.leave();
+    if (this.driver) { this.driver.root.removeFromParent(); this.people = this.people.filter((x) => x !== this.driver); this.ctx.Person.all?.delete?.(this.driver); this.driver = null; this.ctx.driverIn?.(); this.driverText(); }
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
     if (this.wire) this.toggleWire();
     this.timeScale = 1; this.open = false; this.panel.style.display = 'none'; this.phoneControls();
@@ -528,6 +531,28 @@ export class Sandbox {
     if (this.phone) this.phoneControls(); else this.setCaptured(true);
     this.hintText(); this.paint();
   }
+  // THE DRIVER, OUT OF THE CAR: he climbs out beside it and you're him. Stop being him and he stays where you
+  // left him; press again to take him back over, or (with him out) to put him back in his seat
+  toggleDriver() {
+    const d = this.driver;
+    if (d && d.root.parent) {
+      if (this.me === d) { this.leave(); }
+      else if (this.driverBtnState === 'out') { this.become(d); this.driverText(); return; }
+      d.root.removeFromParent(); this.people = this.people.filter((x) => x !== d); this.ctx.Person.all?.delete?.(d);
+      this.driver = null; this.ctx.driverIn?.(); this.driverText(); return;
+    }
+    const out = this.ctx.driverOut?.(); if (!out) return;
+    const p = this.spawn(out.mats, out.at); if (!p) return;
+    p.place(out.at.x, out.at.z, out.face); p.isDriver = true; this.driver = p;
+    this.become(p); this.driverText();
+  }
+  driverText() {
+    if (!this.driverBtn) return;
+    const d = this.driver && this.driver.root.parent ? this.driver : null;
+    this.driverBtnState = d ? (this.me === d ? 'me' : 'out') : 'in';
+    this.driverBtn.textContent = !d ? 'Be the driver' : this.me === d ? 'Driver back in the car' : 'Be the driver again';
+    if (d && this.me !== d) this.driverBtn.textContent = 'Be the driver again';
+  }
   leave() {
     const p = this.me; this.me = null;
     if (p) { p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
@@ -535,6 +560,7 @@ export class Sandbox {
     this.setCaptured(false);
     document.body.classList.remove('sb-person');
     this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.runOn = false;
+    if (this.driverBtn) this.driverText();
     this.phoneControls();
     this.hintText();
   }
