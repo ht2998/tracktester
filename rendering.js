@@ -5189,7 +5189,7 @@ function updateExplosion(dt) {
       if (lamp && lamp.userData.cracked && !lamp.userData.broken) lamp.traverse((o) => { if (o.userData?.lens && o.material?.emissive) o.material.emissiveIntensity = lightsMode > 0 ? fl : 0.2; });
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
-      if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * 0.55 * (g.userData.up < 0.6 ? 0.3 : fl); }); }
+      if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * (g.userData.up < 0.6 ? 0.3 : fl); }); }
   if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
