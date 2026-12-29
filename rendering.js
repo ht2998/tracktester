@@ -71,7 +71,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 273;
+const BUILD = 274;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1582,7 +1582,7 @@ function updateTrackside(dt) {
   crashFlash = Math.max(0, crashFlash - dt);
   trackside.setPitExit?.(!(rcRed || (race && race.phase === 'grid')));
   const res = trackside.update(dt, {
-    cars, red, chequered, movers, phase: raceControl?.phase,
+    cars, red, chequered, movers, phase: raceControl?.phase, wind: groundWind,
     slippery: (x, z) => oil.gripAt(x, z) < 0.9 || coolant.gripAt(x, z) < 0.9,
     player: { x: physics.x, z: physics.z, flag: mine },
   }, camera);
@@ -1753,6 +1753,31 @@ const menuButton = (label, onTap, dim) => {
   b.addEventListener('click', (e) => { e.stopPropagation(); onTap(); });
   return b;
 };
+// FOOTSTEPS IN THE GRASS: each time a foot comes down (near enough to see), the grass under it is
+// pressed flat, and stands back up over a minute; anyone lying on it flattens it where they lie
+const _tread = new THREE.Vector3();
+function peopleTread() {
+  const fields = [grass, tallGrass, ferns].filter((g) => g?.trample);
+  if (!fields.length) return;
+  const now = performance.now();
+  for (const p of PersonFigure.all) {
+    if (!p.root.parent || !p.root.visible) continue;
+    p.root.getWorldPosition(_tread);
+    if (_tread.distanceToSquared(camera.position) > 80 * 80) continue;
+    if (p.rag) {
+      if (p.rag.rest > 0.4 && now - (p._lieT || 0) > 1500) { p._lieT = now; for (const f of fields) f.trample(_tread.x, _tread.z, 0.5); }
+      continue;
+    }
+    const sgn = Math.sin(p.phase) >= 0 ? 1 : -1;
+    if (p._stepSgn !== undefined && sgn !== p._stepSgn && p.moving > 0.3) {
+      // (the foot that's just come down: a little to that side and a little ahead)
+      const side = sgn > 0 ? -1 : 1, fx = Math.sin(p.face), fz = Math.cos(p.face);
+      const x = _tread.x + fz * 0.1 * side + fx * 0.18, z = _tread.z - fx * 0.1 * side + fz * 0.18;
+      for (const f of fields) f.trample(x, z, 0.16);
+    }
+    p._stepSgn = sgn;
+  }
+}
 // THE SANDBOX (sandbox.js): only from this menu; made the first time it's opened
 let sandbox = null;
 // (the people's real bodies: loaded in the background; until then they wear the old ones)
@@ -6864,7 +6889,8 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
-  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1);   // (everyone's body follows their joints; near ones in full, far ones simpler)
+  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1);
+  peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);

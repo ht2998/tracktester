@@ -35,7 +35,7 @@ import { Person } from './pits.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -217,6 +217,50 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
       const flap = Math.sin(x * 7 - t * (6 + wave * 6) + y * 2) * (0.04 + wave * 0.11) * u + Math.sin(x * 13 - t * 9) * 0.015 * u;
       a.setXYZ(i, x * (1 - droop * 0.25 * u), y - droop * u * u * 0.35, flap);
     }
+    a.needsUpdate = true; g.computeVertexNormals();
+  };
+  // A FLAG AS CLOTH (the near ones): its edge along the pole held there; the rest a sheet of points,
+  // each falling under gravity, carried on by its own momentum, pushed by the wind and by the air it
+  // swings through (so a wave whips it round after the pole, and it streams out downwind and droops in
+  // still air), keeping its shape (each point its distance from its neighbours, and a little stiffness)
+  const _cm = new THREE.Matrix4(), _cv = new THREE.Vector3(), _cn = new THREE.Vector3();
+  const flagCloth = (mesh, dt, wind) => {
+    const g = mesh.geometry, R = g.userData.rest, a = g.attributes.position, n = a.count, W = 13, H = 8;
+    mesh.updateMatrixWorld(true);
+    let C = mesh.userData.sim;
+    if (!C) {
+      C = mesh.userData.sim = { X: new Float32Array(n * 3), P: new Float32Array(n * 3) };
+      for (let i = 0; i < n; i++) { _cv.fromArray(R, i * 3).applyMatrix4(mesh.matrixWorld); _cv.toArray(C.X, i * 3); _cv.toArray(C.P, i * 3); }
+      const E = []; const L = (i, j) => Math.hypot(R[i * 3] - R[j * 3], R[i * 3 + 1] - R[j * 3 + 1], R[i * 3 + 2] - R[j * 3 + 2]);
+      for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { const i = r * W + c;
+        if (c + 1 < W) E.push(i, i + 1, L(i, i + 1)); if (r + 1 < H) E.push(i, i + W, L(i, i + W));
+        if (c + 2 < W) E.push(i, i + 2, L(i, i + 2)); if (r + 2 < H) E.push(i, i + 2 * W, L(i, i + 2 * W));     // (a little stiffness)
+        if (c + 1 < W && r + 1 < H) E.push(i, i + W + 1, L(i, i + W + 1)); }
+      C.E = new Float32Array(E);
+    }
+    const X = C.X, P = C.P, h = Math.min(dt, 1 / 30), wx = wind?.x || 0, wz = wind?.z || 0;
+    const steps = 2, s = h / steps;
+    for (let st = 0; st < steps; st++) {
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        if (R[k] < 0.001) { _cv.fromArray(R, k).applyMatrix4(mesh.matrixWorld); P[k] = X[k]; P[k + 1] = X[k + 1]; P[k + 2] = X[k + 2]; _cv.toArray(X, k); continue; }   // (on the pole)
+        const vx = (X[k] - P[k]) * 0.985, vy = (X[k + 1] - P[k + 1]) * 0.985, vz = (X[k + 2] - P[k + 2]) * 0.985;
+        // (the wind on it, gusting and fluttering across the sheet)
+        const gust = 0.75 + 0.25 * Math.sin(performance.now() * 0.004 + k * 0.37);
+        P[k] = X[k]; P[k + 1] = X[k + 1]; P[k + 2] = X[k + 2];
+        X[k] += vx + (wx * gust - vx / s) * 0.9 * s * s; X[k + 1] += vy - 9.81 * s * s; X[k + 2] += vz + (wz * gust - vz / s) * 0.9 * s * s;
+      }
+      const E = C.E;
+      for (let it = 0; it < 4; it++) for (let q = 0; q < E.length; q += 3) {
+        const i = E[q] * 3, j = E[q + 1] * 3, L = E[q + 2];
+        const pi = R[i] < 0.001 ? 0 : 1, pj = R[j] < 0.001 ? 0 : 1; if (!pi && !pj) continue;
+        const dx = X[j] - X[i], dy = X[j + 1] - X[i + 1], dz = X[j + 2] - X[i + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = (d - L) / d / (pi + pj);
+        X[i] += dx * f * pi; X[i + 1] += dy * f * pi; X[i + 2] += dz * f * pi; X[j] -= dx * f * pj; X[j + 1] -= dy * f * pj; X[j + 2] -= dz * f * pj;
+      }
+    }
+    // back into the flag's own frame, to draw
+    _cm.copy(mesh.matrixWorld).invert();
+    for (let i = 0; i < n; i++) { _cv.fromArray(X, i * 3).applyMatrix4(_cm); a.setXYZ(i, _cv.x, _cv.y, _cv.z); }
     a.needsUpdate = true; g.computeVertexNormals();
   };
   const poleGeo = cylGeo(0.012, 0.016, 1.15, 6, -1.1);   // (carries on past the hand)
@@ -788,7 +832,8 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         P.want = flagNow ? (WAVED.has(flagNow) ? 'LOLLY_UP' : 'LOLLY') : 'STAND';
       }
       L.flag.visible = !!flagNow && !P.reacting;
-      if (flagNow && L.cloth.material !== flagMats[flagNow]) L.cloth.material = flagMats[flagNow];
+      if (flagNow && L.cloth.material !== flagMats[flagNow]) { L.cloth.material = flagMats[flagNow]; L.cloth.material.side = THREE.DoubleSide; }
+      if (!L.flag.visible) L.cloth.userData.sim = null;
       P.update(dt, groundAt);
       // waving: the arm swinging over his head, the flag flapping
       const waving = flagNow && WAVED.has(flagNow) && !P.busy;
@@ -798,7 +843,9 @@ export function buildTrackside(scene, { line, kerb, surfaceAt, colliders, corner
         L.cloth.rotation.y = Math.sin(t * 1.7 - 0.6) * 0.35;
       } else { P.shR.rotation.z = 0; L.cloth.rotation.y = 0; }
       // the cloth: flapping hard as it's waved, rippling in the breeze held still
-      if (L.flag.visible && L.post.d2 < 120 * 120) rippleCloth(L.cloth.geometry, time + mar.phase, waving ? 1 : 0.15, waving ? 0.1 : 0.55);
+      // (near: real cloth on the pole, following its swing and the wind; further: the cheap ripple)
+      if (L.flag.visible && L.post.d2 < 60 * 60) { L.cloth.rotation.y = 0; flagCloth(L.cloth, dt, state.wind); }
+      else { L.cloth.userData.sim = null; if (L.flag.visible && L.post.d2 < 120 * 120) rippleCloth(L.cloth.geometry, time + mar.phase, waving ? 1 : 0.15, waving ? 0.1 : 0.55); }
     }
   }
 

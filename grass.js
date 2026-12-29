@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -473,12 +473,16 @@ const GRASS_VERT_BODY = /* glsl */`
   float sz = clamp((keep - r1.w) * 3.0, 0.0, 1.0);
   vShow = sz;
   // run over by a tyre? half torn out, half pressed down and crumpled
-  float crushed = 0.0;
+  // (or trodden on: pressed down, never torn out, and standing back up over a minute; 255 a tyre, 1-200 a foot)
+  float crushed = 0.0, trod = 0.0;
   if (uCrushN > 0.0 && gD < uCrushHalf) {
     ivec2 ci = ivec2(floor(gRoot / ${CRUSH_RES.toFixed(2)}));
-    crushed = step(0.5, texelFetch(uCrush, ivec2(mod(vec2(ci), uCrushN)), 0).r);
+    float cv = texelFetch(uCrush, ivec2(mod(vec2(ci), uCrushN)), 0).r * 255.0;
+    crushed = step(254.5, cv);
+    trod = cv > 0.5 && cv < 254.5 ? cv / 200.0 : 0.0;
     if (crushed > 0.5 && r3.x < 0.5) { sz = 0.0; vShow = 0.0; }
   }
+  float flatK = max(crushed, trod * (0.75 + 0.25 * r3.x));
   // the tuft: short, medium or long in patches, as before; one of the picture's four clumps
   float patchy = sin(gRoot.x * 0.9) * cos(gRoot.y * 0.7) + r2.x * 1.2 - 0.6;
   float len = (patchy > 0.45 ? ${LENGTHS[2]} : patchy > -0.35 ? ${LENGTHS[1]} : ${LENGTHS[0]}) * (0.75 + r2.y * 0.5);
@@ -497,20 +501,22 @@ const GRASS_VERT_BODY = /* glsl */`
   float hy = position.y;
   vec3 gp = gRoot3;
   gp.xz += ax * position.x * W;
-  if (crushed > 0.5) {
-    // pressed down: lying almost flat in a random direction, crumpled, a little darker and drier
+  {
+    // pressed down: lying almost flat in a random direction, crumpled, a little darker and drier;
+    // trodden grass part way there, rising again as it recovers
     vec2 fall = vec2(cos(r3.w * 6.2831853), sin(r3.w * 6.2831853));
-    gp.xz += fall * hy * H * 0.9 + nrm * sin(hy * 9.0 + r2.x * 6.0) * 0.02;
-    gp.y += hy * H * 0.16 + 0.01;
-  } else {
-    gp.xz += nrm * (0.12 + r3.w * 0.3) * hy * hy * H;      // (bending over at the joint)
-    gp.y += hy * H;
+    vec3 flatP = gp, upP = gp;
+    flatP.xz += fall * hy * H * 0.9 + nrm * sin(hy * 9.0 + r2.x * 6.0) * 0.02;
+    flatP.y += hy * H * 0.16 + 0.01;
+    upP.xz += nrm * (0.12 + r3.w * 0.3) * hy * hy * H;      // (bending over at the joint)
+    upP.y += hy * H;
+    gp = mix(upP, flatP, flatK);
   }
   // swaying in the wind, as before: tips bend downwind in gusts that roll across the field, and flutter
   float hgt = max(gp.y - gGround, 0.0);
   float wave = sin(uTime * 1.9 - dot(gp.xz, normalize(uWind + vec2(1e-4))) * 0.45);
   float flutter = sin(uTime * 7.0 + gp.x * 3.1 + gp.z * 2.3);
-  float bendAmt = min(hgt * (0.3 + 0.45 * wave) * 0.24, 0.16) * (1.0 - crushed * 0.8);
+  float bendAmt = min(hgt * (0.3 + 0.45 * wave) * 0.24, 0.16) * (1.0 - flatK * 0.8);
   gp.xz += uWind * bendAmt + normalize(uWind + vec2(1e-4)) * flutter * hgt * min(length(uWind), 6.0) * 0.05;
   gp.y -= bendAmt * min(length(uWind), 6.0) * 0.3;
   // the passing cars' own wind: pushed aside beside them, dragged along in the slipstream behind
@@ -520,7 +526,7 @@ const GRASS_VERT_BODY = /* glsl */`
   vTip = hy;
   #ifdef USE_COLOR
     // a slight shade per tuft (as before), and run-over grass a touch darker and drier
-    vec3 tint = mix(vec3(0.70, 0.80, 0.62), vec3(0.92, 0.98, 0.86), r2.z) * mix(vec3(1.0), vec3(0.82, 0.78, 0.62), crushed);
+    vec3 tint = mix(vec3(0.70, 0.80, 0.62), vec3(0.92, 0.98, 0.86), r2.z) * mix(vec3(1.0), vec3(0.82, 0.78, 0.62), max(crushed, trod * 0.5));
     vColor.rgb *= tint * uTint;
   #endif
 `;
@@ -696,6 +702,41 @@ export class GrassField {
     }
   }
 
+  // Trodden on at (x, z): the grass within r pressed flat, rising back up over a real minute (not torn out)
+  trample(x, z, r) {
+    const R = CRUSH_RES, now = performance.now();
+    if (!this.trod) this.trod = new Map();
+    const x0 = Math.floor((x - r) / R), x1 = Math.floor((x + r) / R), z0 = Math.floor((z - r) / R), z1 = Math.floor((z + r) / R);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const cx = (i + 0.5) * R - x, cz = (j + 0.5) * R - z;
+      if (cx * cx + cz * cz > r * r + R * R * 0.25) continue;
+      const key = (i + 32768) * 65536 + (j + 32768);
+      if (this.crushed.has(key)) continue;
+      this.trod.set(key, now);
+      this._put(i, j, 200);
+    }
+  }
+  _put(i, j, v) {
+    if (this.crushAt && i >= this.crushAt[0] && i < this.crushAt[0] + this.crushN && j >= this.crushAt[1] && j < this.crushAt[1] + this.crushN) {
+      this.crushData[this._wrap(j, this.crushN) * this.crushN + this._wrap(i, this.crushN)] = v; this.crushTex.needsUpdate = true;
+    }
+  }
+  // (a few times a second: trodden grass a little further back up; after a minute, standing again)
+  _recover() {
+    const now = performance.now();
+    if (!this.trod?.size || now - (this._rt || 0) < 400) return;
+    this._rt = now;
+    for (const [key, t] of this.trod) {
+      const i = Math.floor(key / 65536) - 32768, j = (key % 65536) - 32768, age = (now - t) / 60000;
+      if (age >= 1) { this.trod.delete(key); this._put(i, j, 0); continue; }
+      this._put(i, j, Math.max(1, Math.round(200 * (1 - age) * (1 - age * 0.3))));
+    }
+  }
+  _trodAt(i, j) {
+    const t = this.trod?.get((i + 32768) * 65536 + (j + 32768)); if (t == null) return 0;
+    const age = (performance.now() - t) / 60000; return age >= 1 ? 0 : Math.max(1, Math.round(200 * (1 - age)));
+  }
+
   _wrap(i, n) { return ((i % n) + n) % n; }
 
   // Slide the "where tyres have run" picture with the camera (cheap: just looking up the spots)
@@ -704,7 +745,7 @@ export class GrassField {
     const old = this.crushAt;
     if (old && old[0] === nx && old[1] === nz) return;
     const fill = (i, j) => {
-      this.crushData[this._wrap(j, n) * n + this._wrap(i, n)] = this.crushed.size && this.crushed.has((i + 32768) * 65536 + (j + 32768)) ? 255 : 0;
+      this.crushData[this._wrap(j, n) * n + this._wrap(i, n)] = this.crushed.size && this.crushed.has((i + 32768) * 65536 + (j + 32768)) ? 255 : this._trodAt(i, j);
     };
     if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
       for (let i = nx; i < nx + n; i++) for (let j = nz; j < nz + n; j++) fill(i, j);
@@ -743,6 +784,7 @@ export class GrassField {
     const until = performance.now() + (busy ? 4 * this.budget : this.budget);
     if (!this.fine.fill(until)) this.coarse.fill(until);
     this._moveCrush(x, z);
+    this._recover();
   }
 
   // How much detail to keep (1 normal; lower thins the grass sooner when the game runs slow)
