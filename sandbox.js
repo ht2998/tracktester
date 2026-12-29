@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 26;
+export const BUILD = 27;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -90,9 +90,11 @@ export class Sandbox {
     if (this.phone) {
       panel.style.cssText += ';right:auto;left:50%;top:0;transform:translateX(-50%);width:min(92vw,380px);max-height:72vh;border-radius:0 0 14px 14px';
       head.textContent = 'SANDBOX  ▾'; head.style.cursor = 'pointer'; head.style.textAlign = 'center'; head.style.padding = '2px 0';
-      head.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.folded = !this.folded; this.fold(); });
       this.folded = true;
     }
+    // (the title bar opens and closes it whenever it's a dropdown: always on a phone; on a computer, while you're someone)
+    head.addEventListener('pointerdown', (e) => { if (!this.dropMode()) return; e.stopPropagation(); this.folded = !this.folded; this.fold(); });
+    this.sideCss = panel.style.cssText;
     const row = () => { const r = css(document.createElement('div'), 'display:flex;flex-wrap:wrap;gap:4px'); panel.appendChild(r); return r; };
     const label = (t) => { const l = document.createElement('div'); l.textContent = t; l.style.cssText = 'margin-top:4px;color:#aab'; panel.appendChild(l); };
     const btn = (r, text, fn, id) => {
@@ -175,7 +177,7 @@ export class Sandbox {
     const st = document.createElement('style');
     st.textContent = `body.sb-person > *:not(#game):not([data-sb]) { visibility: hidden !important; }
       body.sb-person #game > *:not(canvas) { visibility: hidden !important; }
-      body.sb-person.sb-captured [data-sb-panel] { display: none !important; }`;
+      `;
     document.head.appendChild(st);
     panel.dataset.sbPanel = '1';
     this.paint();
@@ -188,8 +190,18 @@ export class Sandbox {
     on(this.freeBtn, !!this.free); on(this.wireBtn, !!this.wire);
   }
   setTool(t) { this.tool = t; this.paint(); }
+  dropMode() { return this.phone || !!this.me; }
+  // a computer, being someone: the panel becomes the same dropdown from the top as on a phone (Tab frees the mouse to
+  // open it); back to the side panel after
+  dropStyle() {
+    if (this.phone) return;
+    const p = this.panel, shown = p.style.display;
+    if (this.me) { p.style.cssText = this.sideCss + ';right:auto;left:50%;top:0;transform:translateX(-50%);width:min(92vw,380px);max-height:72vh;border-radius:0 0 14px 14px'; this.panel.firstChild.style.cursor = 'pointer'; this.panel.firstChild.style.textAlign = 'center'; this.folded = true; }
+    else { p.style.cssText = this.sideCss; this.panel.firstChild.style.textAlign = ''; this.folded = false; }
+    p.style.display = shown; this.fold();
+  }
   fold() {
-    if (!this.phone) return;
+    if (!this.dropMode()) { [...this.panel.children].forEach((c, i) => { if (i) c.style.display = ''; }); this.panel.firstChild.textContent = 'SANDBOX'; return; }
     [...this.panel.children].forEach((c, i) => { if (i) c.style.display = this.folded ? 'none' : ''; });
     this.panel.firstChild.textContent = this.folded ? 'SANDBOX  ▾' : 'SANDBOX  ▴';
   }
@@ -586,6 +598,7 @@ export class Sandbox {
     this.look.yaw = p.face + Math.PI; this.look.pitch = -0.12; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; this.crouch = false;
     this.exitBtn.style.display = 'block'; this.cross.style.display = 'block';
     document.body.classList.add('sb-person');
+    this.dropStyle();
     if (this.phone) this.phoneControls(); else this.setCaptured(true);
     this.hintText(); this.paint();
   }
@@ -654,6 +667,7 @@ export class Sandbox {
     this.keys.clear(); this.crouch = false;
     this.setCaptured(false);
     document.body.classList.remove('sb-person');
+    this.dropStyle();
     this.exitBtn.style.display = 'none'; this.cross.style.display = 'none'; this.runOn = false;
     if (this.driverBtn) this.driverText();
     this.phoneControls();
