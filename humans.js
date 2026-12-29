@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 21;
+export const BUILD = 22;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -540,9 +540,12 @@ function clothes(p, dt) {
 // breathing (slow standing still, faster on the move, fast after running) and blinking
 function life(p, dt, t) {
   const L = p.body.look;
-  const rate = 0.23 + 0.35 * Math.min(1, p.moving || 0) + (p.panic ? 0.4 : 0);
-  L.breathPh += dt * rate * Math.PI * 2;
-  L.breath.value = 0.5 + 0.5 * Math.sin(L.breathPh);
+  // one breath: in (smoothly, a third of it), out (slower), then a pause before the next. About every 4.5 s at rest,
+  // quicker moving about, quick when panicking
+  const rate = 0.22 + 0.3 * Math.min(1, p.moving || 0) + (p.panic ? 0.4 : 0);
+  L.breathPh = (L.breathPh + dt * rate) % 1;
+  const b = L.breathPh, ss = (x) => x * x * (3 - 2 * x);
+  L.breath.value = b < 0.33 ? ss(b / 0.33) : b < 0.78 ? 1 - ss((b - 0.33) / 0.45) : 0;
   if (L.blink) {
     L.blinkAt -= dt;
     if (L.blinkAt <= 0) { L.blinkAt = 2 + Math.random() * 4.5; L.blinkT = 0.13; }

@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 34;
+export const BUILD = 35;
 
 import * as THREE from 'three';
 
@@ -666,6 +666,23 @@ export class Person {
       if (fast) this.torso.rotation.x += Math.min(0.22, Math.max(0, speed - 4) * 0.09) * M;   // (sprinting: well forward)
       else this.torso.rotation.x += Math.min(0.05, speed * 0.025) * M;
     } else if (!this.rag) { this.hips.position.x *= 0.85; this.swayZ = (this.swayZ || 0) * 0.85; }
+    // STANDING AT EASE: the weight on one leg (that hip a touch out, the other knee soft), arms hanging loose
+    // with the elbows a little bent, a slow sway; now and then the weight shifts to the other leg
+    const ease = (this.want === 'STAND' && !this.keyed && !this.rag && !this.held.length) ? 1 - Math.min(1, this.moving * 3) : 0;
+    this.easeK = (this.easeK || 0) + (ease - (this.easeK || 0)) * Math.min(1, dt * 2);
+    if (this.easeK > 0.01) {
+      const E = this.easeK;
+      if (!this.restLeg || (this.restT -= dt) <= 0) { this.restLeg = this.restLeg === 1 ? -1 : 1; this.restT = 5 + Math.random() * 9; }
+      this.restS = (this.restS ?? 0) + (this.restLeg - (this.restS ?? 0)) * Math.min(1, dt * 1.2);   // (the shift itself, slow)
+      const L = this.restS, sway = Math.sin(this.t * 0.45 + this.phase) * 0.006;
+      this.hips.position.x += (L * 0.022 + sway) * E;
+      this.swayZ = (this.swayZ || 0) - L * 0.05 * E;
+      this.torso.rotation.z += L * 0.035 * E;
+      (L > 0 ? this.knR : this.knL).rotation.x += 0.14 * Math.abs(L) * E;      // (the other knee, soft)
+      (L > 0 ? this.thR : this.thL).rotation.x -= 0.05 * Math.abs(L) * E;
+      this.elL.rotation.x -= 0.16 * E; this.elR.rotation.x -= 0.18 * E;
+      this.shL.rotation.z += 0.04 * E; this.shR.rotation.z -= 0.04 * E;
+    }
     // HURT: how an injury shows as he moves. limp: the bad leg kept stiff
     // and the body dipping and rolling onto it each time it takes his
     // weight; arm: held across his chest by the other hand; neck: a hand
