@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 24;
+export const BUILD = 25;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -513,7 +513,6 @@ export class GrassField {
     this.isGrass = isGrass;
     this.groundY = groundY;
     this.far = far;
-    GrassField.last = this;            // (for testing in the browser)
     // The rings: dense bent cards close by, then one or two rings of plain cards
     const s0 = 1 / Math.sqrt(density * 2.2);
     // (the lush ring: about 28 m across, fully thick for the middle 14 m, three car lengths, then
@@ -526,7 +525,7 @@ export class GrassField {
     far *= outer;
     this.far = far;
     // Where grass grows, and the ground's height: a picture that follows the camera
-    this.maskN = Math.ceil((2 * far) / MASK_RES) + 8;
+    this.maskN = 2 * Math.ceil(far / MASK_RES) + 8;    // (always even: the window is centred on half of it)
     this.maskData = new Float32Array(this.maskN * this.maskN * 2);
     this.maskTex = new THREE.DataTexture(this.maskData, this.maskN, this.maskN, THREE.RGFormat, THREE.FloatType);
     this.maskTex.minFilter = this.maskTex.magFilter = THREE.NearestFilter;
@@ -541,7 +540,7 @@ export class GrassField {
     order.forEach((o, k) => { this.fillOrder[k * 2] = o[0]; this.fillOrder[k * 2 + 1] = o[1]; });
     // Where tyres have run: another, finer one (and every spot run over, kept for good)
     const reach = Math.min(far, CRUSH_REACH);
-    this.crushN = Math.ceil((2 * reach) / CRUSH_RES) + 8;
+    this.crushN = 2 * Math.ceil(reach / CRUSH_RES) + 8;
     this.crushData = new Uint8Array(this.crushN * this.crushN);
     this.crushTex = new THREE.DataTexture(this.crushData, this.crushN, this.crushN, THREE.RedFormat, THREE.UnsignedByteType);
     this.crushTex.minFilter = this.crushTex.magFilter = THREE.NearestFilter;
