@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 5;
+export const BUILD = 6;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -24,7 +24,7 @@ let ready = null;
 
 // ------------------------------------------------------------ loading
 async function bin(name) {
-  const buf = await (await fetch(DIR + name + '.bin?v=3')).arrayBuffer();
+  const buf = await (await fetch(DIR + name + '.bin?v=4')).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const base = 4 + n, T = { float32: Float32Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array };
@@ -79,7 +79,7 @@ function prepare(s) {
   for (const side of ['l', 'r']) for (const b of ['lowerarm_', 'hand_']) off[idx[b + side]].setLength(0.29);
   SH[s] = {
     D, J, idx, off,
-    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)],
+    lods: [geo(A, 'l0_', true), geo(A, 'l1_', false), geo(A, 'l2_', false)], shell: geo(A, 'sh_', false),
     eyes: geo(A, 'eyes_', true), brows: geo(A, 'brows_', false),
     inv: J.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)),
     // (where the clothes' vest sits, and the reflective bands, measured on this body)
@@ -93,7 +93,7 @@ function prepare(s) {
 // zones: 0 face and neck (skin), 1 torso, 2 arms, 3 legs, 4 feet, 5 hands
 const CLOTH_VS = /* glsl */`
 attribute float aZone; attribute float aPuff;
-uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst;
+uniform vec2 uVest; uniform float uVestOn; uniform float uHelmet; uniform vec3 uHeadC; uniform float uNeckY; uniform float uFirst; uniform float uUnder;
 varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;`;
 const CLOTH_FS = /* glsl */`
 uniform vec3 uCol[6]; uniform vec3 uSkin; uniform vec3 uVestCol; uniform vec2 uVest; uniform float uVestOn; uniform float uBands; uniform float uHands; uniform float uTex;
@@ -101,10 +101,11 @@ varying vec3 vZa; varying vec3 vZb; varying float vRestY; varying float vRestX;
 float clothK = 0.0;`;
 function bodyMaterial(s, lod, look) {
   const S = SH[s];
+  // (lod 'shell': the clothes, over the near body)
   const m = new THREE.MeshStandardMaterial({ map: lod === 0 ? tex(`skin_${s}_${look.dark ? 'dark' : 'light'}.jpg`) : null, roughness: 0.8 });
   const U = m.userData.u = {
     uCol: { value: look.cols }, uSkin: { value: look.skin }, uVestCol: { value: new THREE.Color(0xd8f22a) }, uVest: { value: new THREE.Vector2(...S.vest) },
-    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
+    uVestOn: { value: look.vest ? 1 : 0 }, uHelmet: { value: look.helmet ? 1 : 0 }, uFirst: { value: 0 }, uUnder: { value: lod === 0 ? 1 : 0 }, uNeckY: { value: S.neck }, uHeadC: { value: S.headC }, uBands: { value: look.bands ? 1 : 0 }, uHands: { value: look.gloves ? 0 : 1 }, uTex: { value: lod === 0 ? 1 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -120,6 +121,8 @@ function bodyMaterial(s, lod, look) {
         if (uFirst > 0.5 && aZone < 0.5 && position.y > uNeckY - 0.04) transformed = vec3(0.0, uNeckY - 0.04, position.z * 0.3);
         // loose clothes: out from the body; the vest further out still, over the overalls
         float puff = aPuff * 0.001;
+        // (the near body, under its clothes: everything the clothes cover drawn well inside them, so no skin ever shows through)
+        if (uUnder > 0.5 && aZone > 0.5 && aZone < 3.5) puff = -0.02;
         // (no collar: the clothes lie flat against the neck, easing out over the shoulders and chest)
         if (aZone > 0.5 && aZone < 1.5) puff *= smoothstep(uNeckY + 0.01, uNeckY - 0.13, position.y);
         if (aZone > 0.5 && aZone < 1.5 && uVestOn > 0.5 && position.y > uVest.x && position.y < uVest.y) puff += 0.014;
@@ -199,6 +202,10 @@ export function dress(p) {
     m.bind(skel, new THREE.Matrix4()); m.castShadow = lod < 2; m.receiveShadow = lod === 0; m.frustumCulled = false; m.visible = false;
     rig.add(m); return m;
   });
+  // the clothes: their own shape, over the near body
+  const shell = new THREE.SkinnedMesh(S.shell, bodyMaterial(s, 'shell', look));
+  shell.bind(skel, new THREE.Matrix4()); shell.castShadow = true; shell.receiveShadow = true; shell.frustumCulled = false; shell.visible = false;
+  rig.add(shell);
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
   const hairCol = new THREE.Color(pick(HAIRCOL));
@@ -215,7 +222,7 @@ export function dress(p) {
   for (const o of onHead) { o.castShadow = true; o.layers.enableAll(); }
   // the old head's helmet goes on the new head, where the old head was
   if (look.helmet) p.root.traverse((o) => { if (o.isMesh && keep.has(o.material)) o.layers.enableAll(); });
-  p.body = { s, S, bones, rig, skel, meshes, onHead, old, lod: -1, n: 0 };
+  p.body = { s, S, bones, rig, skel, meshes, shell, onHead, old, lod: -1, n: 0 };
 }
 let _eye = null;
 function eyeMat() { return _eye || (_eye = new THREE.MeshStandardMaterial({ map: tex('eyes.png'), roughness: 0.25 })); }
@@ -252,7 +259,7 @@ export function firstPerson(p, on) {
   const B = p.body; if (!B) return false;
   if (B.first === on) return true;
   B.first = on;
-  for (const m of B.meshes) m.material.userData.u.uFirst.value = on ? 1 : 0;
+  for (const m of [...B.meshes, B.shell]) m.material.userData.u.uFirst.value = on ? 1 : 0;
   for (const h of B.onHead) h.layers[on ? 'disableAll' : 'enableAll']();
   if (on) for (const o of B.old) o.layers.disableAll();
   return true;
@@ -317,6 +324,7 @@ export function updateHumans(camera, Person, quality = 1) {
     if (lod === 0) full++;
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
+      B.shell.visible = lod === 0;
       for (const h of B.onHead) h.visible = lod === 0 || lod === 1;
       B.lod = lod;
     }
