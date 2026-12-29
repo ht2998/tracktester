@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 16;
+export const BUILD = 17;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -1007,7 +1007,9 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
       const list = C.seats.filter((q) => q.s === sx); if (!list.length) continue;
       const geo = crowdShape(sx, Person).clone(), n = list.length;
       const at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k);
-      const A = { iSkin: at(3), iTop: at(3), iBot: at(3), iHair: at(3), iCover: at(2) };
+      const A = { iSkin: at(3), iTop: at(3), iBot: at(3), iHair: at(3), iCover: at(2), iVar: at(4) };
+      // (each sat their own way: turned, leaning, looking about, on their own rhythm)
+      for (let i = 0; i < n; i++) A.iVar.array.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 6.28, Math.random() * 2 - 1], i * 4);
       list.forEach((q, i) => { const L = crowdLook(sx); L.skin.toArray(A.iSkin.array, i * 3); L.top.toArray(A.iTop.array, i * 3); L.bottom.toArray(A.iBot.array, i * 3); L.hair.toArray(A.iHair.array, i * 3); A.iCover.array[i * 2] = L.cover[0]; A.iCover.array[i * 2 + 1] = L.cover[1]; q.k = i; });
       for (const [k, a] of Object.entries(A)) geo.setAttribute(k, a);
       const mesh = new THREE.InstancedMesh(geo, crowdMaterial(sx), n);

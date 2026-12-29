@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 15;
+export const BUILD = 16;
 
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
@@ -239,7 +239,12 @@ export class Sandbox {
             else if (e.button === 0) { const g = this.groundHit(cx, cy); if (g) this.spawn(this.spawnKind, g); }
           }
           e.preventDefault();
-        } else this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        } else {
+          // (a phone, being someone: a touch on a thing grabs, flings, removes or takes it over, by the tool;
+          // anything else is a drag to look round, and a quick tap without a drag places or blasts there)
+          const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.pointerDown(e);
+          if (!onThing) this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+        }
         e.stopImmediatePropagation(); return;
       }
       // (free camera: a right-click places whatever's picked under "Place what", whatever the mouse is set to)
@@ -256,7 +261,10 @@ export class Sandbox {
       if (this.held && e.pointerId === this.held.id) { this.held.sx = e.clientX; this.held.sy = e.clientY; e.stopImmediatePropagation(); }
     }, true);
     const up = (e) => {
-      if (this.touchLook && e.pointerId === this.touchLook.id) this.touchLook = null;
+      if (this.touchLook && e.pointerId === this.touchLook.id) {
+        const T = this.touchLook; this.touchLook = null;
+        if ((this.tool === 'spawn' || this.tool === 'blast') && Math.hypot(e.clientX - T.x0, e.clientY - T.y0) < 14 && performance.now() - T.t0 < 400) this.pointerDown(e);
+      }
       if (this.held && e.pointerId === this.held.id) { this.drop(); e.stopImmediatePropagation(); }
     };
     window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);

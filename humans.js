@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 37;
+export const BUILD = 38;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -919,6 +919,8 @@ export function crowdShape(s, Person) {
   g.setAttribute('aRest', g0.attributes.position);
   g.setAttribute('aZone', g0.attributes.aZone);
   g.setIndex(g0.index); g.computeVertexNormals(); g.computeBoundingSphere();
+  // (where they bend, sat as they are: the hips for the body, the neck for the head)
+  g.userData.piv = { hip: JP[S.idx.spine_01 ?? S.idx.pelvis].clone(), neck: JP[S.idx.neck_01].clone() };
   return (_crowd[s] = g);
 }
 // the copies' colours: their skin, shirt, shorts or skirt, hair, and where their sleeves and legs end
@@ -933,10 +935,30 @@ export function crowdMaterial(s) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHairY = { value: hj.y + 0.1 }; sh.uniforms.uHairZ = { value: hj.z + 0.06 };
+    const piv = _crowd[s]?.userData.piv;
+    sh.uniforms.uT = hairTime; sh.uniforms.uHip = { value: piv ? piv.hip : new THREE.Vector3(0, 0.5, 0) }; sh.uniforms.uNeck = { value: piv ? piv.neck : new THREE.Vector3(0, 1.0, 0) };
+    sh.uniforms.uWaistR = { value: S.waistY }; sh.uniforms.uNeckR = { value: S.neck };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRest; attribute float aZone; attribute vec3 iSkin; attribute vec3 iTop; attribute vec3 iBot; attribute vec3 iHair; attribute vec2 iCover;
-      uniform float uHairY; uniform float uHairZ; varying vec3 vCrowd;`)
+      uniform float uHairY; uniform float uHairZ; varying vec3 vCrowd;
+      // EACH ONE SAT THEIR OWN WAY: turned a little in the seat, leaning in or back, the head turned and slowly
+      // looking about (iVar: body turn, lean, a phase, head turn), so no two sit or stare quite alike
+      attribute vec4 iVar; uniform float uT; uniform vec3 uHip; uniform vec3 uNeck; uniform float uWaistR; uniform float uNeckR;
+      vec2 rot2(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+      vec3 sitWay(vec3 p, bool dir) {
+        int z = int(aZone + 0.5);
+        float up = (z == 3 || z == 4) ? 0.0 : smoothstep(uWaistR, uWaistR + 0.15, aRest.y);
+        float hd = smoothstep(uNeckR - 0.02, uNeckR + 0.03, aRest.y) * (z == 0 ? 1.0 : 0.0);
+        float hy = iVar.w * 0.55 + sin(uT * 0.27 + iVar.z * 1.7) * 0.3 + sin(uT * 0.11 + iVar.z) * 0.2, hp = sin(uT * 0.19 + iVar.z * 2.3) * 0.08;
+        float by = iVar.x * 0.3 + sin(uT * 0.07 + iVar.z) * 0.06, bl = iVar.y * 0.16;
+        vec3 o = dir ? vec3(0.0) : uNeck; vec3 q = p - o;
+        q.yz = rot2(q.yz, hp * hd); q.xz = rot2(q.xz, hy * hd); p = q + o;
+        o = dir ? vec3(0.0) : uHip; q = p - o;
+        q.yz = rot2(q.yz, bl * up); q.xz = rot2(q.xz, by * up); return q + o;
+      }`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = sitWay(objectNormal, true);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed = sitWay(transformed, false);
         { int z = int(aZone + 0.5); vec3 c = iSkin;
           if (z == 0 && aRest.y > uHairY && aRest.z < uHairZ) c = iHair;
           else if (z == 1) c = iTop;
