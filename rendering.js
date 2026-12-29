@@ -65,12 +65,13 @@ import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
+import { loadHumans, updateHumans, BUILD as HUMANS_BUILD } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 270;
+const BUILD = 271;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -78,7 +79,7 @@ const updateScreen = startUpdates({
   'input.js': inputFile.BUILD, 'physics.js': physicsFile.BUILD, 'sound.js': soundFile.BUILD,
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
-  'sky.js': skyFile.BUILD, 'wake.js': WAKE_BUILD, 'sandbox.js': SANDBOX_BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
+  'sky.js': skyFile.BUILD, 'wake.js': WAKE_BUILD, 'sandbox.js': SANDBOX_BUILD, 'humans.js': HUMANS_BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
   'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD, 'lod.js': LOD_BUILD,
 });
 
@@ -1754,6 +1755,8 @@ const menuButton = (label, onTap, dim) => {
 };
 // THE SANDBOX (sandbox.js): only from this menu; made the first time it's opened
 let sandbox = null;
+// (the people's real bodies: loaded in the background; until then they wear the old ones)
+loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 function openSandbox() {
   if (!sandbox) sandbox = new Sandbox({
     scene, camera, renderer, groundAt, Person: PersonFigure, POSES: PERSON_POSES, mats: { marshal: marshalMats },
@@ -6855,6 +6858,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
+  updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1);   // (everyone's body follows their joints; near ones in full, far ones simpler)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);

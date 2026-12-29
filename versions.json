@@ -8,7 +8,7 @@
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 7,
-    "rendering.js": 270,
+    "rendering.js": 271,
     "rain.js": 5,
     "hud.js": 23,
     "physics.js": 37,
@@ -28,7 +28,7 @@
     "ai.js": 21,
     "f1.js": 255,
     "garage.js": 69,
-    "pits.js": 30,
+    "pits.js": 31,
     "trackside.js": 9,
     "assets.js": 1,
     "racecontrol.js": 13,
@@ -37,6 +37,7 @@
     "globe.js": 1,
     "lod.js": 2,
     "wake.js": 1,
-    "sandbox.js": 5
+    "sandbox.js": 5,
+    "humans.js": 1
   }
 }

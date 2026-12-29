@@ -33,3 +33,4 @@ needed, given anyway. Resized to 1K and, for the grass, recoloured.
 - **Grass ground** (grassground.jpg): "Grass Ground" from Poly Haven, https://polyhaven.com
 - **Gravel** (gravelcol.jpg, gravelnrm.jpg): "Stadium Limestone Gravel Floor" from Poly Haven
   (the bump map worked out from its height map)
+- People (people/body_m.bin, body_f.bin, hair_*.bin, skin_*.jpg, eyes.png, hair1.jpg, hair2.jpg): "Universal Base Characters" by Quaternius (quaternius.com), CC0. Cut down to 22 bones with two smaller detail levels, clothes coloured on by body zone, pictures shrunk.

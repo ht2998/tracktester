@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 30;
+export const BUILD = 31;
 
 import * as THREE from 'three';
 
@@ -271,6 +271,7 @@ export class Person {
     // everyone moves a little differently: their own pace, stride, arm
     // swing and lean, so no two of them ever run in step
     const r = () => Math.random();
+    this.mats = mats;   // (what he wears: humans.js dresses him in a real body from these)
     this.gait = { spd: 0.9 + r() * 0.2, cad: 0.88 + r() * 0.24, arm: 0.8 + r() * 0.4, knee: 0.85 + r() * 0.3, lean: (r() - 0.5) * 0.1, bob: 0.7 + r() * 0.6 };
   }
   // the middle of his body on the ground (he's placed by his feet: lying on
