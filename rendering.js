@@ -63,7 +63,7 @@ import * as skidsFile from './skids.js';
 import * as sceneryFile from './scenery.js';
 import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
-import { setWakeCars } from './wake.js';
+import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 
@@ -77,7 +77,7 @@ const updateScreen = startUpdates({
   'input.js': inputFile.BUILD, 'physics.js': physicsFile.BUILD, 'sound.js': soundFile.BUILD,
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
-  'sky.js': skyFile.BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
+  'sky.js': skyFile.BUILD, 'wake.js': WAKE_BUILD, 'debris.js': debrisFile.BUILD, 'touch.js': touchFile.BUILD,
   'rain.js': rainFile.BUILD, 'effects.js': effectsFile.BUILD, 'cockpit.js': cockpitFile.BUILD, 'tyres.js': tyresFile.BUILD, 'sepang.js': sepangFile.BUILD, 'suzuka.js': SUZUKA_BUILD, 'globe.js': GLOBE_BUILD, 'flora.js': floraFile.BUILD, 'racingline.js': racingLineFile.BUILD, 'ground.js': groundFile.BUILD, 'assets.js': packFile.BUILD, 'ai.js': AI_BUILD, 'f1.js': F1_BUILD, 'garage.js': GARAGE_BUILD, 'tuning.js': TUNING_BUILD, 'softbody.js': SOFTBODY_BUILD, 'pits.js': PITS_BUILD, 'trackside.js': TRACKSIDE_BUILD, 'racecontrol.js': RACECONTROL_BUILD, 'lod.js': LOD_BUILD,
 });
 
