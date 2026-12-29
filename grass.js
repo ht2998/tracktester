@@ -11,7 +11,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -400,7 +400,13 @@ vec2 gMaskAt(ivec2 i) { return texelFetch(uMask, ivec2(mod(vec2(i), uMaskN)), 0)
 vec2 gMask(vec2 p) {
   vec2 q = p / ${MASK_RES.toFixed(1)}; ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
   vec2 a = gMaskAt(i), b = gMaskAt(i + ivec2(1, 0)), c = gMaskAt(i + ivec2(0, 1)), d = gMaskAt(i + ivec2(1, 1));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  float m = dot(w, vec4(a.x, b.x, c.x, d.x));
+  // (the height only from dots that are grass: a dot not filled in yet holds an old height from
+  // somewhere else, and mixing that in lifted tufts into the air)
+  vec4 wg = w * vec4(a.x, b.x, c.x, d.x);
+  float h = dot(wg, vec4(a.y, b.y, c.y, d.y)) / max(dot(wg, vec4(1.0)), 1e-4);
+  return vec2(m, h);
 }
 `;
 const GRASS_VERT_BODY = /* glsl */`
