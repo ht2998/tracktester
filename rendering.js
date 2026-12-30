@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 300;
+const BUILD = 301;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -189,7 +189,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 // CAMERA + SHOWROOM CONTROLS
 // ---------------------------------------------------------------------
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
-const camHeadS = new THREE.Vector3(); let camHeadP = 0, camHeadR = 0;   // (the cockpit view's own, steadier, copy of his head's movement)
+const camHeadS = new THREE.Vector3(); let camHeadP = 0, camHeadR = 0;
+const _eyeO = new THREE.Vector3(), _eyeX = new THREE.Vector3(1, 0, 0), _eyeY = new THREE.Vector3(0, 1, 0);   // (the cockpit view's own, steadier, copy of his head's movement)
 
 camera.position.set(0, 2.4, -6.5);
 camera.layers.enable(1);
@@ -4614,7 +4615,7 @@ window.addEventListener('pointermove', (e) => {
   if (!look.dragging || e.pointerId !== look.id) return;
   const k = 3 / Math.max(window.innerWidth, 1);           // a full-width drag turns about 170 degrees
   look.yaw = THREE.MathUtils.clamp(look.yaw - (e.clientX - look.x) * k, -2.6, 2.6);
-  look.pitch = THREE.MathUtils.clamp(look.pitch + (e.clientY - look.y) * k, -0.45, 1.35);   // up to near straight up
+  look.pitch = THREE.MathUtils.clamp(look.pitch + (e.clientY - look.y) * k, cameraMode === 'cockpit' ? -1.1 : -0.45, 1.35);   // up to near straight up (and from his seat, down to his own lap and the pedals)
   look.x = e.clientX; look.y = e.clientY;
   look.idle = 0;
 });
@@ -4676,7 +4677,12 @@ function updateCamera(dt) {
       const f1View = !heavyMode && IS_F1 ? F1_VIEWS[cameraMode] : null;
       camera.position.copy(heavyMode ? HEAVY_VIEWS[cameraMode] : f1View ? f1View.spot : mount.spot);
       // (a road car's view from his own eyes, inside his helmet, wherever his seat has him)
-      { const ey = carModel.car.userData.f1?.eyeAt; if (IS_ROAD && f1View && cameraMode === 'cockpit' && ey) camera.position.copy(ey); }
+      // (and as you look round, his head turns on his neck: his eyes go round with it, and forward and down as he looks
+      // down, as a real head does, not spinning on the spot between his ears)
+      { const F = carModel.car.userData.f1, ey = F?.eyeAt, nk = F?.neckP;
+        if (IS_ROAD && f1View && cameraMode === 'cockpit' && ey && nk) {
+          _eyeO.copy(ey).sub(nk).applyAxisAngle(_eyeX, -look.pitch * 0.7).applyAxisAngle(_eyeY, look.yaw * 0.85);
+          camera.position.copy(nk).add(_eyeO); } }
       // (his head thrown about as he fights the car: the view goes with his head, but smoothed and only part of the way, so
       // it moves as eyes steadied by the neck do, not shaken with every jolt)
       if (f1View && cameraMode === 'cockpit') { camHeadS.lerp(f1Cockpit.head, Math.min(1, dt * 5)); camera.position.addScaledVector(camHeadS, 0.55); }
@@ -6920,7 +6926,7 @@ renderer.setAnimationLoop(() => {
       if (f1Cockpit.neckAt?.(_whipNk)) { const h0 = F.helmet[0], bb = h0.geometry.boundingBox || (h0.geometry.computeBoundingBox(), h0.geometry.boundingBox);
         const c0 = bb.getCenter(_whipC).multiply(h0.scale).add(F.helmSize?.at[0] || W.base[0]), up = f1Cockpit.trunkUp?.(_whipU) || _whipU.set(0, 1, 0);
         _whipD.copy(_whipNk).addScaledVector(up, 0.12); _whipD.z += 0.012;
-        (F.eyeAt ??= new THREE.Vector3()).copy(_whipD).add(_whipU.set(0, -0.015, 0.075));
+        (F.eyeAt ??= new THREE.Vector3()).copy(_whipD).add(_whipU.set(0, -0.015, 0.075)); (F.neckP ??= new THREE.Vector3()).copy(_whipNk);
         N.copy(_whipD).sub(c0).add(N0); }
       F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(F.helmSize?.at[k] || W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
