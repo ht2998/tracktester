@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 57;
+export const BUILD = 58;
 
 import * as THREE from 'three';
 
@@ -92,6 +92,14 @@ export const POSES = {
   // behind a TV camera, hands on its handles
   CAMERA: { shL: 1.1, shR: 1.0, elL: 0.9, elR: 1.0, outL: -0.15, outR: -0.15, lean: 0.12, head: 0.05 },
   // STANDING ABOUT with nothing to do: arms folded, hands on hips, a look at the watch, a scratch of the head, a stretch
+  // MORE WAYS TO STAND ABOUT (30 Dec): the weight on one leg with the other knee eased (as in captured idles), hands
+  // clasped behind the back, thumbs hooked in the belt, a hand on one hip with the weight on the other leg, an arm
+  // across the waist holding the other elbow
+  IDLE_SHIFT: { rate: 2, thL: 0.25, knL: 0.35, thR: -0.1, knR: 0.08, hipRoll: 0.06, shL: 0.05, shR: 0.05, elL: 0.3, elR: 0.3 },
+  IDLE_BEHIND: { rate: 2.5, shL: -0.45, shR: -0.45, elL: 0.95, elR: 0.95, outL: -0.04, outR: -0.04, thL: 0.12, knL: 0.15 },
+  IDLE_THUMBS: { rate: 2.5, shL: -0.05, shR: -0.05, outL: 0.32, outR: 0.32, elL: 1.15, elR: 1.15, thR: 0.1, knR: 0.12 },
+  IDLE_HIP1: { rate: 2.5, shR: -0.1, outR: 0.6, elR: 1.65, shL: 0.05, elL: 0.3, thL: 0.28, knL: 0.38, thR: -0.08, knR: 0.05, hipRoll: -0.1 },
+  IDLE_ELBOW: { rate: 2.5, shL: 0.35, elL: 1.75, outL: -0.32, shR: 0.2, elR: 1.25, outR: -0.15, thR: 0.22, knR: 0.3, hipRoll: 0.05 },
   IDLE_ARMS: { rate: 3, shL: 0.5, shR: 0.55, elL: 1.9, elR: 1.85, outL: -0.35, outR: -0.35 },
   IDLE_HIPS: { rate: 3, shL: -0.1, shR: -0.1, outL: 0.55, outR: 0.55, elL: 1.6, elR: 1.6 },
   IDLE_WATCH: { rate: 4, shL: 0.9, elL: 1.9, outL: -0.2, head: 0.35 },
@@ -156,6 +164,9 @@ Object.assign(POSES, {
 const COMMON = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2.5], ['IDLE_SCRATCH', 1.5, 2.5], ['IDLE_STRETCH', 2, 3],
   ['IDLE_POCKETS', 5, 10], ['IDLE_NECK', 2, 3], ['IDLE_FOOT', 2, 4], ['IDLE_HANDS', 1.5, 3], ['IDLE_BROW', 1.2, 2]];
 const IDLE = COMMON;
+// (who stands how: everyone, then the men's and the women's own; each held for 6 to 10 seconds)
+const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10]];
+const STAND_BY_SEX = { m: [['IDLE_BEHIND', 6, 10], ['IDLE_THUMBS', 6, 10], ['IDLE_HIPS', 6, 9]], f: [['IDLE_HIP1', 6, 10], ['IDLE_ELBOW', 6, 10], ['IDLE_SHIFT', 6, 10]] };
 const IDLE_BY = {
   marshal: [...COMMON, ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_FIDDLE', 2, 4], ['MAR_SHADE', 2, 4]],
   crew: [...COMMON, ['CREW_KNEES', 4, 8], ['CREW_GLOVES', 2, 3], ['CREW_STRAP', 1.5, 2.5]],
@@ -912,8 +923,12 @@ export class Person {
     if (!idle) { this.idleAct = null; this.idleT = Math.max(this.idleT || 0, 2 + Math.random() * 4); }
     else if ((this.idleT = (this.idleT ?? 4) - dt) <= 0) {
       if (this.idleAct) { this.idleAct = null; this.idleT = 3 + Math.random() * 8; }
-      // (no idle actions any more: standing about is the sway and the looking around, nothing else)
-      else { this.idleAct = null; this.idleT = 5; }
+      // (standing about: one of the ways people stand, held a while, then back to plain standing for a bit; seated
+      // people have their own)
+      else if (this.want === 'STAND' && !this.noStandIdle) {
+        const pool = [...STAND_ALL, ...(STAND_BY_SEX[this.sex] || STAND_BY_SEX.m)], [name, a, b] = pool[(Math.random() * pool.length) | 0];
+        this.idleAct = name; this.idleT = a + Math.random() * (b - a);
+      } else { this.idleAct = null; this.idleT = 5; }
     }
     if (idle && this.idleAct && (this.want === 'SEAT') !== this.idleAct.startsWith('SEAT_')) this.idleAct = null;
     // REACTING TO THE CARS as anyone would: (anyone not busy) the head turns to follow one coming past; one
