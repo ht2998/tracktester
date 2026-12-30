@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+export const BUILD = 35;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -46,7 +46,7 @@ export function cullScenery(at) {
   for (const e of CULL) {
     const d = Math.hypot(e.x - at.x, e.y - at.y, e.z - at.z) - e.r;
     e.mesh.visible = d < e.far;
-    if (e.cast !== false || e.shadow > 0) e.mesh.castShadow = d < e.shadow && (e.cast || e.shadow > 0);
+    if (e.cast) e.mesh.castShadow = d < e.shadow;      // (only things that cast shadows at all)
   }
 }
 
@@ -738,7 +738,7 @@ function buildArmco(scene, runs) {
       g.setIndex(idx);
       const sm = r.s[Math.floor((a + b) / 2)], cx = r.ax + r.u.x * sm, cz = r.az + r.u.z * sm;
       g.boundingSphere = new THREE.Sphere(_v.set(cx, groundAt(cx, cz) + 0.7, cz).clone(), (r.s[b] - r.s[a]) / 2 + 2);
-      const m = new THREE.Mesh(g, steel); m.receiveShadow = true;
+      const m = new THREE.Mesh(g, steel); m.receiveShadow = true; m.castShadow = true;
       scene.add(m); cullable(m, 320, 70);
     }
   }
