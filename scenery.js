@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 32;
+export const BUILD = 33;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1376,7 +1376,14 @@ function buildCity(scene, lots, seed = 4242) {
 // platform is something solid with a top you can stand on (people step up onto each in turn; see the stairs in
 // sandbox.js), and a wall to a car. Runs along +z from (x0, z0)
 // ---------------------------------------------------------------------
+export const STAIRS = [];
+// the flight of stairs (if any) at (x, z), or just before or after it: for walking up and down it (sandbox.js)
+export function stairsAt(x, z) {
+  for (const s of STAIRS) if (x > s.x0 - 0.2 && x < s.x0 + s.width + 0.2 && z > s.z0 - 0.9 && z < s.z0 + s.n * s.tread + 0.6) return s;
+  return null;
+}
 function buildStairs(scene, x0, z0, { width = 2.4, n = 12, riser = 0.17, tread = 0.3, deck = 4 } = {}) {
+  STAIRS.push({ x0, z0, width, n, riser, tread, H: n * riser, y0: groundAt(x0, z0) });
   const H = n * riser, mat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
   const nose = new THREE.MeshStandardMaterial({ color: 0xd8b13a, roughness: 0.7 });
   const rail = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: 0.4, metalness: 0.6 });
