@@ -65,7 +65,7 @@ import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
-import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, BUILD as HUMANS_BUILD } from './humans.js';
+import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, driverSex as currentDriverSex, setCockpitView, BUILD as HUMANS_BUILD } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 // (a safety net: if anything ever makes a mesh out of something that isn't a shape, three.js throws and the whole game
@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 290;
+const BUILD = 293;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -403,14 +403,36 @@ if (sepang) {
         float gN = 0.5 + 0.5 * sin(vMapUv.x * 0.13 + sin(vMapUv.y * 0.11) * 2.0) * sin(vMapUv.y * 0.17 + 1.3);
         float gW = 0.5 + 0.5 * sin(vMapUv.x * 0.031 + 2.0) * sin(vMapUv.y * 0.027 + 0.7);
         diffuseColor *= mix(gA, gB, smoothstep(0.25, 0.75, gN) * 0.65) * vec4(vec3(0.9 + 0.2 * gW), 1.0);
+        // THE SOIL UNDER THE GRASS: the flat ground darkened to the dark earth and roots at the foot of the blades,
+        // in uneven patches (the blades themselves untouched)
+        { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          float sN = 0.5 + 0.5 * sin(vMapUv.x * 0.41 + sin(vMapUv.y * 0.37) * 1.7) * sin(vMapUv.y * 0.53 + sin(vMapUv.x * 0.29) * 1.3);
+          vec3 soil = vec3(0.27, 0.22, 0.14) * (0.7 + 0.9 * l);
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.72, soil, 0.35 + 0.3 * smoothstep(0.35, 0.8, sN)); }
       #endif`);
   };
-  ground.material.customProgramCacheKey = () => 'tt-ground-2';
+  ground.material.customProgramCacheKey = () => 'tt-ground-3';
   ground.position.y = sepang.groundY + sepang.terrain.base - 0.06;   // the open plain beyond: below the lowest point, so it's never above the ground
   // the rolling grass round the circuit (the same texture, lined up)
   const hills = new THREE.Mesh(sepang.terrain.geometry(sepang.groundY, 3000), ground.material);
   hills.receiveShadow = true;
   scene.add(hills);
+  // SOFT EDGES: along both sides of the track, where it meets grass, a strip of dark earth fading out over a metre
+  // and a half, laid on the ground (drawn over it, never in front of anything), so the grass doesn't start in a
+  // hard straight line at the shoulder
+  { const pos = [], col = [], idx = [], L = sepang.line, n = L.length, W = 1.6;
+    for (const side of [1, -1]) {
+      const b0 = pos.length / 3;
+      for (let i = 0; i <= n; i++) {
+        const p = L[i % n], e = (p.width || 12) / 2 + 0.05, gx = p.x + p.lx * side * (e + W * 0.6), gz = p.z + p.lz * side * (e + W * 0.6);
+        const grassy = sepang.surfaceAt(gx, gz) === 'grass' ? 1 : 0;
+        for (const [d, a] of [[e, 0.5], [e + W, 0]]) { const x = p.x + p.lx * side * d, z = p.z + p.lz * side * d; pos.push(x, groundAt(x, z) + 0.025, z); col.push(0.2, 0.16, 0.1, a * grassy); }
+      }
+      for (let i = 0; i < n; i++) { const a = b0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
+    m.receiveShadow = true; m.renderOrder = 1; m.userData.noLift = true; scene.add(m); }
   // (the grass is drawn a hair behind everything laid on it: the track,
   // the pit lane and its ramps, the run-offs. Only 4 cm separate them, and
   // from far away the graphics card can't always tell which is in front,
@@ -4670,6 +4692,8 @@ function applyCamera() {
   camera.fov = CAMERA_FOV[cameraMode];
   camera.near = ON_CAR[cameraMode]?.near ?? (cameraMode === 'turret' ? 0.02 : 0.1);
   cockpit.setFirstPerson(cameraMode === 'cockpit');
+  setCockpitView(cameraMode === 'cockpit');
+  document.body.classList.toggle('spec-view', cameraMode === 'spectator');   // (spectating: only the menu and a stick)
   hud.setInCar?.(cameraMode === 'cockpit');   // (in the cockpit the car's own dials show it: the Caterham's dash, the TT-88's wheel)
   camera.updateProjectionMatrix();
   fitViewport();
@@ -5652,6 +5676,25 @@ function carTopAt(lx, lz, fallback) {
 // back, A / D sideways, Space up and Shift down (hold Ctrl to go faster); drag to look about
 // (on a phone: drag to look, two fingers to fly forward)
 const spec = { on: false, yaw: 0, pitch: -0.25, keys: new Set(), drag: null, two: false, joy: { x: 0, y: 0 } };   // (joy: the sandbox's phone stick)
+// SPECTATING: nothing on screen but the menu button (top left) and, on a phone, a stick to fly about with (as when
+// you're walking as someone); drag anywhere else to look round
+{ const st = document.createElement('style');
+  st.textContent = `body.spec-view > *:not(#game):not(#touch):not(#pause-screen):not(#spec-joy):not([data-sb]) { visibility: hidden !important; }
+    body.spec-view #game > *:not(canvas) { visibility: hidden !important; }
+    body.spec-view #touch > *:not(.t-menu):not(.t-sheet) { visibility: hidden !important; }
+    #spec-joy { position: fixed; left: 26px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: rgba(255,255,255,0.12);
+      border: 2px solid rgba(255,255,255,0.35); z-index: 45; display: none; touch-action: none; }
+    #spec-joy > div { position: absolute; left: 39px; top: 39px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.55); }
+    body.spec-view:not(.sb-open) #spec-joy { display: ${isMobile ? 'block' : 'none'}; }`;
+  document.head.appendChild(st);
+  const base = document.createElement('div'); base.id = 'spec-joy'; const knob = document.createElement('div'); base.appendChild(knob); document.body.appendChild(base);
+  let id = null;
+  const move = (e) => { const r = base.getBoundingClientRect(), R = r.width / 2; let x = e.clientX - r.left - R, y = e.clientY - r.top - R; const d = Math.hypot(x, y); if (d > R * 0.8) { x *= R * 0.8 / d; y *= R * 0.8 / d; }
+    knob.style.transform = `translate(${x}px, ${y}px)`; spec.joy.x = x / (R * 0.8); spec.joy.y = -y / (R * 0.8); };
+  base.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); id = e.pointerId; base.setPointerCapture(id); move(e); });
+  base.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; spec.joy.x = spec.joy.y = 0; };
+  base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end); }
 window.addEventListener('keydown', (e) => { if (cameraMode === 'spectator') spec.keys.add(e.code); });
 window.addEventListener('keyup', (e) => spec.keys.delete(e.code));
 renderer.domElement.addEventListener('pointerdown', (e) => { if (cameraMode !== 'spectator') return; spec.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
@@ -6764,7 +6807,13 @@ renderer.setAnimationLoop(() => {
   if (IS_F1) {
     // the TT-88: the driver's helmet hidden in his own view; exhausts glowing with the revs and boost
     const F = carModel.car.userData.f1;
-    for (const m of F.helmet) m.visible = cameraMode !== 'cockpit' && !driverOut && !sbDriverOut && !WASHER;     // (and not there at all once he's out)
+    for (const m of F.helmet) m.visible = cameraMode !== 'cockpit' && !driverOut && !sbDriverOut && !WASHER;
+    // (a woman driving: her helmet about 7% smaller, shrunk about its own bottom so it sits down on her collar)
+    if (F.helmet?.length) { const H = F.helmSize ??= (() => { const b = new THREE.Box3(), t = new THREE.Box3();
+        for (const m of F.helmet) { m.updateMatrix(); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(t.copy(m.geometry.boundingBox).applyMatrix4(m.matrix)); }
+        return { piv: new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2), p0: F.helmet.map((m) => m.position.clone()), s0: F.helmet.map((m) => m.scale.clone()), at: F.helmet.map(() => new THREE.Vector3()) }; })();
+      const hk = currentDriverSex() === 'f' ? 0.93 : 1;
+      F.helmet.forEach((m, k) => { H.at[k].copy(H.p0[k]).sub(H.piv).multiplyScalar(hk).add(H.piv); m.scale.copy(H.s0[k]).multiplyScalar(hk); m.position.copy(H.at[k]); }); }     // (and not there at all once he's out)
     // (WHIPLASH: his head on his neck, a weight on a spring: thrown forward under braking and in a crash, back under
     // acceleration, over to the outside in a corner, and swinging back; tipped about the base of his neck)
     if (IS_ROAD && f1Cockpit && F.helmet?.length && !driverOut) { const W = (F.whip ??= { vx: physics.vx, ax: 0, p: 0, pv: 0, r: 0, rv: 0, base: F.helmet.map((h) => h.position.clone()) });
@@ -6779,7 +6828,7 @@ renderer.setAnimationLoop(() => {
       _whipQb.setFromEuler(_whipE.set(W.body.p, 0, W.body.r)); N.sub(Hc).applyQuaternion(_whipQb).add(Hc);
       _whipQ.setFromEuler(_whipE.set(W.p - W.body.p, 0, W.r - W.body.r)).premultiply(_whipQb);
       const N0 = _whipN0.set(g.x, g.y + 0.6, g.z + 0.05);
-      F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
+      F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(F.helmSize?.at[k] || W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;
     if (F.tcamPod) F.tcamPod.visible = cameraMode !== 'tcam';

@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 59;
+export const BUILD = 60;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -69,14 +69,14 @@ async function loadHelmet() {
   for (const g of Object.values(G)) { g.translate(-c.x, -c.y, -c.z).scale(k, k, k); g.computeVertexNormals(); }
   HELMET = G;
 }
-function helmetOn(head, S, col) {
+function helmetOn(head, S, col, k = 1) {
   if (!HELMET) return [];
-  const at = new THREE.Vector3(0, 0.085, 0.012);
+  const at = new THREE.Vector3(0, 0.085, 0.012).multiplyScalar(k);   // (k: a smaller head's helmet, a size down and sat lower)
   const shell = new THREE.Mesh(HELMET.shell, new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.25, clearcoat: 1, side: THREE.DoubleSide }));
   const visor = HELMET.visor && new THREE.Mesh(HELMET.visor, new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.05, metalness: 0.7, side: THREE.DoubleSide }));
   const dark = HELMET.dark && new THREE.Mesh(HELMET.dark, new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
   const out = [shell, visor, dark].filter(Boolean);
-  for (const m of out) { m.position.copy(at); m.castShadow = true; head.add(m); }
+  for (const m of out) { m.position.copy(at); m.scale.setScalar(k); m.castShadow = true; head.add(m); }
   // (further off, the same helmet in far fewer triangles: a rounded shell and its visor band; then just the shell)
   if (!HELMET.lo) {
     HELMET.shell.computeBoundingBox(); const bb = HELMET.shell.boundingBox, sz = bb.getSize(new THREE.Vector3()), cc = bb.getCenter(new THREE.Vector3());
@@ -84,7 +84,7 @@ function helmetOn(head, S, col) {
     HELMET.lo = [ball(16, 12), new THREE.SphereGeometry(0.5, 12, 4, -0.95 + Math.PI / 2, 1.9, 1.2, 0.55).scale(sz.x * 1.02, sz.y * 1.02, sz.z * 1.02).translate(cc.x, cc.y, cc.z), ball(9, 6)];
   }
   const loS = new THREE.Mesh(HELMET.lo[0], shell.material), loV = new THREE.Mesh(HELMET.lo[1], visor ? visor.material : shell.material), farS = new THREE.Mesh(HELMET.lo[2], shell.material);
-  for (const m of [loS, loV, farS]) { m.position.copy(at); m.visible = false; head.add(m); }
+  for (const m of [loS, loV, farS]) { m.position.copy(at); m.scale.setScalar(k); m.visible = false; head.add(m); }
   loS.castShadow = true;
   return { levels: [out, [loS, loV], [farS]] };
 }
@@ -500,7 +500,8 @@ function collarMesh(S) {
     cz = n ? cz / n : J.z;
     for (let i = 0; i < Z.length; i++) { if (Z[i] !== 0) continue; const y = P[i * 3 + 1]; if (Math.abs(y - (J.y - 0.02)) > 0.015) continue; r = Math.max(r, Math.hypot(P[i * 3], P[i * 3 + 2] - cz)); }
     r = r || 0.055;
-    const g = new THREE.CylinderGeometry(r + 0.01, r + 0.022, 0.08, 22, 1, true).translate(0, -0.005, cz - J.z);
+    const H = S.J[S.idx.Head], bot = -0.06, top = (H.y - J.y) + 0.06;   // (from inside the suit's neck up past the helmet's rim)
+    const g = new THREE.CylinderGeometry(r + 0.03, r + 0.02, top - bot, 22, 1, true).translate(0, (top + bot) / 2, cz - J.z);
     _collars.set(S, g);
   }
   const m = new THREE.Mesh(_collars.get(S), _collarMat || (_collarMat = new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.75, side: THREE.DoubleSide })));
@@ -535,6 +536,8 @@ const REGION = {
 let region = REGION.any;
 let DRIVER_SEX = 'm';
 const SEATED = new Set();
+let COCKPIT_VIEW = false;
+export function setCockpitView(on) { COCKPIT_VIEW = !!on; }   // (looking out from the driver's seat: his collar not drawn round the view)
 export function driverSex() { return DRIVER_SEX; }
 export function setDriverSex(s) {
   const was = DRIVER_SEX; DRIVER_SEX = s === 'f' ? 'f' : 'm';
@@ -684,7 +687,8 @@ export function dress(p) {
   for (const o of onHead) { o.castShadow = false; o.layers.enableAll(); }
   // the pit crew's helmet, in place of the head, in their helmet colour
   // (shown at every distance: under it there's no head)
-  const helmet = look.helmet ? helmetOn(head, S, look.helmetCol || mats.helmet?.color || new THREE.Color(0xf2f2f2)) : null;
+  // (a woman driving: her head, so her helmet, about 7% smaller)
+  const helmet = look.helmet ? helmetOn(head, S, look.helmetCol || mats.helmet?.color || new THREE.Color(0xf2f2f2), look.look === 'driver' && S === SH.f ? 0.93 : 1) : null;
   // ONE PIECE for the middle distance: the shoes, hair, brows, cap and glasses all merged into one skinned shape in
   // their own colours (one thing to draw instead of a dozen). Close up the separate, finer pieces are used instead
   const acc = accPiece(S, skel, [...feet.map((m) => [m, m.userData.bone]), ...onHead.filter((m) => m.userData.col).map((m) => [m, S.idx.Head])]);
@@ -1354,7 +1358,7 @@ export function seatedDriver(parent, mask) {
   };
   out.set = (T) => {
     if (!tryBuild()) return;
-    out.collar.visible = false;     // (in the car, his collar not drawn: it sat round the view from his seat)
+    out.collar.visible = out.mesh.visible && !COCKPIT_VIEW;     // (filling the gap under his helmet, except from his own seat)
     const S = out.S, i = I(), J = S.J;
     // the trunk: hips to the collar, facing forward (the car's +z)
     const up = T.collar.clone().sub(T.hip), fwd = T.fwd || new THREE.Vector3(0, 0, 1);

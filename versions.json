@@ -8,7 +8,7 @@
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 9,
-    "rendering.js": 290,
+    "rendering.js": 293,
     "rain.js": 5,
     "hud.js": 24,
     "physics.js": 37,
@@ -37,8 +37,8 @@
     "globe.js": 1,
     "lod.js": 2,
     "wake.js": 1,
-    "sandbox.js": 27,
-    "humans.js": 59
+    "sandbox.js": 28,
+    "humans.js": 60
   },
-  "updated": "29 Dec 23:09"
+  "updated": "30 Dec 14:57"
 }

@@ -17,10 +17,12 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 27;
+export const BUILD = 28;
 
+// the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
+const LAND_RECORD = 341;
 const GRAV = 9.81;
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
 
 export class Sandbox {
   // ctx: { scene, camera, renderer, groundAt(x,z), Person, POSES, mats: { marshal }, player(): { physics, obj },
@@ -142,6 +144,13 @@ export class Sandbox {
     this.driveBtn.type = 'button'; this.driveBtn.setAttribute('data-sb', '1');
     this.driveBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.driveAway(); });
     document.body.appendChild(this.driveBtn);
+    // ZOOM, in third person: the mouse wheel, or two fingers on the screen (pinch in: further away; spread: nearer)
+    const cv = ctx.renderer.domElement;
+    cv.addEventListener('wheel', (e) => { if (!this.me || this.view === 1) return; e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+    const span = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    cv.addEventListener('touchstart', (e) => { if (this.me && this.view !== 1 && e.targetTouches.length === 2) { this.pinch = { s: span(e.targetTouches), d: this.camDist ?? 3.4 }; this.touchLook = null; } }, { passive: true });
+    cv.addEventListener('touchmove', (e) => { if (this.pinch && e.targetTouches.length === 2) { const sp = span(e.targetTouches); if (sp > 10) { this.camDist = Math.max(1.0, Math.min(14, this.pinch.d * this.pinch.s / sp)); } } }, { passive: true });
+    cv.addEventListener('touchend', (e) => { if (e.targetTouches.length < 2) this.pinch = null; }, { passive: true });
     // PHONES. Being someone: a joystick under the left thumb (push further to go faster), and on the right
     // a big Jump, Run and Crouch that stay on until tapped again, and first/third person. Free camera: one
     // joystick on the right to fly about. Looking round: drag anywhere else
@@ -205,7 +214,7 @@ export class Sandbox {
     [...this.panel.children].forEach((c, i) => { if (i) c.style.display = this.folded ? 'none' : ''; });
     this.panel.firstChild.textContent = this.folded ? 'SANDBOX  ▾' : 'SANDBOX  ▴';
   }
-  show() { this.open = true; this.panel.style.display = 'flex'; this.fold(); this.paint(); this.phoneControls(); this.driverText(); }
+  show() { document.body.classList.add('sb-open'); this.open = true; this.panel.style.display = 'flex'; this.fold(); this.paint(); this.phoneControls(); this.driverText(); }
   // which phone controls are showing: being someone (left stick and the buttons), the free camera (right stick)
   phoneControls() {
     if (!this.phone) return;
@@ -216,6 +225,7 @@ export class Sandbox {
     if (me) this.padLit();
   }
   close() {
+    document.body.classList.remove('sb-open');
     if (this.me) this.leave();
     if (this.driver) this.driverBack();
     if (this.free) { this.free = false; this.ctx.setFreeCam(false); }
@@ -274,7 +284,7 @@ export class Sandbox {
           // (a phone, being someone: a touch on a thing grabs, flings, removes or takes it over, by the tool;
           // anything else is a drag to look round, and a quick tap without a drag places or blasts there)
           const onThing = this.tool !== 'spawn' && this.tool !== 'blast' && this.tool !== 'fire' && this.tool !== 'hit' && this.pointerDown(e);
-          if (!onThing) this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+          if (!onThing && !this.pinch && !this.touchLook) this.touchLook = { x: e.clientX, y: e.clientY, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now() };
         }
         e.stopImmediatePropagation(); return;
       }
@@ -285,6 +295,7 @@ export class Sandbox {
     }, true);
     el.addEventListener('contextmenu', (e) => { if (this.open) e.preventDefault(); });
     window.addEventListener('pointermove', (e) => {
+      if (this.pinch) { this.touchLook = null; return; }   // (two fingers: zooming, not looking round)
       if (this.touchLook && e.pointerId === this.touchLook.id) {
         this.look.yaw -= (e.clientX - this.touchLook.x) * 0.005; this.look.pitch = Math.max(-1.4, Math.min(1.3, this.look.pitch - (e.clientY - this.touchLook.y) * 0.005));
         this.touchLook.x = e.clientX; this.touchLook.y = e.clientY; return;
@@ -453,7 +464,7 @@ export class Sandbox {
     const sp0 = Math.hypot(P.vx, P.vy) || 0;
     if (set) { P.vx = f; P.vy = l; } else { P.vx += f; P.vy += l; }
     // (never faster than a car can really go from being thrown or blasted: no stacking pushes up to thousands of km/h)
-    const sp = Math.hypot(P.vx, P.vy), cap = Math.max(60, Math.min(sp0, 110)); if (sp > cap) { P.vx *= cap / sp; P.vy *= cap / sp; }
+    const sp = Math.hypot(P.vx, P.vy), cap = Math.max(LAND_RECORD, sp0); if (sp > cap) { P.vx *= cap / sp; P.vy *= cap / sp; }
     if (!Number.isFinite(P.vx) || !Number.isFinite(P.vy)) { P.vx = 0; P.vy = 0; }
   }
   // WHERE SOMEONE BELONGS: the spot they were on before you first moved them. Let go of them (or stop being
@@ -837,6 +848,12 @@ export class Sandbox {
     this.climb = null; j.state = 'air'; j.v = over ? 0.5 : 2; j.vx = over ? -c.nx * 1 : c.nx * 2; j.vz = over ? -c.nz * 1 : c.nz * 2;
     this.lastSup = g;     // (falling from where he was, down to the ground)
   }
+  // the middle of someone's head (the new body's head bone, a little up from it), in the world
+  headCentre(p) {
+    const H = p.body?.bones?.[p.body.S.idx.Head]; if (!H) return null;
+    H.updateWorldMatrix(true, false); return _u.set(0, 0.09, 0.01).applyMatrix4(H.matrixWorld);
+  }
+  zoom(k) { this.camDist = Math.max(1.0, Math.min(14, (this.camDist ?? 3.4) * k)); }
   // the camera, while you're someone (true: it's been placed)
   cameraFrame(camera, dt) {
     if (!this.me) return false;
@@ -850,7 +867,11 @@ export class Sandbox {
     if (this.view === 1) {
       camera.position.copy(_v);
     } else {
-      const want = _w.set(_v.x - dx * 3.4 + Math.cos(y) * 0.45, _v.y - dy * 3.4 + 0.35, _v.z - dz * 3.4 - Math.sin(y) * 0.45);
+      // (third person: turning round the middle of his head, as the showroom turns round the car; pinch or the
+      // mouse wheel for nearer or further)
+      { const hd = this.headCentre(p); if (hd) _v.copy(hd); }
+      const D = this.camDist ?? (this.camDist = 3.4);
+      const want = _w.set(_v.x - dx * D, _v.y - dy * D, _v.z - dz * D);
       const g = this.ctx.groundAt(want.x, want.z) + 0.3; if (want.y < g) want.y = g;
       if (!this.camAt) this.camAt = want.clone();
       this.camAt.lerp(want, Math.min(1, dt * 14));
@@ -870,7 +891,7 @@ export class Sandbox {
       if (h.centre) { const r = this.ctx.renderer.domElement.getBoundingClientRect(); h.sx = r.left + r.width / 2; h.sy = r.top + r.height / 2; }
       const t = this.holdTarget();
       h.vel.copy(t).sub(h.last).divideScalar(Math.max(dt, 1e-3)); h.last.copy(t);
-      if (h.vel.length() > 40) h.vel.setLength(40);
+      if (h.vel.length() > LAND_RECORD) h.vel.setLength(LAND_RECORD);
       if (h.ent.kind === 'person') {
         const p = h.ent.p, r = p.rag;
         if (!r || r.up > 0) p.knock(0, 0, 0);
@@ -881,9 +902,13 @@ export class Sandbox {
       } else if (h.ent.kind === 'prop') {
         const q = h.ent.q; q.mesh.position.copy(t).add(h.off); q.v.copy(h.vel); q.w.multiplyScalar(0.9);
       } else {
-        const P = h.ent.c.physics; P.x = t.x + h.off.x; P.z = t.z + h.off.z; P.vx = 0; P.vy = 0;
-        // (a car's held on the ground: the mouse's ray at the ground, not up in the air)
-        const gh = this.groundHit(h.sx, h.sy); if (gh) { P.x = gh.x + h.off.x; P.z = gh.z + h.off.z; h.vel.copy(gh).sub(h.gl || gh).divideScalar(Math.max(dt, 1e-3)).setY(0); if (h.vel.length() > 25) h.vel.setLength(25); h.gl = gh; }   // (a throw no faster than a real one)
+        // (a car's held on the ground: the mouse's ray at the ground, not up in the air. It follows the pointer no
+        // faster than the land speed record, however far the pointer jumps: no flinging it across the map in a frame)
+        const P = h.ent.c.physics, gh = this.groundHit(h.sx, h.sy), tgt = gh || t;
+        let mx = tgt.x + h.off.x - P.x, mz = tgt.z + h.off.z - P.z; const md = Math.hypot(mx, mz), mMax = LAND_RECORD * dt;
+        if (md > mMax) { mx *= mMax / md; mz *= mMax / md; }
+        P.x += mx; P.z += mz; P.vx = 0; P.vy = 0;
+        h.vel.set(mx, 0, mz).divideScalar(Math.max(dt, 1e-3));
       }
     }
     this.updateFires(dt);
