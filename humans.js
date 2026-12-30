@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 63;
+export const BUILD = 64;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -353,9 +353,11 @@ function bodyMaterial(s, lod, look) {
         transformed += normal * puff;
         if (uNoHands > 0.5 && aZone > 4.5) transformed = vec3(0.0);   // (the seated driver's own hands folded away: his jointed gloves do the holding)
         // soft tissue (and the clothes over it) lagging behind his moves and wobbling back
-        transformed += uSoft * aSoft * ((aZone > 2.5 && aZone < 3.5) || (aZone > 0.5 && aZone < 1.5 && normal.z > 0.2 && position.y < uBellyY) ? 0.54 : 1.0);
-        // breathing: the chest and belly rising and filling out
-        transformed += (normal * 0.007 + vec3(0.0, 0.004, 0.0)) * uBreath * aSoft;
+        // (the belly far firmer than the rest: it barely moves in and out of him; the thighs a little firmer)
+        bool belly = aZone > 0.5 && aZone < 1.5 && normal.z > 0.2 && position.y < uBellyY;
+        transformed += uSoft * aSoft * (belly ? 0.2 : (aZone > 2.5 && aZone < 3.5) ? 0.54 : 1.0);
+        // breathing: the chest rising and filling out (the belly hardly)
+        transformed += (normal * 0.007 + vec3(0.0, 0.004, 0.0)) * uBreath * aSoft * (belly ? 0.35 : 1.0);
         vEdge = aEdge;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CLOTH_FS)
       .replace('#include <map_fragment>', `#include <map_fragment>
