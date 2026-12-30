@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 313;
+const BUILD = 314;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -544,7 +544,7 @@ const tallGrassAt = (x, z) => {
   if (!grassAt(x, z)) return false;
   const e = sepang.edgeDist(x, z);
   if (e < 1.2) return false;
-  if (e < 5) return false;                                             // (the strip by the track is mown, barriers and all)
+  if (e < 12) return false;                                            // (the verges by the track are mown, out past the barriers)
   if (nearThing(x, z, 1.4, BUILT)) return true;                       // (the foot of walls, buildings, fences further out)
   return nearThing(x, z, 2.6, TREES) || wildPatch(x, z, 1) > 0.62;
 };
