@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 62;
+export const BUILD = 63;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -672,7 +672,7 @@ export function dress(p) {
       const m = new THREE.Mesh(pair[side], mats2[part]); m.castShadow = false; bones[bi].add(m); feet.push(m); m.userData.col = mats2[part].color; m.userData.bone = bi; })); }
   // on the head: eyes, brows, hair, a cap
   const head = bones[S.idx.Head], onHead = [];
-  if (look.look === 'driver') { const c = collarMesh(S); bones[S.idx.neck_01].add(c); onHead.push(c); }   // (his collar, under the helmet too)
+  // (no collar: taken off again on 30 Dec, it looked odd on the neck)
   const hairCol = new THREE.Color(hairColour(look.photo));
   if (!look.helmet) {
     if (!S.eyeR) { S.eyePair[0].g.computeBoundingSphere(); S.eyeR = S.eyePair[0].g.boundingSphere.radius; }
@@ -1343,7 +1343,7 @@ export function seatedDriver(parent, mask) {
     if (mask != null) mesh.layers.mask = mask;
     if (out.wasVisible !== undefined) mesh.visible = out.wasVisible;
     parent.add(mesh);
-    const col = collarMesh(S); if (mask != null) col.layers.mask = mask; bones[S.idx.neck_01].add(col); out.collar = col;
+    out.collar = null;   // (no collar: taken off again on 30 Dec)
     out.mesh = mesh; out.S = S; out.bones = bones; out.look = look; out.ready = true;
     return true;
   };
@@ -1363,7 +1363,7 @@ export function seatedDriver(parent, mask) {
   };
   out.set = (T) => {
     if (!tryBuild()) return;
-    out.collar.visible = out.mesh.visible && !COCKPIT_VIEW;     // (filling the gap under his helmet, except from his own seat)
+
     const S = out.S, i = I(), J = S.J;
     // the trunk: hips to the collar, facing forward (the car's +z)
     const up = T.collar.clone().sub(T.hip), fwd = T.fwd || new THREE.Vector3(0, 0, 1);
