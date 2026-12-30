@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 263;
+export const BUILD = 264;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3097,6 +3097,69 @@ function makeDoors(car, paint, glass, D) {
   }
   return out;
 }
+// REAL DOORS, cut out of the car's own model along its seams (not a stand-in panel over a door that stays
+// shut): everything inside the door's outline seen from the side (its skin, the glass, the belt strip, the
+// mirror and its little sail) moves onto a hinge at the door's front edge, and swings out on it. Inside, a
+// door card with an armrest to pull it shut by, and a small lever; outside, the handle. D: hingeZ, hingeX (the
+// front edge, out at the skin), poly ([z, y] round the door's outline), minX (only the skin further out than this
+// is the door's), maxOpen (radians), card: { x, top, arm: [y, z] }, handle: [y, z, x], inHandle: [y, z]. The
+// parts are taken from the model as it loads, through .cut(geometry, kind, material)
+function realDoors(car, D, M) {
+  const out = { hinge: 'front', real: true };
+  const inPoly = (z, y) => { let c = false; const P = D.poly; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [zi, yi] = P[i], [zj, yj] = P[j]; if ((yi > y) !== (yj > y) && z < (zj - zi) * (y - yi) / (yj - yi) + zi) c = !c; } return c; };
+  out.inPoly = inPoly;
+  for (const s of [1, -1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * D.hingeX, 0, D.hingeZ); car.add(pivot);
+    const inner = new THREE.Group(); inner.position.set(-s * D.hingeX, 0, -D.hingeZ); pivot.add(inner);   // (its pieces keep the car's own coordinates)
+    // (the card inside it: the outline up to the belt, a little in from the skin and a little smaller than it)
+    const sh = new THREE.Shape(), cz = (D.poly.reduce((a, p) => a + p[0], 0) / D.poly.length), cy = 0.45;
+    D.poly.map(([z, y]) => [cz + (z - cz) * 0.97, Math.min(cy + (y - cy) * 0.97, D.card.top)]).forEach(([z, y], k) => (k ? sh.lineTo(z, y) : sh.moveTo(z, y)));
+    const card = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(s * D.card.x + (s > 0 ? 0.0125 : 0.0125), 0, 0), M.card);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.42).translate(s * (D.card.x - 0.035), D.card.arm[0], D.card.arm[1]), M.hide);   // (the armrest: the bar he pulls it shut by)
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.022, 0.07).translate(s * (D.card.x - 0.012), D.inHandle[0], D.inHandle[1]), M.chrome);   // (the inside handle)
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.14).translate(s * D.handle[2], D.handle[0], D.handle[1]), M.handle);   // (the outside handle)
+    for (const m of [card, arm, lever]) { m.layers.set(2); m.receiveShadow = true; inner.add(m); }
+    handle.castShadow = true; inner.add(handle);
+    const side = { pivot, inner, s, open: 0, set(k) { this.open = k; pivot.rotation.y = s * k * D.maxOpen * (D.turn ?? 1); },
+      // (where the handles are, in the car's own frame with the door shut, for his hands: outside, inside, and the armrest)
+      grips: { out: new THREE.Vector3(s * (D.handle[2] + 0.02), D.handle[0], D.handle[1]), in: new THREE.Vector3(s * (D.card.x - 0.03), D.inHandle[0], D.inHandle[1]), arm: new THREE.Vector3(s * (D.card.x - 0.07), D.card.arm[0] + 0.03, D.card.arm[1]) } };
+    out[s > 0 ? 'l' : 'r'] = side;
+  }
+  // which of a part's triangles are a door's: by its kind, and which piece of the model they're part of
+  out.cut = (g, kind, mat, onMesh) => {
+    if (!['paint', 'glass', 'trim', 'mirror'].includes(kind)) return;
+    const pos = g.attributes.position, idx = g.index.array, nt = idx.length / 3;
+    // (its pieces: triangles that share a corner, by position)
+    const par = new Int32Array(pos.count); for (let i = 0; i < pos.count; i++) par[i] = i;
+    const find = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+    const seen = new Map();
+    for (let i = 0; i < pos.count; i++) { const k = Math.round(pos.getX(i) * 4000) * 1e10 + Math.round(pos.getY(i) * 4000) * 1e5 + Math.round(pos.getZ(i) * 4000); const o = seen.get(k); if (o === undefined) seen.set(k, i); else par[find(i)] = find(o); }
+    for (let t = 0; t < nt; t++) { const a = find(idx[3 * t]); par[find(idx[3 * t + 1])] = a; par[find(idx[3 * t + 2])] = find(a); }
+    const box = new Map(), cnt = new Map();
+    for (let i = 0; i < pos.count; i++) { const r = find(i); let b = box.get(r); if (!b) box.set(r, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], x); b[4] = Math.max(b[4], y); b[5] = Math.max(b[5], z); }
+    for (let t = 0; t < nt; t++) { const r = find(idx[3 * t]); cnt.set(r, (cnt.get(r) || 0) + 1); }
+    let main = -1, best = 0; for (const [r, c] of cnt) if (c > best) { best = c; main = r; }
+    const keep = [], L = [], R = [];
+    for (let t = 0; t < nt; t++) {
+      const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2], r = find(a), B = box.get(r);
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+      const mx = (B[0] + B[3]) / 2, my = (B[1] + B[4]) / 2, mz = (B[2] + B[5]) / 2, nearX = Math.min(Math.abs(B[0]), Math.abs(B[3])), oneSide = B[0] * B[3] > 0;
+      let door = false;
+      if (kind === 'paint') door = r === main ? Math.abs(cx) > D.minX && inPoly(cz, cy) : oneSide && D.isMirror(Math.abs(mx), my, mz);
+      else if (kind === 'glass') door = oneSide && nearX > D.glassX;
+      else if (kind === 'trim') door = oneSide && D.isTrim(nearX, my, mz);
+      else if (kind === 'mirror') door = true;
+      (door ? (cx > 0 ? L : R) : keep).push(a, b, c);
+    }
+    if (!L.length && !R.length) return;
+    g.setIndex(keep);
+    for (const [list, side] of [[L, out.l], [R, out.r]]) { if (!list.length) continue;
+      const dg = new THREE.BufferGeometry(); for (const n in g.attributes) dg.setAttribute(n, g.attributes[n]); dg.setIndex(list);
+      const m = new THREE.Mesh(dg, mat); m.castShadow = kind !== 'glass'; m.receiveShadow = true; if (kind === 'glass') m.renderOrder = 2; m.userData.door = side.s; side.inner.add(m); onMesh?.(m); }
+  };
+  return out;
+}
 function measuredF1Body(car, addPanel, D, cfg) {
   const MAT = {
     blue: new THREE.MeshPhysicalMaterial({ color: cfg.main, roughness: 0.4, metalness: cfg.metal ?? 0, clearcoat: 0.6, clearcoatRoughness: 0.18 }),
@@ -4100,6 +4163,14 @@ export function buildR91Body(car, addPanel) {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.613, 0.688, 1.523); pivot.userData.up = 0; pivot.userData.ang = 0.45; pivot.userData.stock = { time: 0.68, lag: s > 0 ? 0 : 0.01 + Math.random() * 0.02 }; car.add(pivot); popups.push(pivot);
     const lg = new THREE.Group(); lg.userData.side = s; pivot.add(lg); lamps.push(lg);
   }
+  // THE DOORS: its own, cut out of the model along their seams (frameless: the skin and glass, the belt strip, the
+  // mirror on its little sail), hinged at the front edge
+  const DOOR = realDoors(car, { hingeZ: 0.8, hingeX: 0.86, minX: 0.7, maxOpen: 1.05, glassX: 0.45,
+    poly: [[-0.556, 0.795], [-0.537, 0.6], [-0.506, 0.5], [-0.456, 0.4], [-0.41, 0.315], [-0.286, 0.202], [0.792, 0.202], [0.812, 0.3], [0.83, 0.4], [0.846, 0.5], [0.846, 0.6], [0.8, 0.72], [0.78, 0.795]],
+    isMirror: (x, y, z) => x > 0.78 && y > 0.65 && y < 0.92 && z > 0.33 && z < 0.62, isTrim: (x, y, z) => x > 0.66 && y > 0.7 && y < 0.93 && z > -0.3 && z < 0.8,
+    card: { x: 0.79, top: 0.74, arm: [0.5, 0.2] }, inHandle: [0.6, 0.55], handle: [0.66, -0.36, 0.885] },
+    { card: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.85, side: THREE.DoubleSide }), hide: new THREE.MeshStandardMaterial({ color: 0x232427, roughness: 0.7 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.25, metalness: 0.9 }), handle: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.5 }) });
   if (typeof fetch !== 'undefined') car.userData.bodyLoading = fetch('r91.bin').then((r) => r.arrayBuffer()).then((buf) => {
     const hl = new DataView(buf).getUint32(0, true), hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl, lo = hdr.lo, hi = hdr.hi;
     for (const p of hdr.parts) {
@@ -4114,7 +4185,7 @@ export function buildR91Body(car, addPanel) {
         const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
         if (kind === 'lamp' || kind === 'lens') { m.userData.lens = true; if (kind === 'lens') m.renderOrder = 2; lamps[side].add(m); } else pv.add(m);
         m.userData.carOffset = pv.position.clone(); addPanel(m);
-      } else { const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
+      } else { DOOR.cut(g, kind, mat, (m) => { if (kind !== 'glass') addPanel(m); }); const m = add(g, mat, kind !== 'glass'); if (kind === 'glass') m.renderOrder = 2; }
     }
     car.userData.bodyChanged = true;
   }).catch(() => { /* (no body: the file didn't load) */ });
@@ -4247,11 +4318,7 @@ export function buildR91Body(car, addPanel) {
     const tip = new THREE.Group(); tip.position.set(-0.14, 0, 0); stalk.add(tip); stalk.userData.tip = tip;
     tip.add(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.04, 12).rotateZ(Math.PI / 2), C.hide));
     tip.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.003).translate(0, 0.0115, 0), new THREE.MeshStandardMaterial({ color: 0xf2f2ea, roughness: 0.6 }))); }   // (the mark on its end, turning as it's twisted)                  // (the armrest lid between the seats)
-  // the doors' cards: a pull and an armrest each
-  for (const s of [1, -1]) {
-    cab(new THREE.BoxGeometry(0.04, 0.5, 1.2).translate(s * 0.76, 0.42, 0.2), C.dash);
-    cab(new THREE.BoxGeometry(0.06, 0.04, 0.45).translate(s * 0.73, 0.5, 0.15), C.hide);
-  }
+  // (the doors' cards, armrests and handles: on the doors themselves, so they swing with them: see realDoors)
   // two bucket seats, black hide
   for (const x of [DX, -DX]) { const st = bucketSeat(0x1b1b1e); st.position.set(x, 0.34, 0.0); st.traverse((o) => o.layers.set(2)); car.add(st); }
   // the handbrake: a short lever on the console beside his left hip, pulled up from its foot
@@ -4274,7 +4341,7 @@ export function buildR91Body(car, addPanel) {
     // (the mirrors: its two door mirrors' glass, and a rear-view mirror built at the top of the screen, angled to him)
     mirrorFaces: [{ at: [0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [-0.28, 0, -0.96] }, { at: [-0.889, 0.804, 0.409], w: 0.15, h: 0.095, n: [0.28, 0, -0.96] },
       { at: [-0.03, 0.99, 0.29], w: 0.2, h: 0.055, n: [-0.61, -0.13, -0.78], rear: true }],
-    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [-0.06, -0.68], len: 0.66 }), door: makeDoors(car, MAT.yellow, MAT.glass, { x: 0.9, y0: 0.3, y1: 1.0, z0: -0.4, z1: 0.95, hinge: 'front' }) };
+    handbrake: hbrake, helmetAt: HA, gauges, retract, stalk, wipers: makeWipers(car, { base: [0.768, 1.06], up: [0.175, -0.44], pivots: [-0.06, -0.68], len: 0.66 }), door: DOOR };
 }
 
 // A HEAD TO REAL PROPORTIONS, for a bare-headed driver (adult male averages: 23 cm chin to crown, 15.8 cm across,
