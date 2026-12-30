@@ -3,7 +3,7 @@
   "files": {
     "cockpit.js": 15,
     "godrays.js": 1,
-    "scenery.js": 27,
+    "scenery.js": 28,
     "updates.js": 213,
     "debris.js": 9,
     "effects.js": 7,
@@ -29,7 +29,7 @@
     "f1.js": 267,
     "garage.js": 71,
     "pits.js": 54,
-    "trackside.js": 18,
+    "trackside.js": 19,
     "assets.js": 1,
     "racecontrol.js": 14,
     "softbody.js": 4,
@@ -40,5 +40,5 @@
     "sandbox.js": 36,
     "humans.js": 69
   },
-  "updated": "30 Dec 17:27"
+  "updated": "30 Dec 17:28"
 }

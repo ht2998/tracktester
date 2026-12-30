@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 27;
+export const BUILD = 28;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -32,10 +32,8 @@ const scl = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // A repeating pattern painted on a canvas, used as a texture
-// WEATHERED: a painted or concrete surface that's been out in the sun and rain for years, not fresh from the
-// tin: a slight mottling, rain streaks running down from the top, grime splashed up along the bottom.
-// Paints onto a canvas already filled with its colour. (the flat clean colours were why the buildings looked
-// like grey clay models)
+// SURFACE LIFE: a slight mottling (and, if asked, rain streaks and grime along the bottom), so a big flat wall reads
+// as a real painted or concrete surface rather than a grey clay model. Paints onto a canvas already filled with its colour
 function weather(g, w, h, { streaks = 1, grime = 1, mottle = 1 } = {}) {
   let t = 99; const R = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
   for (let i = 0; i < 900 * mottle; i++) {
@@ -145,12 +143,12 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
   const back = x + depth;                      // the back wall
   const wallMat = new THREE.MeshStandardMaterial({
     map: canvasTexture(256, 256, (g, w, h) => {
-      g.fillStyle = '#d9d6cf';
+      g.fillStyle = '#eeece6';
       g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(0,0,0,0.08)';          // panel joints
       for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 2);
       for (let x = 0; x < w; x += 128) g.fillRect(x, 0, 2, h);
-      weather(g, w, h);
+      weather(g, w, h, { streaks: 0, grime: 0.25, mottle: 0.5 });     // (clean and kept up: just a faint mottling, not stained)
     }, 2, 1),
     roughness: 0.85,
   });
