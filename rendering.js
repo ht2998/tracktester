@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 296;
+const BUILD = 297;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1387,7 +1387,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, knobH: IS_R90 ? 0.11 : IS_R99 ? 0.1 : 0.275, rimR: IS_R90 ? 0.15 : IS_R99 ? 0.175 : 0, handbrakeAt: IS_R90 ? new THREE.Vector3(0.312, 0.24, 0.035) : IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : IS_R90 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.3 } : IS_R99 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.54 } : {})   /* (the TTJ-89's and TTJ-00's hidden wheel set where the car's own is, so his hands hold the one you see) */, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : IS_R91 ? { torso: { z: 0.1, y: 0.02 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, knobH: IS_R90 ? 0.11 : IS_R99 ? 0.1 : 0.275, rimR: IS_R90 ? 0.15 : IS_R99 ? 0.175 : 0, handbrakeAt: IS_R90 ? new THREE.Vector3(0.312, 0.24, 0.035) : IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47), key: new THREE.Vector3(0.17, 0.36, 0.5) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3), key: new THREE.Vector3(0.17, 0.36, 0.33) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : IS_R90 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.3 } : IS_R99 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.54 } : {})   /* (the TTJ-89's and TTJ-00's hidden wheel set where the car's own is, so his hands hold the one you see) */, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : IS_R91 ? { torso: { z: 0.1, y: 0.02 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.317 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.17 : IS_R91 ? -0.1 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
@@ -1646,12 +1646,41 @@ document.body.append(stallBtn);
     #stall-btn small { display: block; font-size: 12px; letter-spacing: 0.02em; color: #c9ccd2; margin-top: 4px; font-weight: 400; }`;
   document.head.append(st); }
 let stallShown = '';
+// THE KEY BUTTON (phones, road cars): top left, under the menu
+let keyTapped = false, exitTapped = false, exitOk = false;
+const keyBtn = document.createElement('button'); keyBtn.type = 'button'; keyBtn.id = 'key-btn'; keyBtn.textContent = 'Key';
+keyBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); keyTapped = true; });
+// EXIT: shown once the car's stopped (and, from his seat, when you look toward his door), as Drive is outside it
+const exitCarBtn = document.createElement('button'); exitCarBtn.type = 'button'; exitCarBtn.id = 'exit-car-btn';
+exitCarBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); exitTapped = true; });
+document.body.append(keyBtn, exitCarBtn);
+{ const st = document.createElement('style');
+  st.textContent = `#key-btn { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(62px + env(safe-area-inset-top)); z-index: 40; display: none;
+    width: 42px; height: 42px; border-radius: 10px; border: 0; background: rgba(20, 22, 26, 0.7); color: #f0ecd8; font: 600 12px system-ui, sans-serif; }
+    #exit-car-btn { position: fixed; top: 50%; transform: translateY(-50%); z-index: 41; display: none; padding: 11px 22px; border-radius: 10px; border: 0;
+    font: 700 16px system-ui, sans-serif; color: #1a1a14; background: #f2c14e; cursor: pointer; }`;
+  document.head.append(st); }
+function updateExit() {
+  const phone = matchMedia('(pointer: coarse)').matches;
+  keyBtn.style.display = phone && IS_ROAD && !heavyMode && !driverOut && !sbDriverOut && !(sandbox?.open) ? 'block' : 'none';
+  const seat = sandbox && !sandbox.open && !heavyMode && !driverOut && !driverDead && !sbDriverOut && !WASHER && physics.speedKmh < 2 ? sandbox.ctx.driverSeat?.() : null;
+  let ok = !!seat, side = seat ? seat.sides[0] : 1;
+  // (from his own seat: only once you've turned to look at his door)
+  if (ok && cameraMode === 'cockpit') ok = side === 1 ? look.yaw > 0.6 : look.yaw < -0.6;
+  exitOk = ok;
+  const txt = phone ? 'Exit' : 'Exit  [Z]';
+  if (exitCarBtn.textContent !== txt) exitCarBtn.textContent = txt;
+  exitCarBtn.style.display = ok ? 'block' : 'none';
+  // (on the door's side of the screen: his door's on the right of the car when he sits on the right)
+  const right = cameraMode === 'cockpit' ? side !== 1 : side !== 1;
+  exitCarBtn.style.left = right ? '' : '16px'; exitCarBtn.style.right = right ? '16px' : '';
+}
 let clogWarned = false;
 function updateStallButton() {
   const touchy = matchMedia('(pointer: coarse)').matches;
-  const want = physics.stalled && !heavyMode
-    ? (physics.cranking > 0 ? 'STARTING…' : `STALLED · ${touchy ? 'TAP' : 'PRESS I'} TO RESTART`)
-      + (physics.cranking > 0 ? '' : physics.gear >= 3 ? '<small>Shift down to 1st first, or it\'ll stall again</small>' : '')
+  const want = physics.stalled && !heavyMode && !sbDriverOut && !driverOut
+    ? (physics.cranking > 0 ? 'STARTING…' : physics.keyOff ? `ENGINE OFF · ${touchy ? 'TAP' : 'PRESS K'} TO START` : `STALLED · ${touchy ? 'TAP' : 'PRESS I'} TO RESTART`)
+      + (physics.cranking > 0 || physics.keyOff ? '' : physics.gear >= 3 ? '<small>Shift down to 1st first, or it\'ll stall again</small>' : '')
     : '';
   if (want !== stallShown) { stallShown = want; stallBtn.innerHTML = want; stallBtn.style.display = want ? 'block' : 'none'; }
   // (a one-off warning when the radiator's packed with grass)
@@ -6633,6 +6662,13 @@ renderer.setAnimationLoop(() => {
 
   if (wasTapped('reverse')) physics.toggleReverse();
   if (wasTapped('ignition')) physics.restartEngine();
+  // THE KEY (K, or the key button on a phone): his hand to it and a turn; the engine off, or started
+  if ((wasTapped('key') || keyTapped) && !heavyMode && !driverOut && !sbDriverOut && !driverDead) { if (physics.ignition()) f1Cockpit?.press?.('key'); }
+  keyTapped = false;
+  // GETTING OUT (Z, or the Exit button): once the sandbox has been opened, stopped, he gets out and you're him
+  updateExit();
+  if ((wasTapped('use') || exitTapped) && exitOk) { exitTapped = false; openSandbox(); if (!sandbox.driver?.root?.parent) sandbox.toggleDriver(); }
+  exitTapped = false;
   updateStallButton();
   applyDamageSetting();   // (every frame, so computer cars that join later get it too)
   if (wasTapped('shiftUp')) physics.shiftUp();
@@ -6675,7 +6711,7 @@ renderer.setAnimationLoop(() => {
   // the clutch (X) and you can rev it up ready; touch the throttle without
   // it and the brakes let go: that's a jump start)
   if (aiField?.holdPlayer && !(input.throttle > 0.05 && !input.clutch)) input.brake = 1;
-  if (driverOut || driverDead || washerParty) { input.throttle = 0; input.brake = 1; input.steer = 0; }     // (nobody in it, or nobody alive, or he's out with his trophy)
+  if (driverOut || driverDead || washerParty || sbDriverOut) { input.throttle = 0; input.brake = 1; input.steer = 0; if (sbDriverOut) input.handbrake = true; }     // (nobody in it: in gear and still, it stays where it is)     // (nobody in it, or nobody alive, or he's out with his trophy)
   craneInput(input);
   if (sandbox?.me) { input.throttle = 0; input.brake = 1; input.steer = 0; }   // (you're someone in the sandbox: the car waits)
   if (cameraMode === 'spectator' && !crane) { input.throttle = 0; input.brake = 1; input.steer = 0; }     // (flying about: the car waits)
@@ -6749,7 +6785,7 @@ renderer.setAnimationLoop(() => {
     if (e.type === 'engineOut') knockEngineOut();
     if (e.type === 'exploded') explodeCar();
     if (e.type === 'stall') showToast('STALLED');
-    if (e.type === 'crank') engineSound.playCrank?.();
+    if (e.type === 'crank') { if (IS_ROAD) engineSound.playStart?.(); else engineSound.playCrank?.(); }
     if (e.type === 'sumpCracked') showToast('SUMP CRACKED: LEAKING OIL');
     if (e.type === 'blowout') {
       engineSound.playBlowout();

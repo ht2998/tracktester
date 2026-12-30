@@ -21,11 +21,21 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 211;
+export const BUILD = 212;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 166, date: '30 Dec 2026', title: 'The key, and a real start-up',
+    items: [
+      ['The ignition key', 'Road cars have a key: K on a keyboard, or the Key button under the menu on a phone. Turn it and the driver reaches over and switches the engine off; turn it again and the starter turns it over until it fires, from a real car recorded starting up, before the car\'s own engine takes over', 'new'],
+      ['Helmets on heads', 'Road car drivers\' helmets sit on their necks again instead of floating behind them in the headrest', 'fix'],
+      ['The garage', 'The car in the garage now has its driver properly sat in it, not just his helmet', 'fix'],
+      ['Pulling away', 'The TTJ-90\'s revs stab up as you pull away, drop as the clutch bites, then keep climbing, instead of sitting flat', 'fix'],
+      ['Run-over grass', 'Grass you\'ve driven over stays flattened as far as you can see, instead of growing back once you\'re 45 m away', 'fix'],
+    ],
+  },
   {
     id: 165, date: '29 Dec 2026', title: 'Gloves and a steadier cockpit',
     items: [

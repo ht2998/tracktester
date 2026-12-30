@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -139,7 +139,7 @@ export class Sandbox {
     this.exitBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.leave(); });
     document.body.appendChild(this.exitBtn);
     // DRIVE: as the driver, standing by the car on the steering wheel's side (either side of a single-seater): a
-    // button to get back in and drive (E on a keyboard)
+    // button to get back in and drive (Z on a keyboard)
     this.driveBtn = css(document.createElement('button'), 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:41;display:none;padding:11px 22px;border-radius:10px;border:0;font:700 16px system-ui,sans-serif;color:#1a1a14;background:#f5d36b;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.35)');
     this.driveBtn.type = 'button'; this.driveBtn.setAttribute('data-sb', '1');
     this.driveBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.driveAway(); });
@@ -243,14 +243,14 @@ export class Sandbox {
   hookInput() {
     const el = this.ctx.renderer.domElement;
     // (being someone: the keys are theirs, not the car's; captured before the game sees them)
-    const MINE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyV', 'Tab', 'KeyE', 'KeyQ', 'KeyX', 'KeyF', 'KeyR']);
+    const MINE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyV', 'Tab', 'KeyE', 'KeyQ', 'KeyX', 'KeyF', 'KeyR', 'KeyZ']);
     window.addEventListener('keydown', (e) => {
       if (!this.me || !MINE.has(e.code)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
       if (e.code === 'Tab') { this.setCaptured(!this.captured); return; }
       if (e.code === 'KeyV') { this.view = this.view === 1 ? 3 : 1; return; }
-      if (e.code === 'KeyE' && this.canDrive) { this.driveAway(); return; }
+      if (e.code === 'KeyZ' && this.canDrive) { this.driveAway(); return; }   // (Z: E changes gear up once you're in)
       if (e.code === 'KeyC') { this.crouch = !this.crouch; return; }
       this.press(e.code, true);
     }, true);
@@ -635,7 +635,7 @@ export class Sandbox {
     let near = false;
     if (show) { const s = this.ctx.driverSeat?.(); if (s) for (const side of s.sides) { const dx = d.x - (s.door[side][0]), dz = d.z - (s.door[side][1]); if (dx * dx + dz * dz < 1.4 * 1.4) near = true; } }
     this.canDrive = near;
-    this.driveBtn.textContent = this.phone ? 'Drive' : 'Drive  [E]';
+    this.driveBtn.textContent = this.phone ? 'Drive' : 'Drive  [Z]';
     this.driveBtn.style.display = near ? '' : 'none';
   }
   toggleDriver() {
