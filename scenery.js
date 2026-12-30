@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 30;
+export const BUILD = 31;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -32,6 +32,24 @@ const scl = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // A repeating pattern painted on a canvas, used as a texture
+// THE BUBBLE FOR STATIC THINGS: meshes that needn't be drawn when far off (far, in metres past their edge), and only
+// cast shadows when near (shadow). cullScenery(at) is called by the renderer a few times a second
+const CULL = [];
+export function cullable(mesh, far = 600, shadow = 120) {
+  const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+  mesh.updateMatrixWorld(true);
+  const c = g.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld);
+  CULL.push({ mesh, x: c.x, y: c.y, z: c.z, r: g.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis(), far, shadow, cast: mesh.castShadow });
+  return mesh;
+}
+export function cullScenery(at) {
+  for (const e of CULL) {
+    const d = Math.hypot(e.x - at.x, e.y - at.y, e.z - at.z) - e.r;
+    e.mesh.visible = d < e.far;
+    if (e.cast !== false || e.shadow > 0) e.mesh.castShadow = d < e.shadow && (e.cast || e.shadow > 0);
+  }
+}
+
 // MERGED: many small static pieces (window frames, stripes...) as ONE mesh, so they cost one draw instead of hundreds.
 // parts: [geometry, matrix, colour?] (with colours, the material should have vertexColors)
 const _mm = new THREE.Matrix4(), _mn = new THREE.Matrix3();
@@ -629,7 +647,7 @@ function buildArmco(scene, runs) {
   const postMesh = new THREE.InstancedMesh(postGeo,
     new THREE.MeshStandardMaterial({ color: 0x6b7178, roughness: 0.6, metalness: 0.5 }), posts);
   postMesh.castShadow = true;
-  scene.add(railMesh, postMesh);
+  scene.add(postMesh);
 
   const tilt = new THREE.Quaternion(), turn = new THREE.Quaternion(), axis = new THREE.Vector3();
   // (lo..hi: only the stations that moved; the rest of the rail's left as it is)
@@ -705,6 +723,25 @@ function buildArmco(scene, runs) {
     postMesh.instanceMatrix.needsUpdate = true;
   };
   finish();
+  // THE RAILS IN PIECES: the whole track's Armco is about a million triangles, and as one mesh it was always drawn,
+  // twice over (again for the shadows), wherever you were. Now it's drawn in 40 m pieces that share the one set of
+  // points (so dents still work the same): only the pieces in view and near enough are drawn, and only the
+  // nearest cast shadows
+  {
+    const CH = 160, _v = new THREE.Vector3();
+    for (const r of list) for (let a = 0; a < r.n - 1; a += CH) {
+      const b = Math.min(r.n - 1, a + CH), idx = [];
+      RAILS.forEach((_, k) => { const base = r.v0 + k * r.n * P;
+        for (let i = a; i < b; i++) for (let j = 0; j < P - 1; j++) { const p = base + i * P + j, q2 = p + P; idx.push(p, q2, p + 1, p + 1, q2, q2 + 1); } });
+      const g = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]);
+      g.setIndex(idx);
+      const sm = r.s[Math.floor((a + b) / 2)], cx = r.ax + r.u.x * sm, cz = r.az + r.u.z * sm;
+      g.boundingSphere = new THREE.Sphere(_v.set(cx, groundAt(cx, cz) + 0.7, cz).clone(), (r.s[b] - r.s[a]) / 2 + 2);
+      const m = new THREE.Mesh(g, steel); m.receiveShadow = true;
+      scene.add(m); cullable(m, 420, 90);
+    }
+  }
   // A hit: the dent is deepest where the car struck and fades out either
   // side; harder hits push further and spread wider
   const dentAt = (r, point, normal, speed) => {

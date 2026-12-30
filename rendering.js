@@ -17,7 +17,8 @@ import { TyreSmoke } from './smoke.js';
 import { Hud } from './hud.js';
 import { OilSlicks } from './oil.js';
 import { SkidMarks, TyreShreds } from './skids.js';
-import { buildScenery, rampHeight } from './scenery.js';
+import { buildScenery, rampHeight, cullScenery } from './scenery.js';
+let cullTick = 0;
 import { GrassPatch, GrassField, StoneField, fernTexture } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
@@ -81,7 +82,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 317;
+const BUILD = 318;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -7129,6 +7130,7 @@ renderer.setAnimationLoop(() => {
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
     updateWake(viewAt); focusAt(viewAt);
+    if ((cullTick -= 1) <= 0) { cullTick = 6; cullScenery(camera.position); }   // (far scenery hidden, shadows only near: a few times a second)
     sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
