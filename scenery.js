@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 33;
+export const BUILD = 34;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1287,6 +1287,8 @@ function buildRamps(scene, list) {
 // plain concrete, shops with awnings along the bottom, clutter on the roofs
 // ---------------------------------------------------------------------
 function buildCity(scene, lots, seed = 4242) {
+  // (each piece in the bubble: not drawn past 650 m, its shadow only within 150 m)
+  const addC = (m) => { scene.add(m); cullable(m, 650, 150); return m; };
   let t = seed;
   const rnd = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
   const echoes = [];
@@ -1336,34 +1338,34 @@ function buildCity(scene, lots, seed = 4242) {
     const block = new THREE.Mesh(new THREE.BoxGeometry(w, H - 4.2, d), new THREE.MeshStandardMaterial({ map: tex, roughness: style === 1 ? 0.25 : 0.85, metalness: style === 1 ? 0.4 : 0 }));
     block.position.set(cx, 4.2 + (H - 4.2) / 2, cz);
     block.castShadow = block.receiveShadow = true;
-    scene.add(block);
+    addC(block);
     // the ground floor: shops, set back a little, with an awning
     const st = shopTex.clone(); st.needsUpdate = true; st.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 6)), 1);
     const shop = new THREE.Mesh(new THREE.BoxGeometry(w - 0.6, 4.2, d - 0.6), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }));
-    shop.position.set(cx, 2.1, cz); shop.castShadow = shop.receiveShadow = true; scene.add(shop);
+    shop.position.set(cx, 2.1, cz); shop.castShadow = shop.receiveShadow = true; addC(shop);
     const awn = new THREE.MeshStandardMaterial({ color: AWN[Math.floor(rnd() * AWN.length)], roughness: 0.8, side: THREE.DoubleSide });
     for (const [ax, az, len, rot] of [[cx, z0 - 0.3, w * 0.7, 0], [cx, z1 + 0.3, w * 0.7, Math.PI], [x0 - 0.3, cz, d * 0.7, -Math.PI / 2], [x1 + 0.3, cz, d * 0.7, Math.PI / 2]]) {
       const a = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.4), awn);
       a.position.set(ax, 3.4, az); a.rotation.set(0, rot, 0); a.rotateX(-0.9);
       a.translateY(-0.5);
-      scene.add(a);
+      addC(a);
     }
     // the roof: a parapet, and units, a water drum, a stair hut
     const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.8, d + 0.3), roofMat);
-    roof.position.set(cx, H + 0.1, cz); roof.castShadow = true; scene.add(roof);
+    roof.position.set(cx, H + 0.1, cz); roof.castShadow = true; addC(roof);
     for (let i = 0, n = 2 + Math.floor(rnd() * 4); i < n; i++) {
       const u = new THREE.Mesh(new THREE.BoxGeometry(1.2 + rnd(), 1 + rnd() * 0.6, 1 + rnd()), kitMat);
-      u.position.set(x0 + 1.5 + rnd() * (w - 3), H + 0.9, z0 + 1.5 + rnd() * (d - 3)); u.castShadow = true; scene.add(u);
+      u.position.set(x0 + 1.5 + rnd() * (w - 3), H + 0.9, z0 + 1.5 + rnd() * (d - 3)); u.castShadow = true; addC(u);
     }
     if (rnd() < 0.6) {
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 16), kitMat);
-      drum.position.set(x0 + 2 + rnd() * (w - 4), H + 2.2, z0 + 2 + rnd() * (d - 4)); drum.castShadow = true; scene.add(drum);
+      drum.position.set(x0 + 2 + rnd() * (w - 4), H + 2.2, z0 + 2 + rnd() * (d - 4)); drum.castShadow = true; addC(drum);
     }
     const hut = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 3.4), roofMat);
-    hut.position.set(x1 - 2.2, H + 1.8, z1 - 2.4); hut.castShadow = true; scene.add(hut);
+    hut.position.set(x1 - 2.2, H + 1.8, z1 - 2.4); hut.castShadow = true; addC(hut);
     // the pavement round it
     const pv = new THREE.Mesh(new THREE.PlaneGeometry(w + 5, d + 5), pave);
-    pv.rotation.x = -Math.PI / 2; pv.position.set(cx, 0.025, cz); pv.receiveShadow = true; scene.add(pv);
+    pv.rotation.x = -Math.PI / 2; pv.position.set(cx, 0.025, cz); pv.receiveShadow = true; addC(pv);
     addCollider(x0, x1, z0, z1, 'building');
     ROOFS.push({ minX: x0 - 0.3, maxX: x1 + 0.3, minZ: z0 - 0.3, maxZ: z1 + 0.3, height: H });
     echoes.push(box(x0, 0, z0, x1, H, z1, 1));
@@ -1387,7 +1389,7 @@ function buildStairs(scene, x0, z0, { width = 2.4, n = 12, riser = 0.17, tread =
   const H = n * riser, mat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
   const nose = new THREE.MeshStandardMaterial({ color: 0xd8b13a, roughness: 0.7 });
   const rail = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: 0.4, metalness: 0.6 });
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; addC(o); return o; };
   const cx = x0 + width / 2;
   for (let i = 1; i <= n; i++) {
     const za = z0 + (i - 1) * tread, top = i * riser;
