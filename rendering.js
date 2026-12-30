@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 305;
+const BUILD = 306;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1895,6 +1895,7 @@ function openSandbox(quiet = false) {
       if (M) return { at: M.seatAt, face: M.fwd, mats: driverMats, moves: M.out, pose: 'CAR_SIT_FWD' };
       return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
     driverEnter: () => doorMoves()?.in || null,
+    thud: () => engineSound.playThud?.(0.6),
     driverIn: () => { sbDriverOut = false; driverInCar(true); },
     // (where his seat is: the doors either side of it, or the one side for a car with its wheel off-centre)
     driverSeat: () => {

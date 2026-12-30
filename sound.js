@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 37;
+export const BUILD = 38;
 const DECODE = 'decodeAu' + 'dioData';
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
@@ -2224,6 +2224,18 @@ export class EngineSound {
   // (no pure tones), so it sounds like metal breaking, not like music:
   //   a hard CLUNK -> broken parts clattering as the engine spins down
   //   -> grinding to a halt with a final clunk -> a hiss of oil and steam
+  // A FIST ON A CAR: a dull thud, the panel's low knock and a little of its hollow ring, gone in a moment
+  playThud(level = 0.6) {
+    if (!this.ctx || !this.noise) return;
+    const ctx = this.ctx, t0 = ctx.currentTime, out = this.master;
+    for (const [type, freq, q, peak, len] of [['lowpass', 160, 0.8, 1.6, 0.16], ['bandpass', 380, 2.2, 0.7, 0.12], ['bandpass', 900, 3, 0.18, 0.06]]) {
+      const src = ctx.createBufferSource(); src.buffer = this.noise;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq * (0.9 + Math.random() * 0.2); f.Q.value = q;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak * level, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t0 + len);
+      src.connect(f).connect(g).connect(out); src.start(t0, Math.random()); src.stop(t0 + len + 0.03);
+    }
+  }
+
   playClunk() {
     if (!this.ctx) return;
     const ctx = this.ctx;
