@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 309;
+const BUILD = 310;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3696,6 +3696,13 @@ function separatePeople() {
     p.x += _sepB.x - _sepA.x; p.z += _sepB.z - _sepA.z; p.root.position.x = p.x; p.root.position.z = p.z;
   }
 }
+// WHERE THE DETAIL IS CENTRED: the camera, except when you're someone in the sandbox, seen from behind: then him. Zooming the
+// camera in and out on him (it goes up to 14 m back) moved the grass's and the trees' detail with it, and they thinned and
+// thickened round him as if reloading
+function focusAt(v) {
+  const me = sandbox?.me; if (!me || sandbox.view === 1 || !me.root.parent) return v;
+  const y = v.y; me.root.getWorldPosition(v); v.y = y; return v;
+}
 // knock someone flying (v: the push, in the world)
 function knockPerson(h, vx, vy, vz) {
   // (into his own surroundings' terms: some people stand in a group that's moved or turned)
@@ -7091,6 +7098,7 @@ renderer.setAnimationLoop(() => {
   if (SEPANG) {
     camera.getWorldDirection(viewDir);
     camera.getWorldPosition(viewAt);
+    focusAt(viewAt);
     const halfView = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
     { const t = pt(); grass.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
     tallGrass?.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y); ferns?.update(viewAt.x, viewAt.z, viewDir.x, viewDir.z, halfView, viewAt.y);
@@ -7098,7 +7106,7 @@ renderer.setAnimationLoop(() => {
   }
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
-    updateWake(viewAt);
+    updateWake(viewAt); focusAt(viewAt);
     sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
