@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 307;
+const BUILD = 308;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -521,6 +521,8 @@ const GRASS = { minX: -24, maxX: -5, minZ: 16, maxZ: 44 };
 const surfaceClear = (want) => (x, z) => !(rain.roofAt(x, z) > 0) && !pits?.inLane?.(x, z) && sepang.cleanly(want, x, z);
 const grass = SEPANG
   ? new GrassField(scene, surfaceClear('grass'), {
+    // (quick: plainly grass on the circuit's 1 m map, three squares clear of anything else, and not under a roof)
+    quick: (x, z) => { for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) if (sepang.surfaceAt(x + dx, z + dz) !== 'grass') return false; return !(rain.roofAt(x, z) > 0); },
     groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), outer: 1.5,   // (outer: the light grass reaching half as far again) density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });

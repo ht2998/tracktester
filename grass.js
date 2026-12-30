@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 32;
+export const BUILD = 33;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -560,8 +560,8 @@ function fieldMaterial(shared, ring, tex = BLADE_TEX) {
 // per dot, reaching `reach` m each way. Dots it newly covers are cleared, then filled in a few at
 // a time, nearest first, within a time limit each frame.
 class GrassMap {
-  constructor(res, reach, isGrass, groundY) {
-    this.res = res; this.isGrass = isGrass; this.groundY = groundY;
+  constructor(res, reach, isGrass, groundY, quick = null) {
+    this.res = res; this.isGrass = isGrass; this.groundY = groundY; this.quick = quick;
     this.n = 2 * Math.ceil(reach / res) + 8;          // (always even: the window is centred on half of it)
     const n = this.n;
     this.data = new Float32Array(n * n * 2);
@@ -583,12 +583,21 @@ class GrassMap {
     if (!old || Math.abs(nx - old[0]) >= n || Math.abs(nz - old[1]) >= n) {
       this.queue = []; this.qHead = 0; d.fill(0);
       const f = this.fillOrder;
-      for (let k = 0; k < f.length; k += 2) this.queue.push(nx + f[k], nz + f[k + 1]);
+      for (let k = 0; k < f.length; k += 2) {
+        const i = nx + f[k], j = nz + f[k + 1]; this.queue.push(i, j);
+        if (this.quick) { const wx = i * this.res, wz = j * this.res; if (this.quick(wx, wz)) { const o = (this.wrap(j) * n + this.wrap(i)) * 2; d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz); } }
+      }
     } else {
       const q = this.queue;
       for (let i = nx; i < nx + n; i++) {
         const newCol = i < old[0] || i >= old[0] + n;
-        for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) { d[(this.wrap(j) * n + this.wrap(i)) * 2] = 0; q.push(i, j); }
+        for (let j = nz; j < nz + n; j++) if (newCol || j < old[1] || j >= old[1] + n) {
+          // (ground just come into view grows grass at once where it's plainly grass (well away from anything laid on
+          // it), on its ground; the careful look, right up to the edges, follows a moment later. It used to wait
+          // bare for that, and at speed the grass ahead was bare ground)
+          const o = (this.wrap(j) * n + this.wrap(i)) * 2, wx = i * this.res, wz = j * this.res;
+          if (this.quick && this.quick(wx, wz)) { d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz); } else d[o] = 0;
+          q.push(i, j); }
       }
     }
     this.at = [nx, nz];
@@ -623,7 +632,7 @@ export class GrassField {
   // tex: the picture on the cards (four clumps across, roots at the bottom); heightK, widthK: how much
   // taller and wider than lawn grass; tint: a colour it's multiplied by; budget: ms a frame for
   // filling in where it grows
-  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, outer = 1, tex = BLADE_TEX, heightK = 1, widthK = 1, tint = [1, 1, 1], budget = 1.5 } = {}) {
+  constructor(scene, isGrass, { groundY = 0, near = 10, far = 70, density = 20, outer = 1, tex = BLADE_TEX, heightK = 1, widthK = 1, tint = [1, 1, 1], budget = 1.5, quick = null } = {}) {
     this.isGrass = isGrass;
     this.groundY = groundY;
     this.far = far;
@@ -640,8 +649,8 @@ export class GrassField {
     this.far = far;
     // Where grass grows, and the ground's height: two pictures that follow the camera (a fine
     // one close by, where you can see the grass's edge, and a coarse one out to the furthest grass)
-    this.fine = new GrassMap(FINE_RES, FINE_REACH, isGrass, groundY);
-    this.coarse = new GrassMap(MASK_RES, far, isGrass, groundY);
+    this.fine = new GrassMap(FINE_RES, FINE_REACH, isGrass, groundY, quick);
+    this.coarse = new GrassMap(MASK_RES, far, isGrass, groundY, quick);
     // Where tyres have run: another, finer one (and every spot run over, kept for good)
     const reach = Math.min(far, CRUSH_REACH);
     this.crushN = 2 * Math.ceil(reach / CRUSH_RES) + 8;
