@@ -21,11 +21,20 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 213;
+export const BUILD = 214;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 168, date: '30 Dec 2026', title: 'A proper pit building, stairs, and people who fall like people',
+    items: [
+      ['The pit building', 'Two floors now: a glass upper floor with a balcony along the front and a thin white roof over it, a band of glass above the garage doors, each garage with its team\'s colours, and race control up on top', 'new'],
+      ['Stairs', 'A flight of steps up to a platform in the test area, past the garages', 'new'],
+      ['Falling like people', 'Anyone knocked flying stays in one piece the way a real body does: knees and elbows only bend the right way, hips, shoulders and necks only go as far as they can, and arms and legs never pass through each other or the body', 'fix'],
+      ['Out of the way', 'People never stand inside the safety car, the ambulance or the recovery trucks: they stop at the side, and one that pulls up on top of someone pushes him aside', 'fix'],
+    ],
+  },
   {
     id: 167, date: '30 Dec 2026', title: 'Ramps, a bit of city, and greener grass',
     items: [
