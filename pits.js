@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 49;
+export const BUILD = 51;
 
 import * as THREE from 'three';
 
@@ -637,6 +637,36 @@ export class Person {
       // a move made of key poses (a vault, climbing out of a car): each key
       // has its time, the pose, where he is and how high he's lifted
       if (a.vault && !a.keys) { a.keys = vaultKeys([this.x, this.z], a.vault, a.h ?? 0.75); }
+      // (a SMOOTH one: one flowing movement through its keys, not a stop at each: every joint, where he is and which way he
+      // faces carried on through each key at the pace it's going (a curve through them all), easing in only at the very
+      // start and out at the very end; '@' for a key's pose or face means as he was when it began; a key's call happens
+      // as he passes it)
+      if (a.keys && a.smooth) {
+        if (a.k == null) { a.k = 0; a.from = [this.x, this.z]; a.face0 = this.face; a.p0 = {}; for (const key of KEYS) a.p0[key] = this.p[key] || 0; a.called = 0; }
+        a.k += dt;
+        const K = a.keys, n = K.length, total = K[n - 1].t;
+        while (a.called < n && a.k >= K[a.called].t) { K[a.called].call?.(); a.called++; }
+        let j = 0; while (j < n - 2 && a.k > K[j + 1].t) j++;
+        const lin = Math.max(0, Math.min(1, (a.k - K[j].t) / Math.max(1e-3, K[j + 1].t - K[j].t)));
+        const u = j === 0 && n > 2 ? lin * lin * (2 - lin) : j === n - 2 && n > 2 ? lin * (1 + lin - lin * lin) : n === 2 ? lin * lin * (3 - 2 * lin) : lin;   // (eased only at the two ends)
+        const I = [Math.max(0, j - 1), j, j + 1, Math.min(n - 1, j + 2)].map((i) => K[i]);
+        const cr = (p0, p1, p2, p3) => 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+        const PP = I.map((f) => (f.pose === '@' ? a.p0 : POSES[f.pose] || f.pose));
+        for (const key of KEYS) this.p[key] = cr(PP[0][key] || 0, PP[1][key] || 0, PP[2][key] || 0, PP[3][key] || 0);
+        let last = a.from; const AT = []; for (let i = 0; i < n; i++) { last = K[i].at || last; AT[i] = last; }
+        const ai = [Math.max(0, j - 1), j, j + 1, Math.min(n - 1, j + 2)].map((i) => AT[i]);
+        this.x = cr(ai[0][0], ai[1][0], ai[2][0], ai[3][0]); this.z = cr(ai[0][1], ai[1][1], ai[2][1], ai[3][1]);
+        // (faces: each unwound to the nearest turn of the one before, so he never spins the long way round)
+        let lf = a.face0; const FC = []; for (let i = 0; i < n; i++) { let f = K[i].face === '@' || K[i].face == null ? lf : K[i].face; f = lf + Math.atan2(Math.sin(f - lf), Math.cos(f - lf)); FC[i] = lf = f; }
+        const fi = [Math.max(0, j - 1), j, j + 1, Math.min(n - 1, j + 2)].map((i) => FC[i]);
+        this.face = cr(fi[0], fi[1], fi[2], fi[3]);
+        // (a step or two between keys marked walk: his legs walk it, at the pace he's going, so his feet don't slide)
+        const mv = Math.hypot(this.x - (a.px ?? this.x), this.z - (a.pz ?? this.z)) / Math.max(dt, 1e-3); a.px = this.x; a.pz = this.z;
+        this.keyWalk = !!K[j + 1].walk && mv > 0.15; if (this.keyWalk) speed = mv;
+        lift = 0; this.keyed = true;
+        if (a.k >= total) { this.queue.shift(); this.want = a.after || 'STAND'; this.keyed = false; this.keyWalk = false; continue; }
+        break;
+      }
       if (a.keys) {
         if (a.k == null) { a.k = 0; a.from = [this.x, this.z]; for (const f of a.keys) if (!f.at) f.at = null; }
         a.k += dt;
@@ -731,7 +761,7 @@ export class Person {
     const flinchPose = this.flinchT > 0 ? (this.want === 'SEAT' ? 'SEAT_FLINCH' : 'FLINCH') : null;
     const P = POSES[flinchPose || (idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
     if (!this.keyed) for (const key of KEYS) this.p[key] += ((P[key] || 0) - this.p[key]) * k;
-    const walking = speed > 0 && !this.keyed;
+    const walking = speed > 0 && (!this.keyed || this.keyWalk);
     this.moving += ((walking ? 1 : 0) - this.moving) * Math.min(1, dt * 8);
     // (walking to running, and back, blended over a moment: never a jump from one to the other)
     this.runK = (this.runK || 0) + ((speed > 3 ? 1 : 0) - (this.runK || 0)) * Math.min(1, dt * 3.5);
