@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 33;
+export const BUILD = 34;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -655,6 +655,7 @@ export class Sandbox {
     const p = this.spawn(out.mats, out.at); if (!p) return;
     p.place(out.at.x, out.at.z, out.face); if (p.home) p.home.face = out.face; p.isDriver = true; this.driver = p;
     this.become(p); this.driverText();
+    this.setTool('hit');      // (out of the car, your hands are your hands: always Hit, whatever was picked before)
     // (a car with real doors: he gets out through his, from his seat, before he's yours)
     if (out.moves) { p.scripted = true; p.want = out.pose || 'STAND'; p.queue.push(...out.moves, { fn: () => { p.scripted = false; this.markHome(p); } }); }
   }
