@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 38;
+export const BUILD = 39;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1250,9 +1250,19 @@ export class CarPhysics {
   // Turn the key: the starter turns it over for a moment, then it fires
   restartEngine() {
     if (!this.stalled || this.cranking > 0 || this.engineBlown || this.fuel <= 0) return false;
-    this.cranking = 0.7;
+    this.cranking = this.spec.crankTime ?? 0.7;      // (a road car turns over as long as its recording does)
     this.events.push({ type: 'crank' });
     return true;
+  }
+
+  // THE KEY: turned with the engine running, it's switched off (it stays in gear, so the car doesn't roll); turned
+  // with it off, the starter turns it over. Says what it did: 'on', 'off' or nothing
+  ignition() {
+    if (this.cranking > 0) return null;
+    if (this.stalled) return this.restartEngine() ? 'on' : null;
+    if (this.engineBlown || this.fuel <= 0) return null;
+    this.stalled = true; this.keyOff = true; this.stallTimer = 0; this.events.push({ type: 'off' });
+    return 'off';
   }
 
   get fuelLevel() {
@@ -1574,7 +1584,7 @@ export class CarPhysics {
     if (this.cranking > 0) {
       this.cranking -= h;
       this.rpm += (260 - this.rpm) * Math.min(1, 12 * h);
-      if (this.cranking <= 0) { this.cranking = 0; this.stalled = false; this.rpm = s.idleRpm * 1.4; this.events.push({ type: 'started' }); }
+      if (this.cranking <= 0) { this.cranking = 0; this.stalled = false; this.keyOff = false; this.rpm = s.idleRpm * 1.4; this.events.push({ type: 'started' }); }
     }
     // Lugging: flat out at very low revs in a high gear, the clutch fully in
     // (the engine shudders and knocks, and it hurts the bearings)

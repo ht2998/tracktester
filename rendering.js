@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 295;
+const BUILD = 296;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5395,7 +5395,9 @@ function updateHeadG(dt) {
   headG.pitch = Math.max(-0.7, Math.min(0.7, headG.pitch)); headG.roll = Math.max(-0.6, Math.min(0.6, headG.roll));
   // the helmet, turned about his neck
   const H = carModel.car.userData.f1?.helmet;
-  if (H?.length) {
+  // (a road car's helmet is put on his neck, swinging on it, with the whiplash further down: this would put it back
+  // where the car's model had it, 20 cm behind him, every frame)
+  if (H?.length && !(IS_ROAD && f1Cockpit)) {
     if (!headG.pivot) { const b = new THREE.Box3(); for (const m of H) { m.geometry.computeBoundingBox?.(); if (m.geometry.boundingBox) b.union(m.geometry.boundingBox); } headG.pivot = b.isEmpty() ? new THREE.Vector3(0, 0.62, 0) : new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y - 0.02, (b.min.z + b.max.z) / 2); }
     _hq.setFromEuler(_he.set(headG.pitch, 0, headG.roll));
     _hp.copy(headG.pivot).applyQuaternion(_hq);
