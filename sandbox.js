@@ -19,7 +19,7 @@ import { stairsAt } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 40;
+export const BUILD = 41;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -234,6 +234,7 @@ export class Sandbox {
       b.type = 'button'; b.textContent = t; b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); fn(b); }); return b; };
     const lit = (b, on) => { b.style.background = on ? 'rgba(201,138,28,0.92)' : 'rgba(40,44,36,0.8)'; b.style.color = on ? '#111' : '#eee'; };
     this.runBtn = pb('Run', (b) => { this.runOn = !this.runOn; if (this.runOn) this.crouch = false; lit(b, this.runOn); lit(this.duckBtn, this.crouch); });
+    this.poseBtn = pb('Pose', () => this.cyclePose());
     this.duckBtn = pb('Crouch', (b) => { this.crouch = !this.crouch; if (this.crouch) this.runOn = false; lit(b, this.crouch); lit(this.runBtn, this.runOn); });
     this.viewBtn = pb('1st', (b) => { this.view = this.view === 1 ? 3 : 1; b.textContent = this.view === 1 ? '3rd' : '1st'; });
     const jump = pb('Jump', () => this.press('Space', true), true); jump.style.gridRow = 'span 2';
@@ -408,8 +409,8 @@ export class Sandbox {
   hintText() {
     if (!this.me) { this.hint.style.display = 'none'; return; }
     this.hint.style.display = 'block';
-    this.hint.textContent = this.captured ? 'WASD move · Space jump · Shift sprint · C crouch · V view · Tab free the mouse'
-      : 'Tab or click the world to lock the mouse · WASD move · Space jump · Shift sprint · C crouch · V view';
+    this.hint.textContent = this.captured ? 'WASD move · Space jump · Shift sprint · C crouch · B pose by the car · V view · Tab free the mouse'
+      : 'Tab or click the world to lock the mouse · WASD move · Space jump · Shift sprint · C crouch · B pose by the car · V view';
   }
 
   // ---------------------------------------------------------------- picking
