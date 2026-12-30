@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 308;
+const BUILD = 309;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3662,6 +3662,40 @@ function personAt(pt) {
   }
   return null;
 }
+// PEOPLE ARE SOLID TO EACH OTHER: nobody walks through anybody. Anyone closer than two bodies' width to someone
+// else is pushed apart, each by their share: someone walking into someone standing still shoulders them aside (the
+// one standing gives way most), and a pit crew at work, someone getting in or out of a car, lying down or keyed
+// into a move, holds their ground (others move round them)
+const _sepA = new THREE.Vector3(), _sepB = new THREE.Vector3(), _sepL = [], _sepGrid = new Map();
+function separatePeople() {
+  const L = _sepL; L.length = 0; _sepGrid.clear();
+  for (const p of PersonFigure.all) {
+    if (!p.root.parent || !p.root.visible || p.dead || p.seated) continue;
+    p.root.getWorldPosition(_sepA);
+    const firm = p.rag || p.scripted || p.keyed || p.held?.length || (p.role && p.queue.length);
+    const e = { p, x: _sepA.x, y: _sepA.y, z: _sepA.z, w: firm ? 0 : (p.isMe ? 0.4 : (p.moving || 0) > 0.2 ? 0.6 : 1), dx: 0, dz: 0 };
+    L.push(e); const k = Math.floor(e.x / 2) * 73856093 ^ Math.floor(e.z / 2) * 19349663; let b = _sepGrid.get(k); if (!b) _sepGrid.set(k, b = []); b.push(e);
+  }
+  const R = 0.46;
+  for (const a of L) {
+    const gx = Math.floor(a.x / 2), gz = Math.floor(a.z / 2);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of _sepGrid.get((gx + i) * 73856093 ^ (gz + j) * 19349663) || []) {
+      if (b === a) continue;
+      if (Math.abs(a.y - b.y) > 1.2) continue;
+      let dx = a.x - b.x, dz = a.z - b.z; const d = Math.hypot(dx, dz);
+      if (d >= R || a.w + b.w <= 0) continue;
+      if (d < 1e-4) { dx = Math.random() - 0.5; dz = Math.random() - 0.5; }
+      const n = Math.hypot(dx, dz) || 1, over = (R - d) / 2, share = a.w / (a.w + b.w);   // (each pair seen twice: half each time)
+      a.dx += dx / n * over * share; a.dz += dz / n * over * share;
+    }
+  }
+  for (const e of L) {
+    if (!e.dx && !e.dz) continue;
+    const p = e.p, par = p.root.parent;
+    _sepB.set(e.x + e.dx, e.y, e.z + e.dz); par.worldToLocal(_sepB); _sepA.set(e.x, e.y, e.z); par.worldToLocal(_sepA);
+    p.x += _sepB.x - _sepA.x; p.z += _sepB.z - _sepA.z; p.root.position.x = p.x; p.root.position.z = p.z;
+  }
+}
 // knock someone flying (v: the push, in the world)
 function knockPerson(h, vx, vy, vz) {
   // (into his own surroundings' terms: some people stand in a group that's moved or turned)
@@ -5341,6 +5375,7 @@ function updateExplosion(dt) {
   updateWasherParty(dt);
   updateCrane(dt);
   updateDoor(dt);
+  separatePeople();
   { const sp = Math.hypot(physics.vx, physics.vy); if (sp > 3 && !heavyMode && !WASHER) { carModel.car.updateMatrixWorld(); scrapeBody(dt, sp); } }   // (any part of the body down on the road: sparks)
   // (the fan car's fan: turned by the engine, faster with the revs)
   { const pu = carModel.car.userData.f1?.popups;   // (the pop-up lights, up while they're on; a snapped arm leaves one where it was)
