@@ -416,7 +416,8 @@ export class Sandbox {
       if (this.me) { if (!(this.punchT > 0)) { this.punchT = 0.36; this.punchHit = false; } return true; }
       const got = this.pick(sx, sy); if (!got) return false;
       _v.copy(got.hit.point).sub(this.ctx.camera.position).setY(0).normalize();
-      this.push(got.ent, got.hit.point, _v.x * 6, 2.2, _v.z * 6); return true;
+      if (got.ent.kind === 'car') { this.ctx.thud?.(); return true; }   // (as weak as a punch: a car just thuds)
+      this.push(got.ent, got.hit.point, _v.x * 2.2, 0.3, _v.z * 2.2); return true;
     }
     // SET ON FIRE: whatever's under the pointer (a person, a thing, a car), or the ground there
     if (this.tool === 'fire') {
