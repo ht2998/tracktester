@@ -3,7 +3,7 @@
   "files": {
     "cockpit.js": 15,
     "godrays.js": 1,
-    "scenery.js": 31,
+    "scenery.js": 32,
     "updates.js": 217,
     "debris.js": 9,
     "effects.js": 7,
@@ -38,7 +38,7 @@
     "lod.js": 2,
     "wake.js": 1,
     "sandbox.js": 36,
-    "humans.js": 69
+    "humans.js": 70
   },
-  "updated": "30 Dec 23:13"
+  "updated": "30 Dec 23:14"
 }

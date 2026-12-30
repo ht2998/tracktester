@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 69;
+export const BUILD = 70;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -964,6 +964,7 @@ function clothEdges(src) {
   }
   return (src.userData.E = new Float32Array(E));
 }
+const _dm = new THREE.Matrix4();
 function vestCloth(p, dt, v = p.body.vest, rigid = false) {
   const B = p.body, S = B.S; if (!v || !v.parent) return;
   const src = v.userData.geo || S.vestGeo, skirt = !!v.userData.skirt, U = v.userData;
@@ -1006,7 +1007,7 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
   };
   const pin = U.pin ?? (skirt ? S.waistY - 0.0 : S.vestPin);
   // (past the few nearest: no cloth sim, the piece just carried on the body as it hangs at rest — cheap)
-  if (rigid) { legsOut(T); X.set(T); P.set(T); g.attributes.position.array.set(T); g.attributes.position.needsUpdate = true;
+  if (rigid) { C.root = null; legsOut(T); X.set(T); P.set(T); g.attributes.position.array.set(T); g.attributes.position.needsUpdate = true;
     if (g.attributes.normal) { g.attributes.normal.array.set(N); g.attributes.normal.needsUpdate = true; } return; }
   // (the surface it lies on moves exactly as the shirt under it does: its soft tissue and breathing too, so the
   // vest can never sink into it; any smoothness in the vest's movement comes from its own weight and the air)
@@ -1018,6 +1019,14 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
         T[k] += (_a.x + N[k] * br) * sf; T[k + 1] += (_a.y + N[k + 1] * br + 0.004 * (L.breath?.value || 0)) * sf; T[k + 2] += (_a.z + N[k + 2] * br) * sf; } } }
   // falling: carried on by its own momentum, a little air drag, and its weight; and pushed by the air moving
   // past it (the breeze, and the air a passing car drags along)
+  // CARRIED WITH HIM: the cloth's last positions moved along with his body's own move since the last step (walking,
+  // turning, riding along), so it swings only from his speeding up, slowing, turning and stopping, as cloth on a
+  // person does, and never trails a step behind him just because he's moving
+  { p.root.updateMatrix(); const Rm = p.root.matrix;
+    if (C.root) { _dm.copy(C.root).invert().premultiply(Rm); const e = _dm.elements;
+      for (const A of [X, P]) for (let i = 0; i < n; i++) { const k = i * 3, x = A[k], y = A[k + 1], z = A[k + 2];
+        A[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; A[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; A[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
+    (C.root || (C.root = new THREE.Matrix4())).copy(Rm); }
   const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h;
   airAt(T[0], T[1], T[2], _air); _air.x += windX; _air.z += windZ;
   const cA = (skirt ? 4 : 2) * h, ax = _air.x * h, ay = _air.y * h, az = _air.z * h;
@@ -1139,7 +1148,9 @@ export function updateHumans(camera, Person, quality = 1) {
     // THE BUBBLE for everything that moves on them: cloth, the vest, hair, the radio, wobble, creases, props:
     // every frame within 10 m; every other frame (a double step) out to 26 m; none past that (the simpler bodies)
     if (lod <= 1) {
-      const every = d < 6 ? 1 : d < 16 ? 2 : 4;
+      // (every frame out to 16 m: stepping it every other frame, or every 4th, left the vest, skirt and hair still
+      // while the body moved on, then jumping to catch up: choppy, and seeming to lag behind)
+      const every = d < 16 ? 1 : d < 26 ? 2 : 4;
       B.simT = (B.simT || 0) + dt;      // (not 'acc': that's the merged middle-distance piece)
       if (((frame + (B.n || 0)) % every) === 0) {
         const step = Math.min(0.05, B.simT); B.simT = 0;
