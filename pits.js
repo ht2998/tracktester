@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 54;
+export const BUILD = 55;
 
 import * as THREE from 'three';
 
@@ -1235,8 +1235,11 @@ export class PitStop {
   inLane(x, z) {
     const P = this.pit;
     if (z <= P.z1 && z >= P.z0) return x > P.laneX && x < P.garageX;
-    if (z > P.z1 && z < P.entryZ) return x > 9 + (P.entryZ - z) / (P.entryZ - P.z1) * 3.4;
-    if (z < P.z0 && z > P.exitZ) return x > 9 + (z - P.exitZ) / (P.z0 - P.exitZ) * 3.4;
+    // (the entry and exit roads: between their edge by the track and their outer edge, narrowing from the garages'
+    // width to the road's as they curve back. Without the outer edge everything beside them, out to the map's
+    // edge, counted as pit lane, and no grass grew there)
+    if (z > P.z1 && z < P.entryZ) { const f = (P.entryZ - z) / (P.entryZ - P.z1); return x > 9 + f * 3.4 && x < 17 + f * (P.garageX - 17); }
+    if (z < P.z0 && z > P.exitZ) { const f = (z - P.exitZ) / (P.z0 - P.exitZ); return x > 9 + f * 3.4 && x < 17 + f * (P.garageX - 17); }
     return false;
   }
   inLimit(x, z) { return z <= this.pit.z1 && z >= this.pit.z0 && x > this.pit.laneX && x < this.pit.garageX; }
