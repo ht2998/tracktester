@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 30;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -32,6 +32,31 @@ const scl = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // A repeating pattern painted on a canvas, used as a texture
+// MERGED: many small static pieces (window frames, stripes...) as ONE mesh, so they cost one draw instead of hundreds.
+// parts: [geometry, matrix, colour?] (with colours, the material should have vertexColors)
+const _mm = new THREE.Matrix4(), _mn = new THREE.Matrix3();
+function merged(parts, mat) {
+  let n = 0; const gs = parts.map(([g]) => { const ng = g.index ? g.toNonIndexed() : g; n += ng.attributes.position.count; return ng; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+  const v = new THREE.Vector3(); let o = 0;
+  parts.forEach(([, m, c], i) => {
+    const g = gs[i], P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    _mn.getNormalMatrix(m);
+    for (let k = 0; k < P.count; k++, o++) {
+      v.fromBufferAttribute(P, k).applyMatrix4(m); pos.set([v.x, v.y, v.z], o * 3);
+      if (N) { v.fromBufferAttribute(N, k).applyMatrix3(_mn).normalize(); nor.set([v.x, v.y, v.z], o * 3); }
+      if (U) uv.set([U.getX(k), U.getY(k)], o * 2);
+      const cc = c ?? { r: 1, g: 1, b: 1 }; col.set([cc.r, cc.g, cc.b], o * 3);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, mat);
+}
+const at = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
+
 // SURFACE LIFE: a slight mottling (and, if asked, rain streaks and grime along the bottom), so a big flat wall reads
 // as a real painted or concrete surface rather than a grey clay model. Paints onto a canvas already filled with its colour
 function weather(g, w, h, { streaks = 1, grime = 1, mottle = 1 } = {}) {
@@ -184,20 +209,17 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
       const glass = new THREE.MeshStandardMaterial({ color: 0x22313d, roughness: 0.1, metalness: 0.5 });
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.6, band - 0.55), glass);
       gl.rotation.y = -Math.PI / 2; gl.position.set(x - 0.012, OPEN_H + 0.35 + (band - 0.55) / 2, (z0 + z1) / 2); scene.add(gl);
-      const mull = new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.4, metalness: 0.6 });
-      for (let k = 0; k <= Math.round(len / 2); k++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, band - 0.55, 0.06), mull);
-        m.position.set(x - 0.02, OPEN_H + 0.35 + (band - 0.55) / 2, z0 + 0.3 + (len - 0.6) * k / Math.round(len / 2)); scene.add(m);
-      }
+      const mg = new THREE.BoxGeometry(0.04, band - 0.55, 0.06), parts = [];
+      for (let k = 0; k <= Math.round(len / 2); k++) parts.push([mg, at(x - 0.02, OPEN_H + 0.35 + (band - 0.55) / 2, z0 + 0.3 + (len - 0.6) * k / Math.round(len / 2))]);
+      scene.add(merged(parts, new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.4, metalness: 0.6 })));
     }
     const TEAM = [[0xc8102e, 0xf2f2f2], [0x0b2a5b, 0xe0b322], [0x1f7a4a, 0xf2f2f2], [0xf47b20, 0x1a1a1a], [0x6a2c91, 0xd8d8d8], [0x00857c, 0xffffff], [0x1a1a1a, 0xd52b1e], [0x2a6fdb, 0xffffff]];
+    const sp = [], g1 = new THREE.PlaneGeometry(bayLen - 0.3, 0.2), g2 = new THREE.PlaneGeometry(bayLen - 0.3, 0.06);
     for (let i = 0; i < bays; i++) {
       const [c1, c2] = TEAM[i % TEAM.length], zc = z0 + (i + 0.5) * bayLen;
-      for (const [c, y, hh] of [[c1, OPEN_H + 0.17, 0.2], [c2, OPEN_H + 0.04, 0.06]]) {
-        const st = new THREE.Mesh(new THREE.PlaneGeometry(bayLen - 0.3, hh), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-        st.rotation.y = -Math.PI / 2; st.position.set(x - 0.014, y, zc); scene.add(st);
-      }
+      sp.push([g1, at(x - 0.014, OPEN_H + 0.17, zc, -Math.PI / 2), new THREE.Color(c1)], [g2, at(x - 0.014, OPEN_H + 0.04, zc, -Math.PI / 2), new THREE.Color(c2)]);
     }
+    scene.add(merged(sp, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })));
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, len + 0.6), new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 }));
     edge.position.set(x - 2.0, height + 0.15, (z0 + z1) / 2); scene.add(edge);
   }
@@ -212,15 +234,13 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(ud - 0.1, UP - 0.3, len - 0.2), wallMat);
     back.position.set(ux + 0.1 + (ud - 0.1) / 2, base + (UP - 0.3) / 2, (z0 + z1) / 2); back.castShadow = true; scene.add(back);
     const mull = new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.35, metalness: 0.7 });
-    const nM = Math.round(len / 1.8);
-    for (let k = 0; k <= nM; k++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, UP - 0.3, 0.07), mull);
-      m.position.set(ux, base + (UP - 0.3) / 2, z0 + 0.2 + (len - 0.4) * k / nM); scene.add(m);
-    }
+    const nM = Math.round(len / 1.8), mg = new THREE.BoxGeometry(0.06, UP - 0.3, 0.07), mp = [];
+    for (let k = 0; k <= nM; k++) mp.push([mg, at(ux, base + (UP - 0.3) / 2, z0 + 0.2 + (len - 0.4) * k / nM)]);
+    mp.push([new THREE.BoxGeometry(0.08, 0.06, len), at(x - 0.9, base + 1.02, (z0 + z1) / 2)]);   // (the balcony's top rail)
+    scene.add(merged(mp, mull));
     // the balcony: a glass balustrade on a steel rail along the front edge of the garages' roof
     const bal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.0, len), new THREE.MeshStandardMaterial({ color: 0xbfd6e2, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 }));
     bal.position.set(x - 0.9, base + 0.5, (z0 + z1) / 2); scene.add(bal);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, len), mull); top.position.set(x - 0.9, base + 1.02, (z0 + z1) / 2); scene.add(top);
     // its roof: a thin white blade reaching out over the balcony
     const lid = new THREE.Mesh(new THREE.BoxGeometry(ud + 3.2, 0.25, len + 1), new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.5 }));
     lid.position.set(ux + ud / 2 - 1.6, base + UP - 0.15, (z0 + z1) / 2); lid.castShadow = true; scene.add(lid);
