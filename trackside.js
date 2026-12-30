@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 19;
+export const BUILD = 20;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -1140,7 +1140,7 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
   {
     const towerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, map: canvasTexture(256, 256, (g2, w, h) => { g2.fillStyle = '#f0f0ec'; g2.fillRect(0, 0, w, h); weather(g2, w, h, { streaks: 0, grime: 0.2, mottle: 0.5 }); }, 1, 1) });
     const glassM = new THREE.MeshStandardMaterial({ color: 0x2b3f52, roughness: 0.12, metalness: 0.35 });
-    const tx = 30, tz = 14, ty = groundAt(tx, tz) + 5;
+    const tx = 30, tz = 14, ty = groundAt(tx, tz) + 5 + 3.7;   // (on top of the pit building's upper floor)
     const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(tx, ty + y, tz); m.castShadow = !isMobile; group.add(m); return m; };
     add(new THREE.BoxGeometry(8, 2.6, 7).translate(0, 1.3, 0), towerMat, 0);
     add(new THREE.BoxGeometry(8.1, 2.2, 7.1).translate(0, 3.7, 0), glassM, 0);
