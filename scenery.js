@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 26;
+export const BUILD = 27;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -32,6 +32,25 @@ const scl = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // A repeating pattern painted on a canvas, used as a texture
+// WEATHERED: a painted or concrete surface that's been out in the sun and rain for years, not fresh from the
+// tin: a slight mottling, rain streaks running down from the top, grime splashed up along the bottom.
+// Paints onto a canvas already filled with its colour. (the flat clean colours were why the buildings looked
+// like grey clay models)
+function weather(g, w, h, { streaks = 1, grime = 1, mottle = 1 } = {}) {
+  let t = 99; const R = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
+  for (let i = 0; i < 900 * mottle; i++) {
+    g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${0.02 + R() * 0.035})` : `rgba(255,255,255,${0.02 + R() * 0.03})`;
+    const r = 2 + R() * 10; g.fillRect(R() * w, R() * h, r, r * (0.5 + R()));
+  }
+  for (let i = 0; i < 40 * streaks; i++) {
+    const x = R() * w, len = h * (0.15 + R() * 0.6), gr = g.createLinearGradient(0, 0, 0, len);
+    gr.addColorStop(0, `rgba(40,36,30,${0.1 + R() * 0.12})`); gr.addColorStop(1, 'rgba(40,36,30,0)');
+    g.fillStyle = gr; g.fillRect(x, 0, 1 + R() * 3, len);
+  }
+  const gb = g.createLinearGradient(0, h, 0, h * (1 - 0.22 * grime));
+  gb.addColorStop(0, 'rgba(60,52,40,0.35)'); gb.addColorStop(1, 'rgba(60,52,40,0)');
+  g.fillStyle = gb; g.fillRect(0, h * (1 - 0.22 * grime), w, h * 0.22 * grime);
+}
 function canvasTexture(w, h, paint, repeatX = 1, repeatY = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -128,8 +147,10 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
     map: canvasTexture(256, 256, (g, w, h) => {
       g.fillStyle = '#d9d6cf';
       g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(0,0,0,0.06)';          // panel joints
+      g.fillStyle = 'rgba(0,0,0,0.08)';          // panel joints
       for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 2);
+      for (let x = 0; x < w; x += 128) g.fillRect(x, 0, 2, h);
+      weather(g, w, h);
     }, 2, 1),
     roughness: 0.85,
   });
@@ -156,6 +177,31 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
     const zc = z0 + i * bayLen;
     const w = i === 0 || i === bays ? pillar : pillar * 2;
     solid(0.35, OPEN_H, w, x + 0.175, OPEN_H / 2, i === 0 ? zc + w / 2 : i === bays ? zc - w / 2 : zc);
+  }
+  // THE FRONT, ABOVE THE DOORS: a band of dark glass along it (the offices and hospitality behind) and under it a
+  // stripe in each bay's team colours, a light under each doorway's head; a clean metal edge to the roof
+  {
+    const band = height - OPEN_H;
+    if (band > 0.9) {
+      const glass = new THREE.MeshStandardMaterial({ color: 0x22313d, roughness: 0.1, metalness: 0.5 });
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.6, band - 0.55), glass);
+      gl.rotation.y = -Math.PI / 2; gl.position.set(x - 0.012, OPEN_H + 0.35 + (band - 0.55) / 2, (z0 + z1) / 2); scene.add(gl);
+      const mull = new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.4, metalness: 0.6 });
+      for (let k = 0; k <= Math.round(len / 2); k++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, band - 0.55, 0.06), mull);
+        m.position.set(x - 0.02, OPEN_H + 0.35 + (band - 0.55) / 2, z0 + 0.3 + (len - 0.6) * k / Math.round(len / 2)); scene.add(m);
+      }
+    }
+    const TEAM = [[0xc8102e, 0xf2f2f2], [0x0b2a5b, 0xe0b322], [0x1f7a4a, 0xf2f2f2], [0xf47b20, 0x1a1a1a], [0x6a2c91, 0xd8d8d8], [0x00857c, 0xffffff], [0x1a1a1a, 0xd52b1e], [0x2a6fdb, 0xffffff]];
+    for (let i = 0; i < bays; i++) {
+      const [c1, c2] = TEAM[i % TEAM.length], zc = z0 + (i + 0.5) * bayLen;
+      for (const [c, y, hh] of [[c1, OPEN_H + 0.17, 0.2], [c2, OPEN_H + 0.04, 0.06]]) {
+        const st = new THREE.Mesh(new THREE.PlaneGeometry(bayLen - 0.3, hh), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+        st.rotation.y = -Math.PI / 2; st.position.set(x - 0.014, y, zc); scene.add(st);
+      }
+    }
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, len + 0.6), new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 }));
+    edge.position.set(x - 2.0, height + 0.15, (z0 + z1) / 2); scene.add(edge);
   }
   // Ceiling and roof slab (with an overhang over the doors)
   solid(depth, 0.1, len, x + depth / 2, height - 0.05, (z0 + z1) / 2, innerMat);
@@ -1096,7 +1142,7 @@ export function finishScenery(echoes) {
   return echoes;
 }
 export function addRoof(minX, maxX, minZ, maxZ, height) { ROOFS.push({ minX, maxX, minZ, maxZ, height }); }
-export { buildGarages, buildOffice, buildConcreteWalls, buildArmco, buildTyreWalls, buildTecPro, buildFences, addCollider, canvasTexture, along, box as echoBox };
+export { weather, buildGarages, buildOffice, buildConcreteWalls, buildArmco, buildTyreWalls, buildTecPro, buildFences, addCollider, canvasTexture, along, box as echoBox };
 
 // ---------------------------------------------------------------------
 // JUMP RAMPS (test area): concrete humps to fly off. Each runs along +z from z0: `prof` is its

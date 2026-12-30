@@ -30,7 +30,7 @@
 // =====================================================================
 
 import * as THREE from 'three';
-import { addCollider, canvasTexture } from './scenery.js';
+import { addCollider, canvasTexture, weather } from './scenery.js';
 import { Person } from './pits.js';
 import { crowdShape, crowdMaterial, crowdLook, humansReady } from './humans.js';
 import { airAt } from './wake.js';
@@ -38,7 +38,7 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 17;
+export const BUILD = 18;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -859,7 +859,7 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
   // The crowd stands up and cheers as you go past. ---
   const crowds = [];
   {
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0xb4b6b8, roughness: 0.85 });   // (the concrete-grey treads and risers)
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, map: canvasTexture(256, 256, (g2, w, h) => { g2.fillStyle = '#b4b6b8'; g2.fillRect(0, 0, w, h); weather(g2, w, h, { streaks: 0.6, grime: 0.6 }); }, 1, 1) });   // (the concrete-grey treads and risers)
     const roofMat = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide,
       map: canvasTexture(64, 8, (g2, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + 40 * Math.sin(x / w * Math.PI * 16); g2.fillStyle = `rgb(${v},${v},${v + 4})`; g2.fillRect(x, 0, 1, h); } }, 6, 1) });   // (corrugated sheet)
     const mergeBoxes = (list) => { const pos = [], nor = [];
@@ -1138,7 +1138,7 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
 
   // --- RACE CONTROL TOWER: on the pit building, by the line ---
   {
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0xdedfda, roughness: 0.6 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, map: canvasTexture(256, 256, (g2, w, h) => { g2.fillStyle = '#dedfda'; g2.fillRect(0, 0, w, h); weather(g2, w, h); }, 1, 1) });
     const glassM = new THREE.MeshStandardMaterial({ color: 0x2b3f52, roughness: 0.12, metalness: 0.35 });
     const tx = 30, tz = 14, ty = groundAt(tx, tz) + 5;
     const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(tx, ty + y, tz); m.castShadow = !isMobile; group.add(m); return m; };
