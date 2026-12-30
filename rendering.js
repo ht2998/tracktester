@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 298;
+const BUILD = 299;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1657,23 +1657,19 @@ document.body.append(keyBtn, exitCarBtn);
 { const st = document.createElement('style');
   st.textContent = `#key-btn { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(62px + env(safe-area-inset-top)); z-index: 40; display: none;
     width: 42px; height: 42px; border-radius: 10px; border: 0; background: rgba(20, 22, 26, 0.7); color: #f0ecd8; font: 600 12px system-ui, sans-serif; }
-    #exit-car-btn { position: fixed; top: 50%; transform: translateY(-50%); z-index: 41; display: none; padding: 11px 22px; border-radius: 10px; border: 0;
-    font: 700 16px system-ui, sans-serif; color: #1a1a14; background: #f2c14e; cursor: pointer; }`;
+    #exit-car-btn { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(112px + env(safe-area-inset-top)); z-index: 41; display: none;
+    width: 42px; height: 42px; padding: 0; border-radius: 10px; border: 0; font: 700 12px system-ui, sans-serif; color: #1a1a14; background: #f2c14e; cursor: pointer; }`;
   document.head.append(st); }
 function updateExit() {
   const phone = matchMedia('(pointer: coarse)').matches;
   keyBtn.style.display = phone && IS_ROAD && !heavyMode && !driverOut && !sbDriverOut && !(sandbox?.open) ? 'block' : 'none';
   const seat = sandbox && !sandbox.open && !heavyMode && !driverOut && !driverDead && !sbDriverOut && !WASHER && physics.speedKmh < 2 ? sandbox.ctx.driverSeat?.() : null;
   let ok = !!seat, side = seat ? seat.sides[0] : 1;
-  // (from his own seat: only once you've turned to look at his door)
-  if (ok && cameraMode === 'cockpit') ok = side === 1 ? look.yaw > 0.6 : look.yaw < -0.6;
   exitOk = ok;
   const txt = phone ? 'Exit' : 'Exit  [Z]';
   if (exitCarBtn.textContent !== txt) exitCarBtn.textContent = txt;
-  exitCarBtn.style.display = ok ? 'block' : 'none';
-  // (on the door's side of the screen: his door's on the right of the car when he sits on the right)
-  const right = cameraMode === 'cockpit' ? side !== 1 : side !== 1;
-  exitCarBtn.style.left = right ? '' : '16px'; exitCarBtn.style.right = right ? '16px' : '';
+  // (a keyboard: Z gets you out from any view, no button; a phone: the Exit button, right under the Key button)
+  exitCarBtn.style.display = ok && phone ? 'block' : 'none';
 }
 let clogWarned = false;
 function updateStallButton() {

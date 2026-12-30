@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 65;
+export const BUILD = 66;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -987,8 +987,24 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
     T[i * 3] = tx; T[i * 3 + 1] = ty; T[i * 3 + 2] = tz; N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
   }
   if (!C.on) { X.set(T); P.set(T); C.S = Float32Array.from(T); C.on = true; }
+  // THE LEGS ARE SOLID TO IT: a skirt (or anything hung round the legs) is kept outside a rounded tube round each
+  // thigh, the cloth's own thickness out from the skin, every pass, so a leg swinging forward in a stride pushes
+  // the skirt ahead of it instead of passing through it
+  const legsOut = (Y) => {
+    if (!(skirt || U.legs)) return;
+    const I = S.idx;
+    for (const [a, b] of [[I.thigh_l, I.calf_l], [I.thigh_r, I.calf_r]]) {
+      B.bones[a].getWorldPosition(_a).applyMatrix4(_pi); B.bones[b].getWorldPosition(_b).applyMatrix4(_pi);
+      const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x - ax, by = _b.y - ay, bz = _b.z - az, L2 = bx * bx + by * by + bz * bz || 1;
+      for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
+        const px = Y[k] - ax, py = Y[k + 1] - ay, pz = Y[k + 2] - az, t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2));
+        const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, r = S.legR[0] + (S.legR[1] - S.legR[0]) * t + 0.012;
+        if (d < r) { const f = (r - d) / d; Y[k] += dx * f; Y[k + 1] += dy * f; Y[k + 2] += dz * f; } }
+    }
+  };
+  const pin = U.pin ?? (skirt ? S.waistY - 0.0 : S.vestPin);
   // (past the few nearest: no cloth sim, the piece just carried on the body as it hangs at rest — cheap)
-  if (rigid) { X.set(T); P.set(T); g.attributes.position.array.set(T); g.attributes.position.needsUpdate = true;
+  if (rigid) { legsOut(T); X.set(T); P.set(T); g.attributes.position.array.set(T); g.attributes.position.needsUpdate = true;
     if (g.attributes.normal) { g.attributes.normal.array.set(N); g.attributes.normal.needsUpdate = true; } return; }
   // (the surface it lies on moves exactly as the shirt under it does: its soft tissue and breathing too, so the
   // vest can never sink into it; any smoothness in the vest's movement comes from its own weight and the air)
@@ -1000,7 +1016,7 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
         T[k] += (_a.x + N[k] * br) * sf; T[k + 1] += (_a.y + N[k + 1] * br + 0.004 * (L.breath?.value || 0)) * sf; T[k + 2] += (_a.z + N[k + 2] * br) * sf; } } }
   // falling: carried on by its own momentum, a little air drag, and its weight; and pushed by the air moving
   // past it (the breeze, and the air a passing car drags along)
-  const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h, pin = U.pin ?? (skirt ? S.waistY - 0.0 : S.vestPin);
+  const h = Math.min(dt, 1 / 30), gy = -9.81 * h * h;
   airAt(T[0], T[1], T[2], _air); _air.x += windX; _air.z += windZ;
   const cA = (skirt ? 4 : 2) * h, ax = _air.x * h, ay = _air.y * h, az = _air.z * h;
   for (let i = 0; i < n; i++) {
@@ -1033,18 +1049,7 @@ function vestCloth(p, dt, v = p.body.vest, rigid = false) {
       const lim = U.lim ?? (skirt ? 0.14 : 0.025);
       if (far > lim) { const s = lim / far; X[k] = T[k] + dx * s; X[k + 1] = T[k + 1] + dy * s; X[k + 2] = T[k + 2] + dz * s; }
     }
-  }
-  // (a skirt can't go through the legs: kept outside a rounded tube round each thigh)
-  if (skirt || U.legs) {
-    const I = S.idx, legs = [[I.thigh_l, I.calf_l], [I.thigh_r, I.calf_r]];
-    for (const [a, b] of legs) {
-      B.bones[a].getWorldPosition(_a).applyMatrix4(_pi); B.bones[b].getWorldPosition(_b).applyMatrix4(_pi);
-      const ax = _a.x, ay = _a.y, az = _a.z, bx = _b.x - ax, by = _b.y - ay, bz = _b.z - az, L2 = bx * bx + by * by + bz * bz || 1;
-      for (let i = 0; i < n; i++) { const k = i * 3; if (R[k + 1] > pin) continue;
-        const px = X[k] - ax, py = X[k + 1] - ay, pz = X[k + 2] - az, t = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2));
-        const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, r = S.legR[0] + (S.legR[1] - S.legR[0]) * t;
-        if (d < r) { const f = (r - d) / d; X[k] += dx * f; X[k + 1] += dy * f; X[k + 2] += dz * f; } }
-    }
+    legsOut(X);
   }
   g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true;
   g.computeVertexNormals();
