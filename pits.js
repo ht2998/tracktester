@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 52;
+export const BUILD = 53;
 
 import * as THREE from 'three';
 
@@ -436,7 +436,35 @@ export class Person {
     this.torn = (this.torn || 0) + out.length;
     return out;
   }
-  knock(vx, vy, vz) {
+  // KNOCKED, BUT NOT OVER: a push he can take (a shove, a punch, a car nudging him, a small blast) sends him stumbling
+  // back the way he was pushed, his upper body thrown with it and his arms flung out, a few quick unsteady steps,
+  // and he catches himself, leans back the other way and stands again. Only a big hit takes his legs from under him
+  stumble(vx, vz) {
+    const sp = Math.hypot(vx, vz), R = Math.random;
+    if (sp < 0.4) { this.flinchT = 0.5; return; }
+    const ux = vx / sp, uz = vz / sp, sf = Math.sin(this.face), cf = Math.cos(this.face);
+    const f = ux * sf + uz * cf, sd = ux * cf - uz * sf;       // (the push: along the way he faces (+ from behind), and across him)
+    const dist = Math.min(2.4, 0.3 + sp * 0.3), n = Math.max(2, Math.min(6, Math.round(dist / 0.42))), stepT = 0.24 + 0.04 * R();
+    const arms = (k) => ({ shL: 0.7 + 0.5 * k, shR: 0.8 + 0.5 * k, outL: 0.8 + 0.5 * k, outR: 0.9 + 0.4 * k, elL: 0.35, elR: 0.25 });
+    const keys = [{ t: 0, pose: '@', face: '@' }];
+    // the jolt: thrown with the push before his feet move
+    let x = this.x, z = this.z, t = 0.14, face = this.face + sd * 0.25;
+    keys.push({ t, pose: { rate: 12, lean: 0.55 * f, roll: -0.3 * sd, head: -0.25 * f, ...arms(1) }, at: [x + ux * 0.08, z + uz * 0.08], face });
+    for (let i = 0; i < n; i++) {
+      const k = 1 - i / n, d = dist / n * (0.8 + 0.4 * k);
+      x += ux * d; z += uz * d; t += stepT * (1.1 - 0.3 * k);
+      const L = i % 2 === 0, lift = 0.35 + 0.35 * k, kn = 0.5 + 0.5 * k;
+      keys.push({ t, pose: { lean: 0.42 * f * k, roll: -0.2 * sd * k, thL: L ? lift : -0.12, knL: L ? kn : 0.1, thR: L ? -0.12 : lift, knR: L ? 0.1 : kn, ...arms(k) }, at: [x, z], face: face - sd * 0.1 * (i / n) });
+    }
+    // caught: a little crouch, leaning back the other way, arms coming in; then stood up again
+    t += 0.3; keys.push({ t, pose: { drop: 0.1, lean: -0.2 * f, thL: 0.25, knL: 0.35, thR: 0.2, knR: 0.3, shL: 0.5, shR: 0.55, outL: 0.5, outR: 0.5, elL: 0.4, elR: 0.4 }, at: [x, z], face });
+    t += 0.45; keys.push({ t, pose: 'STAND', at: [x, z], face, call: () => { this.stumbling = false; } });
+    this.queue.length = 0; this.stumbling = true;
+    this.queue.push({ smooth: true, keys, after: 'STAND' });
+  }
+  knock(vx, vy, vz, hard = false) {
+    // (a push he can take: he stumbles and keeps his feet)
+    if (!hard && !this.rag && !this.dead && !this.seated && Math.hypot(vx, vz) <= 7.5 && vy <= 2.7 && !(this.airT > 0.5)) { this.stumble(vx, vz); return; }
     const r = this.rag, R = Math.random;
     const f = vx * Math.sin(this.face) + vz * Math.cos(this.face), s = vx * Math.cos(this.face) - vz * Math.sin(this.face);
     if (!r || r.up > 0) {

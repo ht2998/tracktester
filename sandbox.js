@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 31;
+export const BUILD = 32;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -436,7 +436,7 @@ export class Sandbox {
     // grab
     const h = this.held = { ent, id: e.pointerId, sx, sy, depth: hit.distance, last: hit.point.clone(), vel: new THREE.Vector3() };
     if (ent.kind === 'person') {
-      const p = ent.p; if (!p.rag || p.rag.up > 0) p.knock(0, 0.2, 0);
+      const p = ent.p; if (!p.rag || p.rag.up > 0) p.knock(0, 0.2, 0, true);
       const P = p.rag.pos, loc = this.toLocal(p, hit.point);
       let bi = 0, bd = Infinity;
       for (let i = 0; i < P.length / 3; i++) { const d = (P[i * 3] - loc.x) ** 2 + (P[i * 3 + 1] - loc.y) ** 2 + (P[i * 3 + 2] - loc.z) ** 2; if (d < bd) { bd = d; bi = i; } }
@@ -538,7 +538,7 @@ export class Sandbox {
         const p = f.ent.p;
         if (p === this.me) { /* (you: it's your legs) */ }
         else if (f.t < 5.5) { p.panic = true; if ((f.runT -= dt) <= 0) { f.runT = 1 + Math.random(); const a = Math.random() * Math.PI * 2; p.queue.length = 0; p.queue.push({ go: [p.x + Math.sin(a) * 6, p.z + Math.cos(a) * 6], run: true }); } }
-        else if (!f.dropped) { f.dropped = true; p.queue.length = 0; p.knock((Math.random() - 0.5) * 1.5, 0.5, (Math.random() - 0.5) * 1.5); f.life = Math.min(f.life, f.t + 2.5); }
+        else if (!f.dropped) { f.dropped = true; p.queue.length = 0; p.knock((Math.random() - 0.5) * 1.5, 0.5, (Math.random() - 0.5) * 1.5, true); f.life = Math.min(f.life, f.t + 2.5); }
         if (!f.sooted && f.t > 2) { f.sooted = true; const L = p.body?.look; if (L?.cols) for (const c of L.cols) c.multiplyScalar(0.8); }
       }
       // catching what's near
@@ -724,7 +724,7 @@ export class Sandbox {
   }
   driveMe(dt) {
     const p = this.me, k = this.keys;
-    if (p.scripted) return;      // (getting in or out of the car: his moves are his own till he's done)
+    if (p.scripted || p.stumbling) return;      // (getting in or out of the car, or stumbling from a push: his moves are his own till he's done)
     if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
     // jumping: no walking; carried along by the run-up, posed for each part of it
     const j = this.jump;
@@ -786,7 +786,7 @@ export class Sandbox {
         // really long drop, seven metres or more, takes him off his feet)
         const hard = j.v < -12, vLand = j.v;
         j.y = 0; j.v = 0; j.state = 'land'; j.t = Math.hypot(j.vx, j.vz) > 4 ? 0.08 : 0.22 + Math.min(0.2, Math.max(0, -vLand - 5) * 0.04);
-        if (hard) { j.state = null; p.knock(j.vx * 0.3, 0.5, j.vz * 0.3); }
+        if (hard) { j.state = null; p.knock(j.vx * 0.3, 0.5, j.vz * 0.3, true); }
       }
     } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
     if (j.state === 'climb') p.root.position.y = this.ctx.groundAt(p.x, p.z) + j.y;
@@ -904,7 +904,7 @@ export class Sandbox {
       if (h.vel.length() > LAND_RECORD) h.vel.setLength(LAND_RECORD);
       if (h.ent.kind === 'person') {
         const p = h.ent.p, r = p.rag;
-        if (!r || r.up > 0) p.knock(0, 0, 0);
+        if (!r || r.up > 0) p.knock(0, 0, 0, true);
         const R = p.rag, i = h.point * 3, L = this.toLocal(p, t);
         // (the point you hold goes where the mouse is; the rest of him hangs from it)
         R.prev[i] = R.pos[i]; R.prev[i + 1] = R.pos[i + 1]; R.prev[i + 2] = R.pos[i + 2];
