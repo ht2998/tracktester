@@ -19,7 +19,7 @@ import { stairsAt } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 37;
+export const BUILD = 38;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -700,7 +700,7 @@ export class Sandbox {
     if (d && this.me !== d) this.driverBtn.textContent = 'Be the driver again';
   }
   leave() {
-    const p = this.me; this.me = null;
+    const p = this.me; this.me = null; if (p) p.crouching = false;
     if (p && p === this.driver) { p.isMe = false; this.driverBack(); if (this.driveBtn) this.driveBtn.style.display = 'none'; }   // (the driver never left standing: back in his seat)
     else if (p) { p.isMe = false; p.queue.length = 0; p.want = 'STAND'; if (!firstPerson(p, false) && p.head) p.head.visible = true; }
     this.keys.clear(); this.crouch = false;
@@ -787,6 +787,7 @@ export class Sandbox {
       if (this.view === 1) p.face = Math.atan2(fx, fz);
     }
     p.want = this.crouch ? 'SB_CROUCH' : 'STAND';
+    p.crouching = this.crouch;     // (his walk becomes the crouching walk: pits.js)
   }
   // after his update: the jump on top of where his feet are
   afterMe(dt) {

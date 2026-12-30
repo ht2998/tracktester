@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 55;
+export const BUILD = 56;
 
 import * as THREE from 'three';
 
@@ -163,19 +163,117 @@ const IDLE_BY = {
   fan: [...COMMON, ['FAN_PHONE', 4, 10], ['FAN_PHONE', 4, 10], ['FAN_FILM', 3, 6], ['FAN_DRINK', 2, 3.5], ['FAN_POINT', 1.5, 2.5]],
 };
 const IDLE_SEAT = [['SEAT_LEAN', 4, 9], ['SEAT_CLAP', 1.5, 3], ['SEAT_PHONE', 4, 10], ['SEAT_BACK', 4, 9], ['SEAT_FILM', 3, 6], ['SEAT_DRINK', 2, 3.5], ['SEAT_FAN', 2, 4]];
-// ONE LEG'S WALK, from its heel strike round to the next: [when, thigh forward (rad), knee bend (rad), ankle (toes up -)]
+// ONE LEG'S STRIDE, from its heel strike round to the next: [when, thigh forward (rad), knee bend (rad), ankle (toes up -)]
+// MEASURED from motion capture (Quaternius' Universal Animation Library, CC0: its walk, jog, sprint and crouching walk,
+// taken apart joint by joint: the thigh's angle from straight down, the knee's bend, the foot's pitch against
+// standing), 20 samples a stride, from the moment the heel lands. (Hand-made tables before 30 Dec)
 const WALK = [
-  [0.00, 0.40, 0.05, -0.22],   // heel strike: leg reaching forward, near straight, toes up
-  [0.10, 0.36, 0.22, 0.0],     // the weight coming on: the knee gives a little, the foot flat
-  [0.30, 0.10, 0.10, 0.04],    // the body passing over it
-  [0.50, -0.17, 0.05, 0.08],   // trailing behind, near straight, still planted (the other foot just landed)
-  [0.60, -0.22, 0.35, 0.32],   // up onto the ball of the foot
-  [0.68, -0.12, 0.80, 0.38],   // pushing off the toes
-  [0.76, 0.12, 1.0, 0.05],     // the knee swinging the lower leg through
-  [0.87, 0.38, 0.45, -0.08],   // the shin hanging near straight down under the knee
-  [0.95, 0.42, 0.12, -0.2],    // reaching out to land
-  [1.00, 0.40, 0.05, -0.22],
+  [0.00, 0.46, 0.20, -0.46],
+  [0.05, 0.54, 0.46, -0.30],
+  [0.10, 0.49, 0.52, -0.05],
+  [0.15, 0.38, 0.48, 0.00],
+  [0.20, 0.23, 0.37, 0.00],
+  [0.25, 0.08, 0.24, 0.03],
+  [0.30, -0.00, 0.22, 0.11],
+  [0.35, -0.00, 0.34, 0.22],
+  [0.40, -0.01, 0.45, 0.33],
+  [0.45, -0.06, 0.49, 0.41],
+  [0.50, -0.17, 0.42, 0.44],
+  [0.55, -0.18, 0.46, 0.50],
+  [0.60, -0.15, 0.57, 0.72],
+  [0.65, 0.00, 0.86, 1.11],
+  [0.70, 0.26, 1.14, 1.37],
+  [0.75, 0.55, 1.29, 1.46],
+  [0.80, 0.76, 1.27, 1.18],
+  [0.85, 0.83, 1.10, 0.57],
+  [0.90, 0.76, 0.81, 0.00],
+  [0.95, 0.59, 0.45, -0.34],
+  [1.00, 0.46, 0.20, -0.46],
 ];
+const JOG = [
+  [0.00, 0.86, 0.75, -0.13],
+  [0.05, 0.95, 1.52, 0.26],
+  [0.10, 0.58, 1.58, 0.53],
+  [0.15, -0.06, 0.99, 0.69],
+  [0.20, -0.37, 0.81, 1.29],
+  [0.25, -0.59, 0.50, 1.49],
+  [0.30, -0.68, 0.37, 1.42],
+  [0.35, -0.66, 0.51, 1.52],
+  [0.40, -0.67, 0.65, 1.64],
+  [0.45, -0.70, 0.78, 1.72],
+  [0.50, -0.45, 1.21, 1.74],
+  [0.55, 0.34, 1.98, 1.72],
+  [0.60, 1.04, 2.24, 1.40],
+  [0.65, 1.32, 2.04, 0.81],
+  [0.70, 1.33, 1.70, 0.31],
+  [0.75, 1.28, 1.36, -0.09],
+  [0.80, 1.24, 1.13, -0.36],
+  [0.85, 1.13, 0.90, -0.51],
+  [0.90, 0.92, 0.55, -0.58],
+  [0.95, 0.65, 0.07, -0.59],
+  [1.00, 0.86, 0.75, -0.13],
+];
+const SPRINT = [
+  [0.00, 0.42, 0.01, -0.48],
+  [0.05, 0.82, 0.78, 0.11],
+  [0.10, 0.78, 1.36, 0.35],
+  [0.15, 0.33, 1.27, 0.58],
+  [0.20, -0.52, 0.24, 0.69],
+  [0.25, -0.69, 0.01, 1.01],
+  [0.30, -0.59, 0.55, 1.42],
+  [0.35, -0.48, 0.87, 1.57],
+  [0.40, -0.37, 1.13, 1.67],
+  [0.45, -0.23, 1.39, 1.72],
+  [0.50, -0.04, 1.70, 1.73],
+  [0.55, 0.20, 2.04, 1.74],
+  [0.60, 0.61, 2.27, 1.60],
+  [0.65, 1.07, 2.22, 1.24],
+  [0.70, 1.27, 1.89, 0.77],
+  [0.75, 1.22, 1.40, 0.31],
+  [0.80, 1.08, 0.90, -0.10],
+  [0.85, 0.88, 0.47, -0.35],
+  [0.90, 0.56, 0.01, -0.44],
+  [0.95, 0.45, 0.01, -0.47],
+  [1.00, 0.42, 0.01, -0.48],
+];
+const CROUCH_WALK = [
+  [0.00, 1.78, 1.65, 0.00],
+  [0.05, 1.77, 1.67, 0.00],
+  [0.10, 1.72, 1.70, 0.00],
+  [0.15, 1.66, 1.76, 0.00],
+  [0.20, 1.60, 1.86, 0.01],
+  [0.25, 1.51, 1.96, 0.01],
+  [0.30, 1.39, 2.05, 0.01],
+  [0.35, 1.22, 2.12, 0.02],
+  [0.40, 1.03, 2.19, 0.10],
+  [0.45, 0.89, 2.29, 0.41],
+  [0.50, 0.74, 2.31, 0.74],
+  [0.55, 0.62, 2.25, 0.91],
+  [0.60, 0.37, 2.07, 0.84],
+  [0.65, 0.21, 1.89, 0.61],
+  [0.70, 0.82, 2.17, 0.33],
+  [0.75, 1.48, 2.12, 0.10],
+  [0.80, 1.68, 1.90, -0.09],
+  [0.85, 1.73, 1.76, -0.26],
+  [0.90, 1.78, 1.73, -0.36],
+  [0.95, 1.82, 1.74, -0.30],
+  [1.00, 1.78, 1.65, 0.00],
+];
+// and the body through each stride: [when, forward lean of the spine (rad, absolute), the hips' rise and fall (m), the
+// shoulders' turn (rad)]
+const WALK_BODY = [[0.00, 0.19, -0.021, 0.15], [0.05, 0.19, -0.026, 0.17], [0.10, 0.20, -0.021, 0.15], [0.15, 0.21, -0.008, 0.12], [0.20, 0.22, 0.008, 0.07], [0.25, 0.21, 0.021, 0.02], [0.30, 0.21, 0.026, -0.03], [0.35, 0.20, 0.021, -0.08], [0.40, 0.19, 0.008, -0.12], [0.45, 0.19, -0.008, -0.15], [0.50, 0.19, -0.021, -0.18], [0.55, 0.20, -0.026, -0.19], [0.60, 0.20, -0.021, -0.18], [0.65, 0.21, -0.008, -0.16], [0.70, 0.22, 0.008, -0.12], [0.75, 0.21, 0.021, -0.07], [0.80, 0.21, 0.026, -0.02], [0.85, 0.20, 0.021, 0.03], [0.90, 0.19, 0.008, 0.08], [0.95, 0.19, -0.008, 0.12], [1.00, 0.19, -0.021, 0.15]];
+const JOG_BODY = [[0.00, 0.45, -0.054, 0.64], [0.05, 0.42, -0.123, 0.44], [0.10, 0.41, -0.129, 0.13], [0.15, 0.44, -0.065, -0.17], [0.20, 0.48, 0.016, -0.38], [0.25, 0.50, 0.078, -0.52], [0.30, 0.50, 0.102, -0.62], [0.35, 0.48, 0.093, -0.67], [0.40, 0.46, 0.067, -0.70], [0.45, 0.44, 0.017, -0.71], [0.50, 0.42, -0.055, -0.65], [0.55, 0.40, -0.123, -0.40], [0.60, 0.40, -0.130, -0.07], [0.65, 0.42, -0.065, 0.19], [0.70, 0.43, 0.016, 0.37], [0.75, 0.44, 0.078, 0.50], [0.80, 0.45, 0.102, 0.60], [0.85, 0.45, 0.093, 0.65], [0.90, 0.46, 0.067, 0.68], [0.95, 0.46, 0.017, 0.68], [1.00, 0.45, -0.054, 0.64]];
+const SPRINT_BODY = [[0.00, 0.70, -0.005, 0.42], [0.05, 0.68, -0.052, 0.36], [0.10, 0.65, -0.077, 0.22], [0.15, 0.66, -0.066, 0.04], [0.20, 0.69, -0.030, -0.12], [0.25, 0.72, 0.029, -0.26], [0.30, 0.73, 0.061, -0.35], [0.35, 0.72, 0.059, -0.41], [0.40, 0.70, 0.050, -0.44], [0.45, 0.68, 0.030, -0.46], [0.50, 0.67, -0.005, -0.46], [0.55, 0.65, -0.052, -0.38], [0.60, 0.64, -0.077, -0.20], [0.65, 0.65, -0.066, -0.01], [0.70, 0.66, -0.030, 0.14], [0.75, 0.67, 0.028, 0.25], [0.80, 0.68, 0.061, 0.32], [0.85, 0.69, 0.059, 0.37], [0.90, 0.69, 0.050, 0.40], [0.95, 0.69, 0.031, 0.41], [1.00, 0.70, -0.005, 0.42]];
+const CROUCH_BODY = [[0.00, 0.87, -0.029, -0.01], [0.05, 0.87, -0.022, -0.01], [0.10, 0.86, -0.003, 0.00], [0.15, 0.84, 0.014, 0.01], [0.20, 0.82, 0.023, 0.02], [0.25, 0.81, 0.025, 0.03], [0.30, 0.80, 0.021, 0.02], [0.35, 0.81, 0.010, 0.01], [0.40, 0.83, -0.009, 0.00], [0.45, 0.84, -0.028, -0.01], [0.50, 0.85, -0.035, -0.01], [0.55, 0.86, -0.027, -0.01], [0.60, 0.85, -0.008, 0.00], [0.65, 0.84, 0.011, 0.01], [0.70, 0.82, 0.022, 0.02], [0.75, 0.81, 0.025, 0.03], [0.80, 0.81, 0.023, 0.02], [0.85, 0.82, 0.013, 0.01], [0.90, 0.84, -0.004, 0.00], [0.95, 0.86, -0.023, -0.01], [1.00, 0.87, -0.029, -0.01]];
+// (a stride's table at u (0..1, from heel strike), eased between its samples)
+const _cw = [], _wb = [], _cb = [], _ja = [], _sa = [], _jb = [], _sb = [];
+const strideAt = (T, u, out = []) => {
+  u = ((u % 1) + 1) % 1;
+  let i = 0; while (i < T.length - 2 && T[i + 1][0] <= u) i++;
+  const a = T[i], b = T[i + 1], t = (u - a[0]) / (b[0] - a[0]), e = t * t * (3 - 2 * t);
+  for (let k = 1; k < a.length; k++) out[k - 1] = a[k] + (b[k] - a[k]) * e;
+  return out;
+};
 const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'work', 'tilt', 'roll', 'lift', 'head', 'hipRoll'];
 
 const geoCache = {};
@@ -868,16 +966,24 @@ export class Person {
     // after the other foot lands; then up onto the ball of the foot, a push off, and the knee swings the lower
     // leg through, the shin hanging nearly straight down under the knee, reaching out just before it lands
     const wk = this.moving * (1 - air), stride = Math.min(1.2, Math.max(0.6, speed / 1.4)) * (this.gait.knee || 1);
+    // (crouching and walking: its own measured stride, low, the knees well bent all the way round; the body
+    // kept down, leaning well forward)
+    const ck = this.crouchK = (this.crouchK || 0) + ((this.crouching ? 1 : 0) - (this.crouchK || 0)) * Math.min(1, dt * 8);
     const W = (u) => {   // (one leg, u from 0 at its heel strike: thigh forward, knee bend, ankle (toes up -))
-      u = ((u % 1) + 1) % 1;
-      let i = 0; while (i < WALK.length - 2 && WALK[i + 1][0] <= u) i++;
-      const a = WALK[i], b = WALK[i + 1], t = (u - a[0]) / (b[0] - a[0]), e = t * t * (3 - 2 * t);
-      return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e];
+      const a = strideAt(WALK, u, []);
+      if (ck > 0.01) { const c = strideAt(CROUCH_WALK, u, _cw); for (let k = 0; k < 3; k++) a[k] += (c[k] - a[k]) * ck; }
+      return a;
     };
     const uL = (this.phase - Math.PI / 2) / (Math.PI * 2), wL = W(uL), wR = W(uL + 0.5);
-    this.thL.rotation.x = -(p.thL * legK + wL[0] * stride * wk); this.thR.rotation.x = -(p.thR * legK + wR[0] * stride * wk);
+    const strideC = stride * (1 - ck) + ck;          // (a crouching stride isn't scaled by speed: it's short already)
+    this.thL.rotation.x = -(p.thL * legK + wL[0] * strideC * wk); this.thR.rotation.x = -(p.thR * legK + wR[0] * strideC * wk);
     this.knL.rotation.x = p.knL * legK + wL[1] * wk; this.knR.rotation.x = p.knR * legK + wR[1] * wk;
     this.ankL = wL[2] * wk * (1 - rk); this.ankR = wR[2] * wk * (1 - rk);     // (humans.js turns the feet by these)
+    // (the body through the stride, from the same capture: the hips rising over each foot and dropping between,
+    // and the spine's lean. The shoulders' turn is the stroll's, below)
+    { const B = strideAt(WALK_BODY, uL, _wb), C = strideAt(CROUCH_BODY, uL, _cb), m = this.moving * (1 - rk);
+      this.hips.position.y += ((B[1] * (1 - ck) + C[1] * ck) * 0.8) * m - (0.4 * ck * this.moving);
+      this.torso.rotation.x += ((B[0] - 0.07) * 0.5 * (1 - ck) + (C[0] - 0.07) * 0.7 * ck) * m; }
     // RUNNING FLAT OUT is its own movement, not a bigger walk: the knee
     // driven high in front, the heel kicked up behind as the leg comes
     // through, a push off the toes; arms pumping hard and opposite, elbows
@@ -885,20 +991,29 @@ export class Person {
     // the feet with both off the ground between strides
     if (rk > 0.01 && !carrying) {
       const M = this.moving * rk * (1 - air), ph = this.phase, G = this.gait;
-      const leg = (thigh, knee, f) => {
-        thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.24 + 0.9 * G.knee * Math.sin(f)) * M;             // (a longer stride: forward to about 1.15, back to -0.65)
-        knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.45 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
+      // (the legs from the captured jog, turning into the captured sprint as the speed goes past 5.5 m/s: the knee
+      // driven up in front, the heel kicked up under the backside as it comes through, near straight at the push off)
+      const sk = Math.max(0, Math.min(1, (speed - 5.5) / 2.5)), u0 = (ph - Math.PI / 2) / (Math.PI * 2);
+      const leg = (thigh, knee, u, ank) => {
+        const a = strideAt(JOG, u, _ja), b = strideAt(SPRINT, u, _sa);
+        const th = (a[0] + (b[0] - a[0]) * sk) * G.knee, kn = a[1] + (b[1] - a[1]) * sk, an = a[2] + (b[2] - a[2]) * sk;
+        thigh.rotation.x = thigh.rotation.x * (1 - M) - th * M;
+        knee.rotation.x = knee.rotation.x * (1 - M) + kn * M;
+        this[ank] = (this[ank] || 0) * (1 - M) + an * 0.6 * M;
       };
-      leg(this.thL, this.knL, ph); leg(this.thR, this.knR, ph + Math.PI);
+      leg(this.thL, this.knL, u0, 'ankL'); leg(this.thR, this.knR, u0 + 0.5, 'ankR');
       const arm = (sh, el, f, sgn) => {
         sh.rotation.x = sh.rotation.x * (1 - M) - (0.05 + 0.74 * G.arm * Math.sin(f)) * M;              // (as far back as forward, matching the longer stride)
         el.rotation.x = el.rotation.x * (1 - M) - (1.35 + 0.15 * Math.sin(f)) * M;
         sh.rotation.z = sh.rotation.z * (1 - M) + sgn * 0.06 * M;
       };
       arm(this.shL, this.elL, ph + Math.PI, 1); arm(this.shR, this.elR, ph, -1);
-      // (the bounce: up in the air between strides, down hard on each foot)
-      this.hips.position.y += (0.95 + (Math.abs(Math.sin(ph)) * 0.035 * G.bob - 0.025) * this.moving - this.hips.position.y) * rk;
-      this.torso.rotation.x += (0.16 + G.lean + Math.sin(ph * 2) * 0.012 - this.torso.rotation.x) * rk;
+      // (the bounce, the lean and the shoulders' turn, from the capture: down as the foot takes the weight, up
+      // and off the ground between strides; leaning further into a sprint)
+      const ja = strideAt(JOG_BODY, u0, _jb), sa = strideAt(SPRINT_BODY, u0, _sb);
+      const bob = (ja[1] + (sa[1] - ja[1]) * sk) * 0.75 * G.bob, lean = (ja[0] + (sa[0] - ja[0]) * sk) - 0.07;
+      this.hips.position.y += (0.95 + bob * this.moving - this.hips.position.y) * rk;
+      this.torso.rotation.x += (lean * 0.55 + G.lean - this.torso.rotation.x) * rk;
       this.hips.rotation.y = Math.sin(ph) * 0.06 * M;                // (hips and shoulders counter-rotating, a little)
     } else this.hips.rotation.y = 0;
     // A STROLL: the hips turning a little with each step, the shoulders the other way, the head steady over them
