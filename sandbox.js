@@ -19,7 +19,7 @@ import { stairsAt } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 38;
+export const BUILD = 39;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -60,10 +60,12 @@ export class Sandbox {
       SB_CLIMB2: { rate: 9, lean: 0.12, shL: 2.3, shR: 2.7, elL: 1.1, elR: 0.6, outL: 0.25, outR: 0.25, thL: 0.3, knL: 0.5, thR: 1.1, knR: 1.4 },
       SB_PWIND: { rate: 16, lean: -0.04, shR: 0.55, elR: 2.1, outR: 0.15, shL: 0.5, elL: 1.9, outL: 0.1 },
       SB_PUNCH: { rate: 26, lean: 0.14, shR: 1.55, elR: 0.08, outR: -0.05, shL: 0.45, elL: 2.0, outL: 0.1 },
-      SB_JPREP: { rate: 11, drop: 0.2, lean: 0.35, thL: 0.7, thR: 0.7, knL: 1.2, knR: 1.2, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
+      // (the crouch, landing, in-air and crouching poses measured from motion capture: Quaternius' Universal Animation
+      // Library, CC0. Deeper than they were: a real jump loads the legs a lot)
+      SB_JPREP: { rate: 11, drop: 0.32, lean: 0.42, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.6, shL: -0.6, shR: -0.6, elL: 0.3, elR: 0.3 },
       SB_JUP: { rate: 10, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
-      SB_JAIR: { rate: 6, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
-      SB_JLAND: { rate: 12, drop: 0.24, lean: 0.4, thL: 0.8, thR: 0.75, knL: 1.3, knR: 1.25, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
+      SB_JAIR: { rate: 6, lean: 0.02, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.8, thR: 0.2, knL: 1.7, knR: 0.45 },
+      SB_JLAND: { rate: 12, drop: 0.4, lean: 0.45, thL: 1.35, thR: 1.0, knL: 1.95, knR: 1.85, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
       // (a standing jump: at the top, knees drawn up; coming down, legs reaching for the ground, arms out)
       SB_JTUCK: { rate: 9, lean: 0.2, thL: 1.05, thR: 0.95, knL: 1.5, knR: 1.4, shL: 1.2, shR: 1.15, outL: 0.3, outR: 0.3, elL: 0.7, elR: 0.7 },
       SB_JREACH: { rate: 8, lean: 0.08, thL: 0.35, thR: 0.3, knL: 0.35, knR: 0.3, shL: 0.95, shR: 0.9, outL: 0.55, outR: 0.55, elL: 0.4, elR: 0.4 },
@@ -78,9 +80,9 @@ export class Sandbox {
       SB_RJ_DOWN_R: { rate: 9, lean: 0.1, thR: 0.75, knR: 0.25, thL: -0.15, knL: 0.9, shL: 0.7, elL: 0.6, shR: 0.35, elR: 0.5, outL: 0.4, outR: 0.5 },
       SB_RJ_LAND: { rate: 14, drop: 0.12, lean: 0.3, thL: 0.5, thR: 0.4, knL: 0.8, knR: 0.7, shL: 0.5, shR: 0.5, elL: 0.6, elR: 0.6 },
       // (over the top of a wall: hands pressed down on it, one knee up onto it)
-      SB_MANTLE: { rate: 10, lean: 0.55, shL: 0.35, shR: 0.35, elL: 0.15, elR: 0.15, outL: 0.2, outR: 0.2, thL: 1.35, knL: 1.7, thR: 0.25, knR: 0.35, head: 0.2 },
+      SB_MANTLE: { rate: 10, lean: 0.95, shL: 0.35, shR: 0.35, elL: 0.15, elR: 0.15, outL: 0.2, outR: 0.2, thL: 1.9, knL: 2.2, thR: 0.9, knR: 1.9, head: 0.25 },
     });
-    if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.36, lean: 0.38, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.65, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.25 };
+    if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.42, lean: 0.6, thL: 1.55, thR: 1.05, knL: 1.75, knR: 2.2, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.35 };
   }
 
   // ---------------------------------------------------------------- looks

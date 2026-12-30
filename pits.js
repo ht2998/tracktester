@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 56;
+export const BUILD = 57;
 
 import * as THREE from 'three';
 
@@ -279,6 +279,11 @@ const KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL',
 const geoCache = {};
 const G = (k, make) => geoCache[k] || (geoCache[k] = make());
 
+// GETTING UP: the sitting-up and crouching shapes on the way (joint rotations about x, as the rig takes them:
+// thighs forward are negative, knees bent positive, the torso leaning forward positive, arms forward negative)
+const GETUP_SIT = { torso: 0.7, head: -0.15, thL: -1.95, knL: 2.3, thR: -1.6, knR: 2.05, shL: -0.55, elL: -0.25, shR: -0.35, elR: -0.3 };
+const GETUP_CROUCH = { torso: 0.45, head: -0.1, thL: -1.25, knL: 1.65, thR: -1.0, knR: 1.5, shL: -0.3, elL: -0.4, shR: -0.25, elR: -0.4 };
+const _gq1 = new THREE.Quaternion(), _gq2 = new THREE.Quaternion(), _ge = new THREE.Euler();
 export class Person {
   // mats: { suits[], helmet, visor, glove, boot, skin?, cap?, look? }
   //   look: 'crew' (pit crew: helmets), 'driver' (helmet), 'marshal' (face,
@@ -633,14 +638,24 @@ export class Person {
     r.t += dt;
     const q = Person._q || (Person._q = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), m: new THREE.Matrix4(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), d: new THREE.Vector3(), down: new THREE.Vector3(0, -1, 0), up: new THREE.Vector3(0, 1, 0) });
     if (r.up > 0) {
-      // getting up: from however he lies, round to standing, every joint back
-      r.up += dt / 1.6;
-      const e = Math.min(1, r.up), ee = e * e * (3 - 2 * e);
+      // GETTING UP, the way people do (as in a captured get-up from lying down): first round onto the
+      // backside and up to sitting, then the legs drawn in under him and a hand on the ground, up into a crouch,
+      // and standing from the crouch. Not a single slide from lying to standing
+      r.up += dt / 2.0;
+      const e = Math.min(1, r.up), sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      const e1 = sm(e / 0.45), e2 = sm((e - 0.45) / 0.3), e3 = sm((e - 0.75) / 0.25);
       q.a.setFromEuler(new THREE.Euler(0, this.face, 0, 'YXZ'));
-      root.quaternion.slerpQuaternions(r.q0, q.a, ee);
+      root.quaternion.slerpQuaternions(r.q0, q.a, e1);
       const gy = groundAt(r.x0, r.z0);
-      root.position.set(r.x0, r.y0 + (gy - r.y0) * ee, r.z0);
-      for (const [k, v] of r.j0) this[k].quaternion.slerpQuaternions(v, q.b.identity(), ee);
+      root.position.set(r.x0, r.y0 + (gy - r.y0) * e1, r.z0);
+      if (this.hips) { const h0 = r.h0 ?? (r.h0 = this.hips.position.y); this.hips.position.y = e < 0.45 ? h0 + (0.42 - h0) * e1 : e < 0.75 ? 0.42 + 0.2 * e2 : 0.62 + 0.33 * e3; }
+      for (const [k, v] of r.j0) {
+        const k1 = GETUP_SIT[k] || 0, k2 = GETUP_CROUCH[k] || 0;
+        _gq1.setFromEuler(_ge.set(k1, 0, 0)); _gq2.setFromEuler(_ge.set(k2, 0, 0));
+        if (e < 0.45) this[k].quaternion.slerpQuaternions(v, _gq1, e1);
+        else if (e < 0.75) this[k].quaternion.slerpQuaternions(_gq1, _gq2, e2);
+        else this[k].quaternion.slerpQuaternions(_gq2, q.b.identity(), e3);
+      }
       this.x = r.x0; this.z = r.z0; this.moving = 0;
       if (e >= 1) { this.rag = null; this.p.tilt = 0; this.p.roll = 0; root.rotation.set(0, this.face, 0); return false; }
       return true;
