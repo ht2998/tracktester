@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1091,12 +1091,174 @@ export function startScenery() {
   ROOFS = [];
 }
 export function finishScenery(echoes) {
+  // Jump ramps out to the right of the garages: a little kicker, a bigger one, a gap to clear,
+  // and a table-top
+  RAMPS.length = 0;
+  buildRamps(scene, [
+    { cx: 52, z0: 10, w: 5, prof: [[0, 0], [6, 0.7], [10, 0]] },
+    { cx: 63, z0: 10, w: 6, prof: [[0, 0], [8, 1.4], [13, 0]] },
+    { cx: 76, z0: 10, w: 7, prof: [[0, 0], [9, 1.8], [12, 0], [24, 0], [27, 1.8], [43, 0]] },
+    { cx: 90, z0: 10, w: 8, prof: [[0, 0], [8, 1.2], [18, 1.2], [28, 0]] },
+  ]);
+  // A few city buildings off to the left, with streets between them
+  echoes.push(...buildCity(scene, [
+    [-112, 96, -96, 112], [-84, 96, -66, 110], [-56, 98, -46, 114],
+    [-112, 126, -98, 146], [-86, 124, -68, 144], [-56, 128, -44, 140],
+    [-110, 160, -94, 172], [-82, 158, -70, 176],
+  ]));
   echoes.colliders = COLLIDERS;
   echoes.roofs = ROOFS;
+  echoes.ramps = RAMPS;
   return echoes;
 }
 export function addRoof(minX, maxX, minZ, maxZ, height) { ROOFS.push({ minX, maxX, minZ, maxZ, height }); }
 export { buildGarages, buildOffice, buildConcreteWalls, buildArmco, buildTyreWalls, buildTecPro, buildFences, addCollider, canvasTexture, along, box as echoBox };
+
+// ---------------------------------------------------------------------
+// JUMP RAMPS (test area): concrete humps to fly off. Each runs along +z from z0: `prof` is its
+// shape, [metres along, height] points joined by straight slopes, every one starting and ending
+// at 0 (no cliffs to hit from the wrong way), and its sides taper down over the last 1.2 m
+// ---------------------------------------------------------------------
+const RAMPS = [];
+function rampProfile(r, s) {
+  const P = r.prof;
+  if (s <= P[0][0] || s >= P[P.length - 1][0]) return 0;
+  for (let i = 1; i < P.length; i++) if (s <= P[i][0]) {
+    const [a, ha] = P[i - 1], [b, hb] = P[i];
+    return ha + (hb - ha) * (s - a) / (b - a);
+  }
+  return 0;
+}
+// How high the ramps make the ground at (x, z) (0 off them)
+export function rampHeight(x, z) {
+  for (const r of RAMPS) {
+    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    const side = Math.min(1, (r.w / 2 - Math.abs(x - r.cx)) / 1.2);
+    if (side <= 0) continue;
+    const k = side * side * (3 - 2 * side);
+    return rampProfile(r, z - r.z0) * k;
+  }
+  return 0;
+}
+function buildRamps(scene, list) {
+  const speck = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#9a968e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  });
+  const mat = new THREE.MeshStandardMaterial({ map: speck, vertexColors: true, roughness: 0.9 });
+  for (const def of list) {
+    const r = { ...def, minX: def.cx - def.w / 2, maxX: def.cx + def.w / 2, minZ: def.z0, maxZ: def.z0 + def.prof[def.prof.length - 1][0] };
+    RAMPS.push(r);
+    const L = r.maxZ - r.minZ, nx = 14, nz = Math.ceil(L / 0.25);
+    const geo = new THREE.PlaneGeometry(r.w, L, nx, nz);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, uv = geo.attributes.uv, col = [];
+    // (the crests painted yellow, so you can see where you'll take off)
+    const peaks = r.prof.filter((p, i, P) => i > 0 && i < P.length - 1 && p[1] >= P[i - 1][1] && p[1] >= P[i + 1][1]).map((p) => p[0]);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + r.cx, z = pos.getZ(i) + r.minZ + L / 2;
+      pos.setXYZ(i, x, rampHeight(x, z) + 0.006, z);
+      uv.setXY(i, x / 3, z / 3);
+      const lip = peaks.some((s) => Math.abs(z - r.z0 - s) < 0.35) && Math.abs(x - r.cx) < r.w / 2 - 0.9;
+      col.push(...(lip ? [1.25, 1.0, 0.25] : [1, 1, 1]));
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+  }
+}
+
+// ---------------------------------------------------------------------
+// A FEW CITY BUILDINGS (test area): a little block of the kind of mid-rise streets the city
+// stages will have. Made up, no names or signs: tiled flats with balconies, glass offices,
+// plain concrete, shops with awnings along the bottom, clutter on the roofs
+// ---------------------------------------------------------------------
+function buildCity(scene, lots, seed = 4242) {
+  let t = seed;
+  const rnd = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
+  const echoes = [];
+  const STYLES = [
+    (g, w, h) => {   // tiled flats: a window and a balcony rail each floor
+      g.fillStyle = '#d8cfbf'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < h; y += 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      g.fillStyle = '#34404a'; g.fillRect(w * 0.1, h * 0.18, w * 0.8, h * 0.5);
+      g.fillStyle = 'rgba(170,200,225,0.35)'; g.fillRect(w * 0.1, h * 0.18, w * 0.8, h * 0.12);
+      g.fillStyle = '#efeae0'; g.fillRect(0, h * 0.68, w, h * 0.06);
+      g.fillStyle = '#8d9296'; for (let x = 4; x < w; x += 10) g.fillRect(x, h * 0.74, 2, h * 0.2);
+      g.fillRect(0, h * 0.74, w, 3);
+    },
+    (g, w, h) => {   // glass office: curtain wall
+      g.fillStyle = '#4a6274'; g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, 'rgba(200,225,240,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0.1)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#9aa4ab'; g.fillRect(0, h * 0.9, w, h * 0.1); for (let x = 0; x < w; x += w / 4) g.fillRect(x, 0, 4, h);
+    },
+    (g, w, h) => {   // plain concrete, small windows
+      g.fillStyle = '#b3b1aa'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(0,0,0,0.04)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+      g.fillStyle = '#2c3238'; g.fillRect(w * 0.15, h * 0.3, w * 0.3, h * 0.4); g.fillRect(w * 0.58, h * 0.3, w * 0.3, h * 0.4);
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(w * 0.15, h * 0.7, w * 0.3, 4); g.fillRect(w * 0.58, h * 0.7, w * 0.3, 4);
+    },
+    (g, w, h) => {   // brown tile, vertical strip windows
+      g.fillStyle = '#8a6a55'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(0,0,0,0.08)'; for (let y = 0; y < h; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      g.fillStyle = '#263039'; g.fillRect(w * 0.2, h * 0.12, w * 0.18, h * 0.76); g.fillRect(w * 0.62, h * 0.12, w * 0.18, h * 0.76);
+    },
+  ];
+  const shopTex = canvasTexture(256, 128, (g, w, h) => {
+    g.fillStyle = '#d9d6cf'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1e262c'; g.fillRect(w * 0.06, h * 0.25, w * 0.6, h * 0.75);
+    g.fillStyle = 'rgba(255,240,200,0.25)'; g.fillRect(w * 0.06, h * 0.25, w * 0.6, h * 0.3);
+    g.fillStyle = '#5a5f63'; g.fillRect(w * 0.74, h * 0.3, w * 0.18, h * 0.7);
+  });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x6d6f70, roughness: 0.9 });
+  const kitMat = new THREE.MeshStandardMaterial({ color: 0xc9cbc8, roughness: 0.6, metalness: 0.2 });
+  const pave = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.95 });
+  const AWN = [0x2f6b4f, 0x9c3b30, 0x2d4f7c, 0xc28a2a];
+  for (const [x0, z0, x1, z1] of lots) {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const floors = 3 + Math.floor(rnd() * 10), H = 4.2 + floors * 3.1;
+    const style = Math.floor(rnd() * STYLES.length);
+    const tex = canvasTexture(128, 128, STYLES[style], Math.max(1, Math.round(Math.max(w, d) / 4)), floors);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(w, H - 4.2, d), new THREE.MeshStandardMaterial({ map: tex, roughness: style === 1 ? 0.25 : 0.85, metalness: style === 1 ? 0.4 : 0 }));
+    block.position.set(cx, 4.2 + (H - 4.2) / 2, cz);
+    block.castShadow = block.receiveShadow = true;
+    scene.add(block);
+    // the ground floor: shops, set back a little, with an awning
+    const st = shopTex.clone(); st.needsUpdate = true; st.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 6)), 1);
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(w - 0.6, 4.2, d - 0.6), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }));
+    shop.position.set(cx, 2.1, cz); shop.castShadow = shop.receiveShadow = true; scene.add(shop);
+    const awn = new THREE.MeshStandardMaterial({ color: AWN[Math.floor(rnd() * AWN.length)], roughness: 0.8, side: THREE.DoubleSide });
+    for (const [ax, az, len, rot] of [[cx, z0 - 0.3, w * 0.7, 0], [cx, z1 + 0.3, w * 0.7, Math.PI], [x0 - 0.3, cz, d * 0.7, -Math.PI / 2], [x1 + 0.3, cz, d * 0.7, Math.PI / 2]]) {
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.4), awn);
+      a.position.set(ax, 3.4, az); a.rotation.set(0, rot, 0); a.rotateX(-0.9);
+      a.translateY(-0.5);
+      scene.add(a);
+    }
+    // the roof: a parapet, and units, a water drum, a stair hut
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.8, d + 0.3), roofMat);
+    roof.position.set(cx, H + 0.1, cz); roof.castShadow = true; scene.add(roof);
+    for (let i = 0, n = 2 + Math.floor(rnd() * 4); i < n; i++) {
+      const u = new THREE.Mesh(new THREE.BoxGeometry(1.2 + rnd(), 1 + rnd() * 0.6, 1 + rnd()), kitMat);
+      u.position.set(x0 + 1.5 + rnd() * (w - 3), H + 0.9, z0 + 1.5 + rnd() * (d - 3)); u.castShadow = true; scene.add(u);
+    }
+    if (rnd() < 0.6) {
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 16), kitMat);
+      drum.position.set(x0 + 2 + rnd() * (w - 4), H + 2.2, z0 + 2 + rnd() * (d - 4)); drum.castShadow = true; scene.add(drum);
+    }
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 3.4), roofMat);
+    hut.position.set(x1 - 2.2, H + 1.8, z1 - 2.4); hut.castShadow = true; scene.add(hut);
+    // the pavement round it
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(w + 5, d + 5), pave);
+    pv.rotation.x = -Math.PI / 2; pv.position.set(cx, 0.008, cz); pv.receiveShadow = true; scene.add(pv);
+    addCollider(x0, x1, z0, z1, 'building');
+    ROOFS.push({ minX: x0 - 0.3, maxX: x1 + 0.3, minZ: z0 - 0.3, maxZ: z1 + 0.3, height: H });
+    echoes.push(box(x0, 0, z0, x1, H, z1, 1));
+  }
+  return echoes;
+}
 
 export function buildScenery(scene) {
   COLLIDERS = [];

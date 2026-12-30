@@ -17,7 +17,7 @@ import { TyreSmoke } from './smoke.js';
 import { Hud } from './hud.js';
 import { OilSlicks } from './oil.js';
 import { SkidMarks, TyreShreds } from './skids.js';
-import { buildScenery } from './scenery.js';
+import { buildScenery, rampHeight } from './scenery.js';
 import { GrassPatch, GrassField, StoneField, fernTexture } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
@@ -593,6 +593,8 @@ if (!SEPANG) buildCones();
 // Buildings, walls, barriers and fences (scenery.js). Their surfaces are
 // registered for echoes once the sound is set up, further down.
 const echoSurfaces = sepang ? sepang.echoes : buildScenery(scene);
+// (the test area's ground is flat but for the jump ramps)
+if (!sepang) setGround(rampHeight);
 
 // GRASSY ISLANDS on the test area's open ground: round patches of grass
 // (real grass to drive on) scattered round the middle, each with its own
@@ -603,7 +605,8 @@ if (!SEPANG) {
   let t = 777;
   const rnd = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
   const blocked = (x, z, r) => (echoSurfaces.colliders || []).some((c) => x + r > c.minX - 6 && x - r < c.maxX + 6 && z + r > c.minZ - 6 && z - r < c.maxZ + 6)
-    || (echoSurfaces.roofs || []).some((c) => x + r > c.minX - 6 && x - r < c.maxX + 6 && z + r > c.minZ - 6 && z - r < c.maxZ + 6);
+    || (echoSurfaces.roofs || []).some((c) => x + r > c.minX - 6 && x - r < c.maxX + 6 && z + r > c.minZ - 6 && z - r < c.maxZ + 6)
+    || (echoSurfaces.ramps || []).some((c) => x + r > c.minX - 15 && x - r < c.maxX + 15 && z + r > c.minZ - 25 && z - r < c.maxZ + 25);
   for (let tries = 0; tries < 400 && ISLANDS.length < (Q(16, 26)); tries++) {
     const a = rnd() * Math.PI * 2, d = 95 + rnd() * 200, r = 10 + rnd() * 22;
     const x = Math.sin(a) * d, z = Math.cos(a) * d;
