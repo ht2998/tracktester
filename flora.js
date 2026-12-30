@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 22;
+export const BUILD = 23;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -552,8 +552,9 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
     grow('birch', 2, 160, { gap: 6, clear: 0, trunkR: 0.25 });
     grow('poplar', 1, 90, { gap: 6, clear: 0, trunkR: 0.3 });
     grow('pine', 2, 200, { gap: 8, clear: 0, trunkR: 0.35 });
-    addKind('shrub', shrub(rand, { size: 1.3 }), 700, { gap: 4, clear: 0 });
-    addKind('grass', tallGrass(rand), 2500, { gap: 2, clear: 0 });
+    // (kept back from the track like the tropical ones: they were growing right up the verges)
+    addKind('shrub', shrub(rand, { size: 1.3 }), 700, { gap: 4, clear: 9 });
+    addKind('grass', tallGrass(rand), 2500, { gap: 2, clear: 8 });
   }
 
   // Groves: plants bunch up into woods and leave open spaces between
