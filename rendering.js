@@ -19,6 +19,13 @@ import { OilSlicks } from './oil.js';
 import { SkidMarks, TyreShreds } from './skids.js';
 import { buildScenery, rampHeight, cullScenery } from './scenery.js';
 let cullTick = 0;
+// (photo mode: see togglePhoto)
+const photoCss = document.createElement('style');
+photoCss.textContent = 'body.tt-photo * { visibility: hidden !important; } body.tt-photo canvas.tt-world { visibility: visible !important; }';
+document.head.appendChild(photoCss);
+function togglePhoto(on = !document.body.classList.contains('tt-photo')) { document.body.classList.toggle('tt-photo', on); }
+{ let lastTap = 0; window.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('tt-photo') || e.pointerType === 'mouse') return; const t = performance.now(); if (t - lastTap < 320) togglePhoto(false); lastTap = t; }); }
+window.__ttPhoto = togglePhoto;
 import { GrassPatch, GrassField, StoneField, fernTexture } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
@@ -82,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 318;
+const BUILD = 319;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -148,6 +155,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // more natural, film-like colours
 renderer.toneMappingExposure = 1.0;
 container.appendChild(renderer.domElement);
+renderer.domElement.classList.add('tt-world');     // (the picture itself: the one thing photo mode leaves showing)
 
 // ---------------------------------------------------------------------
 // SCENE: the 3D world everything lives in
@@ -6473,6 +6481,9 @@ function pausedMenus() {
   while (wasTapped('mute')) { engineSound.setMuted(!engineSound.muted); changed = true; }
   const lightsHere = HAS_LIGHTS || heavyMode;
   while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; workSwitch('stalk'); } }
+  // PHOTO MODE (P, or the Photo button in the panel; a double tap ends it on a phone): every button, dial, hint and
+  // panel hidden, just the picture, for screenshots. The camera still moves as usual
+  while (wasTapped('photo')) togglePhoto();
   while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; workSwitch('pop'); } }
   while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
   while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }

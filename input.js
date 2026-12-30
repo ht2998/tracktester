@@ -19,7 +19,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 const held = new Set();      // keys being held down right now
 const tapped = new Map();    // one-off presses waiting to be used (how many of each)
@@ -43,6 +43,7 @@ const TAP_KEYS = {
   KeyI: 'ignition',     // restart a stalled engine
   KeyK: 'key',          // turn the key: the engine off, or started
   KeyZ: 'use',          // get out (and, out of it, back in: the sandbox's own)
+  KeyP: 'photo',        // photo mode: everything on the screen hidden but the picture
 };
 
 const GAME_KEYS = new Set([
