@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 216;
+export const BUILD = 217;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -875,7 +875,7 @@ export const UPDATES = [
       ['Cold engine', 'The engine starts cool and warms up over about a minute (a blue temperature lamp on the dash). Revving it hard while cold wears it', 'new'],
       ['Limiter abuse', 'Sitting on the rev limiter for more than a few seconds slowly wears the valves', 'new'],
       ['Needs air to cool', 'The radiator needs speed through it. Sitting still with the revs up slowly overheats the engine until the coolant boils away', 'new'],
-      ['Grass and gravel', 'Driving through grass and gravel packs the radiator (runs hotter) and clogs the air filter (less power). The pit crew can clean them out', 'new', '167-gravel.jpg'],
+      ['Grass and gravel', 'Driving through grass and gravel packs the radiator (runs hotter) and clogs the air filter (less power). The pit crew can clean them out', 'new'],
       ['Cracked sump', 'Landing a jump hard on the floor cracks the sump: oil drips out behind you until the pit crew fit a new one', 'new'],
       ['Running on fumes', 'Flooring it on the last drops of fuel makes the engine run lean and burns the pistons', 'new'],
     ],
