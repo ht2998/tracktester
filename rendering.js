@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 316;
+const BUILD = 317;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1859,7 +1859,7 @@ if (typeof location !== 'undefined' && /githack/.test(location.host)) fetch('ver
   b.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.55);color:#f5d36b;font:600 11px system-ui,sans-serif;pointer-events:none';
   b.textContent = 'Preview · updated ' + v.updated; document.body.appendChild(b);
   // (preview only: a handle for measuring what the frame is made of)
-  window.__tt = { renderer, scene, get camera() { return camera; }, people: PersonFigure.all, get circuit() { return sepang; } };
+  window.__tt = { renderer, scene, get camera() { return camera; }, people: PersonFigure.all, get circuit() { return sepang; }, get physics() { return physics; }, get raceControl() { return raceControl; }, get car() { return carModel?.car; }, get sandbox() { return sandbox; } };
 }).catch(() => {});   // (who turns up: the local mix at each circuit, anyone at the test area)
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
 let sandboxSeen = false;   // (the sandbox's own panel opened from the hidden menu this time: till then, getting out doesn't show it)

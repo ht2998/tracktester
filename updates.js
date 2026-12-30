@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 214;
+export const BUILD = 215;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -2006,7 +2006,7 @@ export class UpdateScreen {
     this.mode = 'slides';
     this.slides = [];
     for (const u of list) {
-      u.items.forEach((item, k) => this.slides.push({ u, k, n: u.items.length, title: item[0], text: item[1], pic: item[2] }));
+      u.items.forEach((item, k) => this.slides.push({ u, k, n: u.items.length, title: item[0], text: item[1], pic: item[2], photo: item[3] }));
     }
     this.index = 0;
     this.sub.textContent = subtitle;
@@ -2111,6 +2111,16 @@ export class UpdateScreen {
       (PICTURES[s.pic] || PICTURES.car)(c);
     } catch (e) {
       console.warn('Picture failed:', s.pic, e);
+    }
+    // A REAL PICTURE: a screenshot from the game (in shots/), filling the frame once it's loaded; the drawing
+    // stays if it can't be had
+    if (s.photo) {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.max(PW / img.width, PH / img.height), w = img.width * k, h = img.height * k;
+        c.drawImage(img, (PW - w) / 2, (PH - h) / 2, w, h);
+      };
+      img.src = 'shots/' + s.photo;
     }
   }
 
