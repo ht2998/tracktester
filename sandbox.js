@@ -19,13 +19,46 @@ import { stairsAt } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 39;
+export const BUILD = 40;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
 const _st = new THREE.Vector3(), _st2 = new THREE.Vector3();
+// HANDS AND FEET EXACTLY WHERE THEY GO: an arm (shoulder and elbow, 29 cm each) or a leg (hip and knee, 45 cm each)
+// worked out so the wrist or ankle lands on a point: the reach capped just short of straight, the elbow bending
+// the way elbows do (out and down, never through the body), the knee forwards. k: how fully (0..1)
+const _ik = new THREE.Vector3(), _iu = new THREE.Vector3(), _ih = new THREE.Vector3(), _if = new THREE.Vector3(), _iv = new THREE.Vector3();
+function armIK(p, side, world, k = 1) {
+  const sh = p['sh' + side], el = p['el' + side]; if (!sh || !el || !p.torso) return;
+  p.torso.updateMatrixWorld(true);
+  _iv.copy(world); p.torso.worldToLocal(_iv); _iv.sub(sh.position);
+  const L1 = 0.29, L2 = 0.29, d = Math.min((L1 + L2) * 0.98, Math.max(0.08, _iv.length()));
+  const vh = _iv.clone().normalize(), a = Math.acos(Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+  const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+  _iu.copy(vh); let rx = 0, rz = 0;
+  for (let it = 0; it < 4; it++) {
+    rz = Math.asin(Math.max(-1, Math.min(1, _iu.x))); rx = Math.atan2(-_iu.z, -_iu.y);
+    _ih.set(Math.cos(rz), Math.sin(rz) * Math.cos(rx), Math.sin(rz) * Math.sin(rx));        // (the elbow's hinge)
+    _if.crossVectors(_iu, _ih).normalize();                                                // (the way the forearm folds)
+    _if.addScaledVector(vh, -_if.dot(vh)); if (_if.lengthSq() < 1e-6) break; _if.normalize();
+    _iu.copy(vh).multiplyScalar(Math.cos(a)).addScaledVector(_if, -Math.sin(a)).normalize();
+  }
+  rz = Math.asin(Math.max(-1, Math.min(1, _iu.x))); rx = Math.atan2(-_iu.z, -_iu.y);
+  sh.rotation.x += (rx - sh.rotation.x) * k; sh.rotation.y += (0 - sh.rotation.y) * k; sh.rotation.z += (rz - sh.rotation.z) * k;
+  el.rotation.x += (-bend - el.rotation.x) * k;
+}
+function legIK(p, side, world, k = 1) {
+  const th = p['th' + side], kn = p['kn' + side]; if (!th || !kn) return;
+  const par = th.parent; par.updateMatrixWorld(true);
+  _ik.copy(world); par.worldToLocal(_ik);
+  const hy = _ik.y - th.position.y, hz = _ik.z - th.position.z;
+  const d = Math.min(0.88, Math.max(0.25, Math.hypot(hy, hz))), L1 = 0.45, L2 = 0.45;
+  const a = Math.atan2(hz, -hy), b = Math.acos(Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+  const thigh = a + b, bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+  th.rotation.x += (-thigh - th.rotation.x) * k; kn.rotation.x += (bend - kn.rotation.x) * k;
+}
 
 export class Sandbox {
   // ctx: { scene, camera, renderer, groundAt(x,z), Person, POSES, mats: { marshal }, player(): { physics, obj },
@@ -81,6 +114,13 @@ export class Sandbox {
       SB_RJ_LAND: { rate: 14, drop: 0.12, lean: 0.3, thL: 0.5, thR: 0.4, knL: 0.8, knR: 0.7, shL: 0.5, shR: 0.5, elL: 0.6, elR: 0.6 },
       // (over the top of a wall: hands pressed down on it, one knee up onto it)
       SB_MANTLE: { rate: 10, lean: 0.95, shL: 0.35, shR: 0.35, elL: 0.15, elR: 0.15, outL: 0.2, outR: 0.2, thL: 1.9, knL: 2.2, thR: 0.9, knR: 1.9, head: 0.25 },
+    });
+    if (P && !P.SB_POSE_LEAN) Object.assign(P, {
+      // POSING WITH THE CAR: leaning back against its side, arms folded, one ankle over the other; sat on the nose,
+      // hands flat on it either side; stood by it, a forearm along the roof, the other hand on the hip
+      SB_POSE_LEAN: { rate: 5, tilt: -0.13, lean: -0.04, shL: 0.5, shR: 0.55, elL: 1.9, elR: 1.85, outL: -0.35, outR: -0.35, thL: 0.16, knL: 0.08, thR: -0.04, knR: 0.02, head: -0.05 },
+      SB_POSE_SIT: { rate: 5, drop: 0, lean: 0.06, thL: 1.4, thR: 1.35, knL: 1.0, knR: 1.1, shL: 0.1, shR: 0.1, elL: 0.2, elR: 0.2, outL: 0.25, outR: 0.25, head: 0.05 },
+      SB_POSE_ROOF: { rate: 5, lean: 0.02, shL: 0.1, elL: 0.3, outR: 0.6, elR: 1.65, shR: -0.1, thL: 0.12, knL: 0.2, hipRoll: 0.06 },
     });
     if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.42, lean: 0.6, thL: 1.55, thR: 1.05, knL: 1.75, knR: 2.2, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.35 };
   }
@@ -263,7 +303,7 @@ export class Sandbox {
   hookInput() {
     const el = this.ctx.renderer.domElement;
     // (being someone: the keys are theirs, not the car's; captured before the game sees them)
-    const MINE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyV', 'Tab', 'KeyE', 'KeyQ', 'KeyX', 'KeyF', 'KeyR', 'KeyZ']);
+    const MINE = new Set(['KeyB', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyV', 'Tab', 'KeyE', 'KeyQ', 'KeyX', 'KeyF', 'KeyR', 'KeyZ']);
     window.addEventListener('keydown', (e) => {
       if (!this.me || !MINE.has(e.code)) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -272,6 +312,7 @@ export class Sandbox {
       if (e.code === 'KeyV') { this.view = this.view === 1 ? 3 : 1; return; }
       if (e.code === 'KeyZ' && this.canDrive) { this.driveAway(); return; }   // (Z: E changes gear up once you're in)
       if (e.code === 'KeyC') { this.crouch = !this.crouch; return; }
+      if (e.code === 'KeyB') { this.cyclePose(); return; }
       this.press(e.code, true);
     }, true);
     window.addEventListener('keyup', (e) => { if (this.me && MINE.has(e.code)) { e.stopImmediatePropagation(); this.press(e.code, false); } }, true);
@@ -805,7 +846,7 @@ export class Sandbox {
       else if (dSup < -0.35) { j.state = 'air'; j.v = 0; j.y = -dSup; j.vx = 0; j.vz = 0; }          // (walked off the edge: falling)
     }
     this.lastSup = sup;
-    if (j.state !== 'climb') this.walls(p, sup + j.y);
+    if (j.state !== 'climb' && !this.posing) this.walls(p, sup + j.y);     // (posing against the car: up against it on purpose)
     // standing on a car: carried along with it
     if (this.onCar && j.state !== 'air' && j.state !== 'climb') { p.x += this.onCar[0] * dt; p.z += this.onCar[1] * dt; p.root.position.x = p.x; p.root.position.z = p.z; }
     if (j.state === 'prep') { j.t -= dt; if (j.t <= 0) { j.state = 'air'; j.v = this.crouch ? 3.2 : 4.2; } }
@@ -822,7 +863,67 @@ export class Sandbox {
     if (j.state === 'climb') p.root.position.y = this.ctx.groundAt(p.x, p.z) + j.y;
     else p.root.position.y = sup + j.y;
     this.stairs(p, dt, sup);
+    if (this.posing) this.holdPose(p, dt);
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
+  }
+  // POSING WITH THE CAR (B, near your car when it's stopped): leaning on its side, sat on its nose, an arm on its
+  // roof (a car with one), B again for the next; move, and you step away. Placed by the car's own shape, measured
+  // once (its length, width, and the height of the nose and roof under where you'd lean, sit or rest an arm);
+  // the hands put exactly onto it (see armIK)
+  cyclePose() {
+    const p = this.me, pl = this.ctx.player(); if (!p || !pl?.obj || p.rag || p.scripted || this.jump.state) return;
+    if (Math.hypot(pl.physics.vx || 0, pl.physics.vy || 0) > 0.5) return;
+    const sh = this.carShape(pl.obj);
+    const near = Math.hypot(p.x - pl.obj.position.x, p.z - pl.obj.position.z) < Math.max(sh.hl, sh.hw) + 2.5;
+    if (!near && !this.posing) return;
+    const kinds = sh.roof ? ['lean', 'sit', 'roof'] : ['lean', 'sit'];
+    const i = this.posing ? kinds.indexOf(this.posing.kind) + 1 : 0;
+    if (i >= kinds.length) { this.posing = null; this.me.want = 'STAND'; return; }
+    // (which side: the one you're on)
+    _st.set(p.x, 0, p.z); pl.obj.worldToLocal(_st);
+    this.posing = { kind: kinds[i], side: _st.x >= 0 ? 1 : -1 };
+  }
+  carShape(obj) {
+    if (obj.userData._shape) return obj.userData._shape;
+    obj.updateMatrixWorld(true);
+    const inv = obj.matrixWorld.clone().invert(), box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4();
+    obj.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || !isFinite(g.boundingBox.min.x)) return;
+      b.copy(g.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); if (b.max.y - b.min.y < 4) box.union(b); });
+    const ray = new THREE.Raycaster(), meshes = []; obj.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+    const topAt = (x, z) => { const o = obj.localToWorld(new THREE.Vector3(x, box.max.y + 1, z)), d = new THREE.Vector3(0, -1, 0);
+      ray.set(o, d); const h = ray.intersectObjects(meshes, false)[0]; return h ? obj.worldToLocal(h.point.clone()).y : box.min.y + 0.4; };
+    const hl = Math.max(box.max.z, -box.min.z), hw = Math.max(box.max.x, -box.min.x);
+    const front = box.max.z - 0.3, nose = topAt(0, front), roof = topAt(hw * 0.5, 0), mid = topAt(0, 0);
+    return (obj.userData._shape = { hl, hw, front, nose, roofY: roof, roof: mid > 1.05 && roof > 1.0, sideZ: 0 });
+  }
+  holdPose(p, dt) {
+    const pl = this.ctx.player(), P = this.posing, obj = pl?.obj;
+    const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => this.keys.has(k)) || (this.joy && Math.hypot(this.joy.x || 0, this.joy.y || 0) > 0.3);
+    if (!obj || moving || p.rag || Math.hypot(pl.physics.vx || 0, pl.physics.vy || 0) > 0.5) { this.posing = null; p.want = 'STAND'; return; }
+    const S = this.carShape(obj), s = P.side;
+    const yaw = new THREE.Euler().setFromQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+    let lx, lz, ly = null, face;
+    if (P.kind === 'lean') { lx = s * (S.hw + 0.34); lz = S.hl * 0.3; face = s * Math.PI / 2; p.want = 'SB_POSE_LEAN'; }
+    else if (P.kind === 'sit') { lx = 0; lz = S.front + 0.12; face = 0; ly = S.nose - 0.95 + 0.02; p.want = 'SB_POSE_SIT'; }
+    else { lx = s * (S.hw + 0.38); lz = 0; face = 0; p.want = 'SB_POSE_ROOF'; }
+    _st.set(lx, 0, lz); obj.localToWorld(_st);
+    const k = Math.min(1, dt * 6);
+    p.x += (_st.x - p.x) * k; p.z += (_st.z - p.z) * k;
+    let df = yaw + face - p.face; df = Math.atan2(Math.sin(df), Math.cos(df)); p.face += df * k;
+    p.root.position.x = p.x; p.root.position.z = p.z;
+    p.root.position.y = ly != null ? obj.localToWorld(_st2.set(0, ly, 0)).y : this.ctx.groundAt(p.x, p.z);
+    p.root.rotation.y = p.face;
+    p.root.updateMatrixWorld(true);
+    // the hands onto the car
+    if (P.kind === 'sit') {
+      for (const [side, sx] of [['L', 1], ['R', -1]]) armIK(p, side, obj.localToWorld(_st2.set(sx * 0.3, S.nose + 0.03, S.front - 0.05)), 0.8);
+      // (the feet down on the ground in front, if it's close enough; otherwise they hang)
+      const gy = this.ctx.groundAt(p.x, p.z);
+      for (const [side, sx] of [['L', 1], ['R', -1]]) { const t = obj.localToWorld(_st2.set(sx * 0.17, 0, S.front + 0.75)); t.y = gy + 0.08; legIK(p, side, t, 0.9); }
+    } else if (P.kind === 'roof') {
+      const side = s > 0 ? 'R' : 'L';      // (the arm nearer the car)
+      armIK(p, side, obj.localToWorld(_st2.set(s * (S.hw - 0.12), S.roofY + 0.04, 0.12)), 1);
+    }
   }
   // WALKING UP AND DOWN STAIRS, a step at a time: each foot goes from one tread to the one two above (the other
   // foot's always on the tread between), lifted up over the edge of the tread in between, then planted while the
