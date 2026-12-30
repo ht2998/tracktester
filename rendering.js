@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 302;
+const BUILD = 303;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1664,8 +1664,8 @@ document.body.append(keyBtn, exitCarBtn);
 function updateExit() {
   const phone = matchMedia('(pointer: coarse)').matches;
   keyBtn.style.display = phone && IS_ROAD && !heavyMode && !driverOut && !sbDriverOut && !(sandbox?.open) ? 'block' : 'none';
-  const seat = sandbox && !sandbox.open && !heavyMode && !driverOut && !driverDead && !sbDriverOut && !WASHER && physics.speedKmh < 2 ? sandbox.ctx.driverSeat?.() : null;
-  let ok = !!seat, side = seat ? seat.sides[0] : 1;
+  // (anyone can get out, once the car's stopped: Z, or the phone's Exit button)
+  const ok = !(sandbox?.open) && !heavyMode && !driverOut && !driverDead && !sbDriverOut && !WASHER && physics.speedKmh < 2 && !!(f1Cockpit || cockpit?.driver);
   exitOk = ok;
   const txt = phone ? 'Exit' : 'Exit  [Z]';
   if (exitCarBtn.textContent !== txt) exitCarBtn.textContent = txt;
@@ -1854,7 +1854,8 @@ if (typeof location !== 'undefined' && /githack/.test(location.host)) fetch('ver
   window.__tt = { renderer, scene, get camera() { return camera; } };
 }).catch(() => {});   // (who turns up: the local mix at each circuit, anyone at the test area)
 loadHumans().catch((e) => console.warn('people bodies not loaded', e));
-function openSandbox() {
+let sandboxSeen = false;   // (the sandbox's own panel opened from the hidden menu this time: till then, getting out doesn't show it)
+function openSandbox(quiet = false) {
   if (!sandbox) sandbox = new Sandbox({
     scene, camera, renderer, Person: PersonFigure,
     // (the ground, or the stands' steps where there's a stand: people walk up them and land on them)
@@ -1909,6 +1910,7 @@ function openSandbox() {
     setFreeCam: (on) => { const want = on ? 'spectator' : 'chase'; if (cameraMode !== want) { cameraMode = want; applyCamera(); } },
   });
   sandbox.show();
+  if (quiet && !sandboxSeen) { sandbox.panel.style.display = 'none'; sandbox.quiet = true; } else { sandboxSeen = true; sandbox.quiet = false; }
 }
 function openVehicleMenu() {
   vehicleMenu.innerHTML = '';
@@ -6729,7 +6731,7 @@ renderer.setAnimationLoop(() => {
   keyTapped = false;
   // GETTING OUT (Z, or the Exit button): once the sandbox has been opened, stopped, he gets out and you're him
   updateExit();
-  if ((wasTapped('use') || exitTapped) && exitOk) { exitTapped = false; openSandbox(); if (!sandbox.driver?.root?.parent) sandbox.toggleDriver(); }
+  if ((wasTapped('use') || exitTapped) && exitOk) { exitTapped = false; openSandbox(true); if (!sandbox.driver?.root?.parent) sandbox.toggleDriver(); }
   exitTapped = false;
   updateStallButton();
   applyDamageSetting();   // (every frame, so computer cars that join later get it too)
