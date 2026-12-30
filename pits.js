@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 51;
+export const BUILD = 52;
 
 import * as THREE from 'three';
 
@@ -111,6 +111,9 @@ Object.assign(POSES, {
   CAR_SHUT: { rate: 6, drop: 0.64, lean: -0.2, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.0, elL: 0.6, shR: 0.55, outR: 0.95, elR: 0.5, head: 0.1 },   // (his right hand out to the armrest, pulling it shut)
   CAR_OPEN: { rate: 6, drop: 0.64, lean: -0.05, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.0, elL: 0.6, shR: 0.8, outR: 0.75, elR: 0.25, head: 0.15 },   // (his right hand on the inside handle, pushing it open)
   CAR_RISE: { rate: 5, drop: 0.38, lean: 0.85, thL: 1.2, thR: 1.2, knL: 1.4, knR: 1.4, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.95, elR: 0.35, outR: 0.35, head: 0.6 },  // (pushing himself up off the seat and the door's edge)
+  CAR_BELT_REACH: { rate: 6, drop: 0.64, lean: -0.22, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 2.55, shR: 2.55, elL: 2.2, elR: 2.2, outL: 0.25, outR: 0.25, head: 0.05 },   // (both hands up behind his shoulders, for the straps)
+  CAR_BELT_OVER: { rate: 6, drop: 0.64, lean: -0.25, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.85, shR: 1.85, elL: 2.3, elR: 2.3, outL: 0.08, outR: 0.08, head: 0.1 },   // (bringing them forward over his shoulders)
+  CAR_BELT_BUCKLE: { rate: 6, drop: 0.64, lean: -0.15, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 0.55, shR: 0.55, elL: 1.5, elR: 1.5, outL: -0.25, outR: -0.25, head: 0.4 },   // (hands at the buckle on his belly, looking down at it)
   CAR_PUSH: { rate: 7, lean: 0.2, shR: 1.05, elR: 0.2, outR: 0.05, shL: 0.15, elL: 0.3, thR: 0.25, knR: 0.3 },             // (pushing the door shut from outside)
 });
 // SAT IN A STAND: on the seat, feet down on the step below, hands in the lap; and what people do sitting there

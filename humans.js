@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 67;
+export const BUILD = 68;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1333,6 +1333,85 @@ function props(p) {
 // the hips in the seat, the shoulders against the belts). Each bone turned to lie along its limb as placed and
 // stretched to its length, so where the rig puts his hand, his hand is. Under a helmet, the head folds away
 // =====================================================================
+// A SIX-POINT HARNESS, in a seat: two shoulder straps from the slots in the seat back over the shoulders and down
+// either side of the chest, two lap belts from the seat's sides over the hips, and two crotch straps up from the
+// cushion between the thighs, all meeting at one round buckle low on the belly. Each strap lies on whoever's
+// sat in it (their bones, read each frame, so it moves with them, tight as they're thrown about); undone, the
+// straps lie loose over the seat. set(body, k): body { bones, S } of who's in it (or null), k 0 (undone) to 1
+// (done up). Its ends at the seat are measured once, from the first body done up in it
+export function harness(parent, mask) {
+  const N = 6, M = 9, W = 0.048;     // (six straps, nine points along each, 4.8 cm webbing)
+  const pos = new Float32Array(N * M * 2 * 3), idx = [];
+  for (let s = 0; s < N; s++) for (let i = 0; i < M - 1; i++) { const a = (s * M + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.85, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; if (mask != null) mesh.layers.mask = mask; parent.add(mesh);
+  const buckle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.016, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9bdc3, roughness: 0.3, metalness: 0.9 }));
+  if (mask != null) buckle.layers.mask = mask; buckle.castShadow = true; parent.add(buckle);
+  const V = () => new THREE.Vector3();
+  const A = { ok: false, slot: [V(), V()], lap: [V(), V()], crotch: [V(), V()], up: new THREE.Vector3(0, 1, 0), fwd: new THREE.Vector3(0, 0, 1), side: new THREE.Vector3(1, 0, 0) };
+  const inv = new THREE.Matrix4(), w = (b, v) => b.getWorldPosition(v).applyMatrix4(inv);
+  const on = Array.from({ length: N }, () => Array.from({ length: 4 }, V)), off = Array.from({ length: N }, () => Array.from({ length: 4 }, V));
+  const P = V(), Ch = V(), Nk = V(), ShL = V(), ShR = V(), ThL = V(), ThR = V(), up = V(), fwd = V(), side = V(), B = V(), t1 = V();
+  const out = { mesh, buckle, k: 1, body: null };
+  const curve = (pts, u) => { const n = pts.length - 1, f = Math.min(n - 1e-6, u * n), i = Math.floor(f), t = f - i;
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+    return t1.set(0, 0, 0).addScaledVector(p0, 0.5 * (-t + 2 * t * t - t * t * t)).addScaledVector(p1, 0.5 * (2 - 5 * t * t + 3 * t * t * t))
+      .addScaledVector(p2, 0.5 * (t + 4 * t * t - 3 * t * t * t)).addScaledVector(p3, 0.5 * (-t * t + t * t * t)); };
+  const S0 = V(), S1 = V(), Q = V(), wd = V(), tg = V(), nm = V();
+  out.set = (body, k) => { out.body = body; out.k = k; };
+  out.update = () => {
+    parent.updateMatrixWorld(true); inv.copy(parent.matrixWorld).invert();
+    const b = out.body, k = b ? out.k : 0;
+    if (b) {
+      const I = b.S.idx, bn = b.bones;
+      w(bn[I.pelvis], P); w(bn[I.spine_03], Ch); w(bn[I.neck_01], Nk); w(bn[I.upperarm_l], ShL); w(bn[I.upperarm_r], ShR); w(bn[I.thigh_l], ThL); w(bn[I.thigh_r], ThR);
+      up.subVectors(Nk, P).normalize(); side.subVectors(ShL, ShR); side.addScaledVector(up, -side.dot(up)).normalize(); fwd.crossVectors(side, up).normalize();
+      if (fwd.z < 0) { fwd.negate(); side.negate(); }       // (his front is the car's front)
+      B.copy(P).addScaledVector(up, 0.1).addScaledVector(fwd, 0.14);
+      for (const sd of [1, -1]) {
+        const Sh = sd > 0 ? (side.dot(ShL) > side.dot(ShR) ? ShL : ShR) : (side.dot(ShL) > side.dot(ShR) ? ShR : ShL), Th = sd > 0 ? (side.dot(ThL) > side.dot(ThR) ? ThL : ThR) : (side.dot(ThL) > side.dot(ThR) ? ThR : ThL);
+        const j = sd > 0 ? 0 : 1, T = S0.lerpVectors(Nk, Sh, 0.45).addScaledVector(up, 0.065);
+        // (its ends at the seat: from the first body done up in it, and kept)
+        if (!A.ok && k > 0.99) { A.slot[j].copy(T).addScaledVector(fwd, -0.2).addScaledVector(up, -0.03); A.lap[j].copy(P).addScaledVector(side, sd * 0.21).addScaledVector(fwd, -0.03).addScaledVector(up, -0.03);
+          A.crotch[j].copy(P).addScaledVector(fwd, 0.2).addScaledVector(up, -0.13).addScaledVector(side, sd * 0.045); A.up.copy(up); A.fwd.copy(fwd); A.side.copy(side); if (j === 1) A.ok = true; }
+        const sl = A.ok ? A.slot[j] : S1.copy(T).addScaledVector(fwd, -0.2);
+        on[j][0].copy(sl); on[j][1].copy(T).addScaledVector(fwd, -0.06); on[j][2].copy(Ch).addScaledVector(fwd, 0.15).addScaledVector(side, sd * 0.085).addScaledVector(up, 0.06); on[j][3].copy(B).addScaledVector(up, 0.05).addScaledVector(side, sd * 0.035).addScaledVector(fwd, 0.01);
+        // (over the top of the shoulder: lifted a touch so it lies on it)
+        on[j][1].addScaledVector(up, 0.01);
+        const la = A.ok ? A.lap[j] : Q.copy(P).addScaledVector(side, sd * 0.21);
+        on[2 + j][0].copy(la); on[2 + j][1].copy(Th).addScaledVector(fwd, 0.06).addScaledVector(up, 0.08).addScaledVector(side, sd * 0.03); on[2 + j][2].copy(Th).addScaledVector(fwd, 0.11).addScaledVector(up, 0.07).addScaledVector(side, -sd * 0.02); on[2 + j][3].copy(B).addScaledVector(side, sd * 0.045);
+        const cr = A.ok ? A.crotch[j] : wd.copy(P).addScaledVector(fwd, 0.2).addScaledVector(up, -0.13);
+        on[4 + j][0].copy(cr); on[4 + j][1].copy(cr).lerp(B, 0.35).addScaledVector(fwd, 0.02); on[4 + j][2].copy(cr).lerp(B, 0.7).addScaledVector(fwd, 0.015); on[4 + j][3].copy(B).addScaledVector(up, -0.035).addScaledVector(side, sd * 0.015);
+      }
+    }
+    if (!A.ok) { mesh.visible = false; buckle.visible = false; return; }
+    mesh.visible = true;
+    // undone: lying loose on the seat (the shoulder straps down its back onto the cushion, the lap belts and crotch
+    // straps across the cushion)
+    for (const j of [0, 1]) { const sd = j === 0 ? 1 : -1, u = A.up, f = A.fwd, sv = A.side;
+      off[j][0].copy(A.slot[j]); off[j][1].copy(A.slot[j]).addScaledVector(u, -0.18).addScaledVector(f, 0.03); off[j][2].copy(A.slot[j]).addScaledVector(u, -0.42).addScaledVector(f, 0.1); off[j][3].copy(A.slot[j]).addScaledVector(u, -0.5).addScaledVector(f, 0.26).addScaledVector(sv, -sd * 0.03);
+      off[2 + j][0].copy(A.lap[j]); off[2 + j][1].copy(A.lap[j]).addScaledVector(f, 0.1).addScaledVector(u, 0.02); off[2 + j][2].copy(A.lap[j]).addScaledVector(f, 0.2).addScaledVector(u, 0.015).addScaledVector(sv, -sd * 0.03); off[2 + j][3].copy(A.lap[j]).addScaledVector(f, 0.28).addScaledVector(sv, -sd * 0.06);
+      off[4 + j][0].copy(A.crotch[j]); off[4 + j][1].copy(A.crotch[j]).addScaledVector(f, 0.04).addScaledVector(u, 0.03); off[4 + j][2].copy(A.crotch[j]).addScaledVector(f, 0.09).addScaledVector(u, 0.03); off[4 + j][3].copy(A.crotch[j]).addScaledVector(f, 0.13).addScaledVector(u, 0.02); }
+    const e = k * k * (3 - 2 * k), lift = Math.sin(Math.PI * e) * 0.1;
+    const pts = [V(), V(), V(), V()];
+    for (let s = 0; s < N; s++) {
+      for (let q = 0; q < 4; q++) { pts[q].lerpVectors(off[s][q], b ? on[s][q] : off[s][q], b ? e : 0); if (q > 0 && s < 2) pts[q].addScaledVector(A.up, lift * (q / 3)); }
+      for (let i = 0; i < M; i++) {
+        const u = i / (M - 1); nm.copy(curve(pts, u)); const c = nm.clone();
+        tg.copy(curve(pts, Math.min(1, u + 0.02))).sub(curve(pts, Math.max(0, u - 0.02))).normalize();
+        // (the webbing lies flat on him: its width across his body)
+        wd.copy(s < 2 ? A.side : s < 4 ? A.fwd : A.side); wd.addScaledVector(tg, -wd.dot(tg)).normalize().multiplyScalar(W / 2);
+        const a = ((s * M + i) * 2) * 3; pos[a] = c.x - wd.x; pos[a + 1] = c.y - wd.y; pos[a + 2] = c.z - wd.z; pos[a + 3] = c.x + wd.x; pos[a + 4] = c.y + wd.y; pos[a + 5] = c.z + wd.z;
+      }
+    }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    buckle.visible = true;
+    if (b && e > 0.5) { buckle.position.copy(B).addScaledVector(fwd, 0.012); buckle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), fwd); }
+    else { buckle.position.copy(off[2][3]).addScaledVector(A.up, 0.01); buckle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), A.up); }
+  };
+  return out;
+}
 export function seatedDriver(parent, mask) {
   const out = { mesh: null, ready: false, set: () => {} };
   SEATED.add(out);

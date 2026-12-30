@@ -21,11 +21,11 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 266;
+export const BUILD = 267;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
-import { seatedDriver, driverSex } from './humans.js';
+import { seatedDriver, driverSex, harness } from './humans.js';
 
 // ---------------------------------------------------------------------
 // ENGINES. torqueCurve: [rpm, Nm] (at full boost for a turbo). turbo: the
@@ -5487,6 +5487,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
   // on these same joints each frame (so his hands are on the wheel, the lever and the handbrake, and his feet on the
   // pedals, exactly where the rig puts them). Once it's in, the old shapes (and the road cars' overalls) go
   const seat = seatedDriver(group, chest.layers.mask);
+  // (his six-point harness, on the seat: done up on him, or lying loose when he's out; see harness)
+  const belt = harness(group, chest.layers.mask), beltState = { body: 'rig', k: 1 };
   const _hideOld = new THREE.MeshBasicMaterial({ visible: false });
   let seatIn = false, gloveBlack = false;
   const trunkDir = new THREE.Vector3(0, 1, 0);
@@ -5513,6 +5515,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
       r.scale.set(sx * k, k, k); r.position.set(-P[0] * sx * k, -P[1] * k, -P[2] * k); } }
     if (seatIn && !gloveBlack && gloves[0]) { gloveBlack = true; for (const g of gloves) g?.root.traverse((o) => { if (o.isMesh) o.material.color.setHex(0x121214); }); }
     // (made again as the other sex: the new one takes the old one's place among his parts)
+    { const who = beltState.body === 'rig' ? (seatIn && seat.ready && seat.mesh?.visible !== false ? { bones: seat.bones, S: seat.S } : null) : beltState.body;
+      belt.set(who, beltState.k); belt.update(); }
     if (seatIn && seat.mesh && !driverPartsList.includes(seat.mesh)) { const i = driverPartsList.findIndex((m) => m.isSkinnedMesh && !m.parent); if (i >= 0) driverPartsList[i] = seat.mesh; else driverPartsList.push(seat.mesh); }
   };
   const api = {
@@ -5526,6 +5530,8 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     driverParts: driverPartsList,   // (him, without the wheel: for climbing out)
     seatIn: () => seatIn,           // (his new body is in: the car body's own old figure of him is hidden)
     // (where his neck is now, in the cockpit's own frame: the road cars' helmet is put on it)
+    belt: beltState,                // (who's in the harness: 'rig' (him, sat driving), someone's body { bones, S }, or null; k: done up 0-1)
+    harness: belt,
     trunkUp: (v) => v.copy(trunkDir),   // (the way his back runs, hips to collar, as he sits: his head goes straight up from his neck along it)
     neckAt: (v) => { if (!seatIn || !seat.ready) return null; const b = seat.bones[seat.S.idx.neck_01]; group.updateMatrix(); return v.setFromMatrixPosition(b.matrix).applyMatrix4(group.matrix); },
     head,                                          // how far his head is thrown about (car's frame): add to the eye

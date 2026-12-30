@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 303;
+const BUILD = 304;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5417,6 +5417,9 @@ function doorMoves() {
   const fwd = F(0, 1), out = F(1, 0), diag = F(0.75, 0.66), toDoor = F(-1, 0.25);
   const seat = W(SX, -0.02), edge = W(SX + 0.27, 0.0), sill = W(1.02, 0.02), clear = W(1.36, -0.66), handle = W(1.28, -0.5);
   const door = (dir) => () => { doorAnim = { d: side, t: 0, dir }; };
+  // (the harness: on whoever's getting in or out (the sandbox's driver, there by the time these happen), done up or undone
+  // over a moment by his hands)
+  const belt = (k, dur) => () => { const B = f1Cockpit?.belt; if (!B) return; B.body = sandbox?.driver?.body || null; beltAnim = { from: B.k, to: k, t: 0, dur }; if (!dur) B.k = k; };
   const at = (p) => new THREE.Vector3(p[0], 0, p[1]);
   // (each one flowing movement through its keys (see 'smooth' in pits.js), not a pose and a stop at a time; the
   // door opened and shut by his hand as he passes those moments)
@@ -5434,24 +5437,34 @@ function doorMoves() {
       { t: 2.35, pose: 'CAR_LOWER', at: W(0.92, 0.01), face: out },
       { t: 2.85, pose: 'CAR_SIT_SIDE', at: edge, face: out },
       { t: 3.45, pose: 'CAR_LEGS_UP', at: W(SX + 0.12, -0.01), face: diag },
-      { t: 4.0, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
-      { t: 4.35, pose: 'CAR_SHUT', at: seat, face: fwd, call: door(-1) },
-      { t: 4.9, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
+      { t: 4.0, pose: 'CAR_SIT_FWD', at: seat, face: fwd, call: belt(0, 0) },
+      // (his harness on: hands up behind his shoulders for the straps, over them, down to the buckle and click)
+      { t: 4.45, pose: 'CAR_BELT_REACH', at: seat, face: fwd },
+      { t: 4.9, pose: 'CAR_BELT_OVER', at: seat, face: fwd, call: belt(1, 0.85) },
+      { t: 5.4, pose: 'CAR_BELT_BUCKLE', at: seat, face: fwd },
+      { t: 5.75, pose: 'CAR_BELT_BUCKLE', at: seat, face: fwd },
+      { t: 6.1, pose: 'CAR_SHUT', at: seat, face: fwd, call: door(-1) },
+      { t: 6.65, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
     ]) },
   ];
   const moveOut = [
     { smooth: true, after: 'STAND', keys: T([
-      { t: 0, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
-      { t: 0.35, pose: 'CAR_OPEN', at: seat, face: fwd, call: door(1) },
-      { t: 0.8, pose: 'CAR_OPEN', at: seat, face: fwd },
-      { t: 1.4, pose: 'CAR_LEGS_UP', at: W(SX + 0.12, -0.01), face: diag },
-      { t: 2.0, pose: 'CAR_SIT_SIDE', at: edge, face: out },
-      { t: 2.55, pose: 'CAR_RISE', at: W(0.92, 0.01), face: out },
-      { t: 3.05, pose: 'STAND', at: sill, face: out },
-      { t: 3.5, pose: 'STAND', at: W(1.3, -0.25), face: F(0.4, -1), walk: true },
-      { t: 3.95, pose: 'STAND', at: clear, face: toDoor, walk: true },
-      { t: 4.25, pose: 'CAR_PUSH', at: clear, face: toDoor, call: door(-1) },
-      { t: 4.75, pose: 'STAND', at: clear, face: toDoor },
+      { t: 0, pose: 'CAR_SIT_FWD', at: seat, face: fwd, call: belt(1, 0) },
+      // (his harness off first: a twist of the buckle, the straps lifted off his shoulders, his hands out of them)
+      { t: 0.35, pose: 'CAR_BELT_BUCKLE', at: seat, face: fwd },
+      { t: 0.6, pose: 'CAR_BELT_BUCKLE', at: seat, face: fwd, call: belt(0, 0.8) },
+      { t: 1.0, pose: 'CAR_BELT_OVER', at: seat, face: fwd },
+      { t: 1.3, pose: 'CAR_SIT_FWD', at: seat, face: fwd, call: () => { const B = f1Cockpit?.belt; if (B) { B.body = null; B.k = 0; } } },
+      { t: 1.65, pose: 'CAR_OPEN', at: seat, face: fwd, call: door(1) },
+      { t: 2.1, pose: 'CAR_OPEN', at: seat, face: fwd },
+      { t: 2.7, pose: 'CAR_LEGS_UP', at: W(SX + 0.12, -0.01), face: diag },
+      { t: 3.3, pose: 'CAR_SIT_SIDE', at: edge, face: out },
+      { t: 3.85, pose: 'CAR_RISE', at: W(0.92, 0.01), face: out },
+      { t: 4.35, pose: 'STAND', at: sill, face: out },
+      { t: 4.8, pose: 'STAND', at: W(1.3, -0.25), face: F(0.4, -1), walk: true },
+      { t: 5.25, pose: 'STAND', at: clear, face: toDoor, walk: true },
+      { t: 5.55, pose: 'CAR_PUSH', at: clear, face: toDoor, call: door(-1) },
+      { t: 6.05, pose: 'STAND', at: clear, face: toDoor },
     ]) },
   ];
   return { in: moveIn, out: moveOut, seatAt: at(seat), fwd, handle };
@@ -5461,6 +5474,8 @@ function driverInCar(show) {
   if (IS_F1) { for (const m of carModel.car.userData.f1?.helmet || []) m.visible = show && cameraMode !== 'cockpit' && !WASHER; for (const m of f1Cockpit?.driverParts || []) m.visible = show && !WASHER;
     const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = show && !WASHER && !f1Cockpit?.seatIn?.(); }   // (the body's own figure of him too; gone once his new body is in)
   else if (cockpit.driver) cockpit.driver.visible = show;
+  // (his harness: done up on him while he's in; with him out, lying loose (unless someone's getting in or out of it))
+  { const B = f1Cockpit?.belt; if (B) { if (show) { if (B.body !== 'rig') { B.body = 'rig'; B.k = 1; } } else if (B.body === 'rig') { B.body = null; B.k = 0; } } }
 }
 // (collide() tells this how hard the last big hit was)
 let bigHitZone = 'front', bigHitDone = false;
@@ -6121,7 +6136,9 @@ window.__craneTest = () => startCrane();
 // (Esc ends it early)
 window.addEventListener('keydown', (e) => { if (crane && crane.phase === 'show' && e.code === 'Escape') endCrane(); });
 let doorAnim = null;     // (a closed car's door opening or shutting: see THE DRIVER GETS OUT)
+let beltAnim = null;   // (the harness being done up or undone: see doorMoves)
 function updateDoor(dt) {
+  if (beltAnim) { const B = f1Cockpit?.belt; beltAnim.t = Math.min(1, beltAnim.t + dt / Math.max(0.01, beltAnim.dur || 0.01)); if (B) B.k = beltAnim.from + (beltAnim.to - beltAnim.from) * beltAnim.t; if (beltAnim.t >= 1) beltAnim = null; }
   if (!doorAnim) return;
   doorAnim.t = Math.min(1, doorAnim.t + dt / 0.7);
   const k = doorAnim.t * doorAnim.t * (3 - 2 * doorAnim.t);
