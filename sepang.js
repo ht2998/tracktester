@@ -45,7 +45,7 @@ import { buildTrackside } from './trackside.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 54;
+export const BUILD = 55;
 
 // [x, z] in metres, in driving order (clockwise from the start/finish line)
 const SEPANG_OUTLINE = [[0.0,0.0],[-1.1,-301.1],[1.1,-314.8],[8.2,-326.7],[17.8,-334.5],[30.3,-338.2],[44.0,-337.7],[57.9,-331.6],[67.8,-319.1],[71.6,-303.0],[66.5,-284.9],[51.7,-251.7],[52.7,-240.1],[61.4,-229.8],[72.7,-225.7],[88.2,-227.7],[104.4,-236.7],[134.6,-257.7],[152.7,-266.2],[173.7,-271.1],[194.5,-272.6],[217.9,-270.7],[275.0,-260.6],[301.3,-249.4],[327.7,-232.9],[344.4,-217.1],[362.6,-193.4],[376.0,-169.0],[383.0,-143.9],[416.7,-3.4],[448.9,102.3],[473.0,173.2],[489.5,219.0],[494.5,234.8],[493.2,246.2],[486.2,255.5],[473.6,258.1],[366.4,268.9],[311.1,276.3],[243.7,287.6],[217.3,297.6],[198.1,309.6],[178.0,331.2],[164.1,353.1],[156.7,375.4],[154.0,397.6],[155.8,423.3],[163.8,450.0],[175.5,469.4],[211.0,508.3],[220.2,526.8],[227.5,555.2],[226.4,578.9],[221.5,601.9],[212.3,620.2],[197.7,636.0],[-46.0,819.4],[-57.2,819.6],[-69.5,814.0],[-143.2,773.8],[-149.6,762.9],[-151.5,750.5],[-147.8,566.0],[-154.4,391.9],[-162.4,296.1],[-169.0,286.6],[-180.8,282.8],[-194.9,289.7],[-237.2,354.2],[-253.1,367.8],[-275.7,376.4],[-298.8,379.9],[-331.2,376.5],[-358.1,370.0],[-384.2,361.8],[-416.9,343.1],[-449.7,316.3],[-456.9,302.5],[-458.0,289.7],[-454.3,275.6],[-446.0,264.8],[-257.0,67.5],[-250.5,53.2],[-247.9,34.3],[-251.5,13.2],[-284.6,-66.7],[-289.4,-87.7],[-290.8,-112.4],[-288.9,-133.7],[-278.6,-173.1],[-265.4,-199.4],[-250.1,-215.9],[-217.4,-237.1],[-193.6,-243.6],[-179.4,-243.8],[-164.3,-232.6],[-157.2,-210.8],[-69.8,636.8],[-60.2,649.6],[-40.9,660.0],[-23.8,656.8],[-6.9,642.9],[-1.1,618.2]];
@@ -601,6 +601,23 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     for (let i = a; i <= b; i++) { const p = line[((i % m) + m) % m], v = arr[Math.round(p.s / 6)]; if (v) out.push(v / 2); }
     return out;
   };
+  // WHERE GRAVEL MEETS GRASS: not a hard line. A ribbon along the edge, the grass's colour fading in over the last
+  // 35 cm of the gravel and the gravel's dust over the first 70 cm of the grass, unevenly (a few grass tufts and
+  // loose stones cross over too: see cleanly)
+  const edgeMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
+  const gravelEdge = (i0, i1, edge, so, when = null) => {
+    const pos = [], col = [], idx = [];
+    for (let i = i0; i <= i1; i++) {
+      const p = line[((i % m) + m) % m], e = edge(p), on = !when || when(p), w = on ? 0.55 + 0.45 * Math.abs(Math.sin(p.s * 0.37) * Math.sin(p.s * 0.113 + 1.3)) : 0;
+      const b = pos.length / 3;
+      for (const [d, c, a] of [[-0.35, [0.3, 0.33, 0.18], 0], [0, [0.44, 0.43, 0.33], 0.42 * w], [0.7, [0.56, 0.53, 0.47], 0]]) {
+        const o = e + so * d; pos.push(p.x + p.lx * o, 0.0012, p.z + p.lz * o); col.push(c[0], c[1], c[2], a); }
+      if (i > i0) { const a0 = b - 3; idx.push(a0, b, a0 + 1, a0 + 1, b, b + 1, a0 + 1, b + 1, a0 + 2, a0 + 2, b + 1, b + 2); }
+    }
+    if (!idx.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, edgeMat); mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.material.side = THREE.DoubleSide; scene.add(mesh);
+  };
   // A circuit with measured run-offs: gravel exactly where it is, point by point, as far out as it
   // goes (so a run-off that turns to grass part-way, like turn 2's, does); grass everywhere else
   if (D.barriers?.gravel) for (const side of [1, -1]) {
@@ -617,6 +634,9 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
           const inner = (p) => side * Math.max(half(p) + KERB, at(gi, p) || half(p) + KERB), outer = (p) => side * Math.max(half(p) + KERB + 1, at(go, p));
           add(strip(line, i0, i - 1, inner, outer, 0.0005, 3.5, 3.5), gravelMat);
           paintBand(i0, i - 1, inner, outer, 3);
+          // (where it meets grass, a soft edge: its outer edge always, its inner one where grass runs between it and the kerb)
+          gravelEdge(i0, i - 1, outer, side);
+          gravelEdge(i0, i - 1, inner, -side, (p) => Math.abs(inner(p)) > half(p) + KERB + 0.3);
         }
         i0 = -1;
       }
@@ -928,12 +948,25 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     if (i < 0) return here === want && want === 'grass';       // far from the track: all grass
     const p = line[i], cv = cover[i];
     const o = (x - p.x) * p.lx + (z - p.z) * p.lz;            // how far out from the middle of the track
-    if (want === 'gravel') return here === want && cv.gravel && o > cv.gLo + 0.12 && o < cv.gHi - 0.12;
+    // (a little of each crosses the line where gravel meets grass: some loose stones out on the grass, thinning over
+    // 60 cm; some tufts in on the gravel's edge, over 35 cm)
+    const hash = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, rnd = hash < 0 ? hash + 1 : hash;
+    if (want === 'gravel') {
+      if (!cv.gravel) return false;
+      if (o > cv.gLo + 0.12 && o < cv.gHi - 0.12) return here === want;
+      const out = o <= cv.gLo + 0.12 ? cv.gLo + 0.12 - o : o - (cv.gHi - 0.12);
+      if (out > 0.72) return false;
+      for (const [a, b] of cv.bands) if (!(Math.abs(a - cv.gLo) < 0.01 && Math.abs(b - cv.gHi) < 0.01) && o > a - 0.05 && o < b + 0.05) return false;   // (never on the track or a kerb)
+      return rnd < 0.45 * (1 - out / 0.72);
+    }
     // grass: clear of each thing laid beside the track (the track, kerbs, run-offs, gravel), by a
     // hand's width, by 70 cm beside a kerb (so tufts never poke up through it); and it grows in a
     // gap between two of them (it used to count everything from the track out to the furthest
     // run-off as covered, leaving bare strips)
-    for (const [a, b, kerb] of cv.bands) { const mg = kerb ? 0.7 : 0.12; if (o > a - mg && o < b + mg) return false; }
+    for (const [a, b, kerb] of cv.bands) { const mg = kerb ? 0.7 : 0.12; if (o > a - mg && o < b + mg) {
+      const isGravel = cv.gravel && Math.abs(a - cv.gLo) < 0.01 && Math.abs(b - cv.gHi) < 0.01, inby = Math.min(o - a, b - o);
+      if (isGravel && inby < 0.35 && rnd < 0.4 * (1 - Math.max(0, inby) / 0.35)) continue;
+      return false; } }
     if (here === 'grass') return true;
     // (the 1 m surface map rounds a strip along the track's edge into the track: there, the
     // exact edge worked out above is trusted instead)

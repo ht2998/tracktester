@@ -21,7 +21,7 @@
     "skids.js": 7,
     "tyres.js": 5,
     "suzuka.js": 9,
-    "sepang.js": 54,
+    "sepang.js": 55,
     "flora.js": 19,
     "racingline.js": 14,
     "ground.js": 2,
@@ -40,5 +40,5 @@
     "sandbox.js": 34,
     "humans.js": 69
   },
-  "updated": "30 Dec 16:59"
+  "updated": "30 Dec 17:00"
 }
