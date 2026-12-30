@@ -724,11 +724,11 @@ function buildArmco(scene, runs) {
   };
   finish();
   // THE RAILS IN PIECES: the whole track's Armco is about a million triangles, and as one mesh it was always drawn,
-  // twice over (again for the shadows), wherever you were. Now it's drawn in 40 m pieces that share the one set of
+  // twice over (again for the shadows), wherever you were. Now it's drawn in 120 m pieces that share the one set of
   // points (so dents still work the same): only the pieces in view and near enough are drawn, and only the
   // nearest cast shadows
   {
-    const CH = 160, _v = new THREE.Vector3();
+    const CH = 480, _v = new THREE.Vector3();
     for (const r of list) for (let a = 0; a < r.n - 1; a += CH) {
       const b = Math.min(r.n - 1, a + CH), idx = [];
       RAILS.forEach((_, k) => { const base = r.v0 + k * r.n * P;
@@ -739,7 +739,7 @@ function buildArmco(scene, runs) {
       const sm = r.s[Math.floor((a + b) / 2)], cx = r.ax + r.u.x * sm, cz = r.az + r.u.z * sm;
       g.boundingSphere = new THREE.Sphere(_v.set(cx, groundAt(cx, cz) + 0.7, cz).clone(), (r.s[b] - r.s[a]) / 2 + 2);
       const m = new THREE.Mesh(g, steel); m.receiveShadow = true;
-      scene.add(m); cullable(m, 420, 90);
+      scene.add(m); cullable(m, 320, 70);
     }
   }
   // A hit: the dent is deepest where the car struck and fades out either
