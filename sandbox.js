@@ -17,7 +17,8 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
+export const BUILD = 35;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -61,6 +62,21 @@ export class Sandbox {
       SB_JUP: { rate: 10, lean: 0.05, shL: 1.6, shR: 1.6, elL: 0.3, elR: 0.3, thL: 0.1, knL: 0.15, knR: 0.1 },
       SB_JAIR: { rate: 6, lean: 0.12, shL: 1.0, shR: 0.9, outL: 0.35, outR: 0.35, elL: 0.6, elR: 0.6, thL: 0.55, thR: 0.35, knL: 0.9, knR: 0.7 },
       SB_JLAND: { rate: 12, drop: 0.24, lean: 0.4, thL: 0.8, thR: 0.75, knL: 1.3, knR: 1.25, shL: 0.6, shR: 0.6, elL: 0.5, elR: 0.5 },
+      // (a standing jump: at the top, knees drawn up; coming down, legs reaching for the ground, arms out)
+      SB_JTUCK: { rate: 9, lean: 0.2, thL: 1.05, thR: 0.95, knL: 1.5, knR: 1.4, shL: 1.2, shR: 1.15, outL: 0.3, outR: 0.3, elL: 0.7, elR: 0.7 },
+      SB_JREACH: { rate: 8, lean: 0.08, thL: 0.35, thR: 0.3, knL: 0.35, knR: 0.3, shL: 0.95, shR: 0.9, outL: 0.55, outR: 0.55, elL: 0.4, elR: 0.4 },
+      // A RUNNING JUMP, off the left foot or the right: driven off the back foot, the other knee thrust up and forward and
+      // the opposite arm with it; a stride held in the air (front leg reaching, back leg trailing, bent); then the front
+      // leg out for the ground, to land running on it
+      SB_RJ_UP_L: { rate: 14, lean: 0.22, thL: 1.35, knL: 1.65, thR: -0.45, knR: 0.25, shR: 1.35, elR: 0.9, shL: -0.6, elL: 0.6, outL: 0.1, outR: 0.1 },
+      SB_RJ_UP_R: { rate: 14, lean: 0.22, thR: 1.35, knR: 1.65, thL: -0.45, knL: 0.25, shL: 1.35, elL: 0.9, shR: -0.6, elR: 0.6, outL: 0.1, outR: 0.1 },
+      SB_RJ_AIR_L: { rate: 8, lean: 0.15, thL: 1.0, knL: 0.7, thR: -0.4, knR: 1.1, shR: 1.0, elR: 0.7, shL: 0.2, elL: 0.5, outL: 0.45, outR: 0.35 },
+      SB_RJ_AIR_R: { rate: 8, lean: 0.15, thR: 1.0, knR: 0.7, thL: -0.4, knL: 1.1, shL: 1.0, elL: 0.7, shR: 0.2, elR: 0.5, outL: 0.35, outR: 0.45 },
+      SB_RJ_DOWN_L: { rate: 9, lean: 0.1, thL: 0.75, knL: 0.25, thR: -0.15, knR: 0.9, shR: 0.7, elR: 0.6, shL: 0.35, elL: 0.5, outL: 0.5, outR: 0.4 },
+      SB_RJ_DOWN_R: { rate: 9, lean: 0.1, thR: 0.75, knR: 0.25, thL: -0.15, knL: 0.9, shL: 0.7, elL: 0.6, shR: 0.35, elR: 0.5, outL: 0.4, outR: 0.5 },
+      SB_RJ_LAND: { rate: 14, drop: 0.12, lean: 0.3, thL: 0.5, thR: 0.4, knL: 0.8, knR: 0.7, shL: 0.5, shR: 0.5, elL: 0.6, elR: 0.6 },
+      // (over the top of a wall: hands pressed down on it, one knee up onto it)
+      SB_MANTLE: { rate: 10, lean: 0.55, shL: 0.35, shR: 0.35, elL: 0.15, elR: 0.15, outL: 0.2, outR: 0.2, thL: 1.35, knL: 1.7, thR: 0.25, knR: 0.35, head: 0.2 },
     });
     if (P && !P.SB_CROUCH) P.SB_CROUCH = { rate: 10, drop: 0.36, lean: 0.38, thL: 1.15, thR: 1.0, knL: 1.75, knR: 1.65, shL: 0.35, shR: 0.3, elL: 0.6, elR: 0.6, head: -0.25 };
   }
@@ -729,6 +745,7 @@ export class Sandbox {
   driveMe(dt) {
     const p = this.me, k = this.keys;
     if (p.scripted || p.stumbling) return;      // (getting in or out of the car, or stumbling from a push: his moves are his own till he's done)
+    if (!this.climb && p.keyed && !p.queue.some((q) => q.keys)) p.keyed = false;   // (off the wall or the tree, however that happened: his own poses again)
     if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
     // jumping: no walking; carried along by the run-up, posed for each part of it
     const j = this.jump;
@@ -741,7 +758,11 @@ export class Sandbox {
       p.queue.length = 0;
       if (sp > 0.2) { const ux = j.vx / sp0, uz = j.vz / sp0; p.queue.push(fast ? { go: [p.x + ux * 2, p.z + uz * 2], run: true } : { go: [p.x + ux * 2, p.z + uz * 2], v: sp }); p.gait.spd = fast ? sp / 4.6 : 1; }
       p.airT = j.state === 'air' ? 1 : j.state === 'prep' && !fast ? 0.3 : 0;
-      p.want = j.state === 'prep' ? 'SB_JPREP' : j.state === 'land' ? 'SB_JLAND' : j.v > 0.5 ? 'SB_JUP' : 'SB_JAIR';
+      // (which foot he springs off: the one that was down when he went, kept for the whole jump)
+      if (j.state === 'prep' || j.lead == null) j.lead = Math.sin(p.phase || 0) >= 0 ? 'L' : 'R';
+      if (fast) p.want = j.state === 'land' ? 'SB_RJ_LAND' : j.state === 'prep' || j.v > 2.2 ? 'SB_RJ_UP_' + j.lead : j.v > -1.2 ? 'SB_RJ_AIR_' + j.lead : 'SB_RJ_DOWN_' + j.lead;
+      else p.want = j.state === 'prep' ? 'SB_JPREP' : j.state === 'land' ? 'SB_JLAND' : j.v > 2.2 ? 'SB_JUP' : j.v > -1.5 ? 'SB_JTUCK' : 'SB_JREACH';
+      if (j.state === 'land') j.lead = null;
       return;
     }
     p.airT = 0;
@@ -843,21 +864,32 @@ export class Sandbox {
     const p = this.me, j = this.jump, c = this.climb, W = this.wish();
     p.queue.length = 0; p.airT = 0;
     p.face = Math.atan2(-c.nx, -c.nz);
+    // OVER THE TOP OF A WALL: hands pressed down on it, a knee up onto it, and stepping up and on (half a second)
+    if (c.mantle != null) {
+      c.mantle = Math.min(1, c.mantle + dt / 0.55); const e = c.mantle * c.mantle * (3 - 2 * c.mantle), step = 0.45 * e - (c.moved || 0);
+      p.x -= c.nx * step; p.z -= c.nz * step; c.moved = 0.45 * e; p.root.position.x = p.x; p.root.position.z = p.z;
+      p.keyed = false; p.want = c.mantle < 0.7 ? 'SB_MANTLE' : 'STAND';
+      if (c.mantle >= 1) { this.climb = null; j.state = null; j.y = 0; j.v = 0; this.lastSup = c.top; }
+      return;
+    }
     const v = W.fwd > 0.2 ? 1.1 : W.fwd < -0.2 ? -1.4 : 0;
     j.y += v * dt; c.ph += Math.abs(v) * dt * 2.2;
-    p.want = Math.floor(c.ph) % 2 ? 'SB_CLIMB2' : 'SB_CLIMB1';
-    if (j.y <= 0) { j.y = 0; j.state = null; this.climb = null; return; }
+    // (hand over hand, a foot up at a time, flowing between the two holds as he goes, not snapping from one to the
+    // other; still, he just hangs where he is)
+    { const P1 = this.ctx.POSES.SB_CLIMB1, P2 = this.ctx.POSES.SB_CLIMB2, b = 0.5 - 0.5 * Math.cos(c.ph * Math.PI);
+      p.keyed = true; for (const k of CLIMB_KEYS) p.p[k] = (P1[k] || 0) + ((P2[k] || 0) - (P1[k] || 0)) * b; }
+    if (j.y <= 0) { j.y = 0; j.state = null; this.climb = null; p.keyed = false; return; }
     if (j.y >= c.max) {
       j.y = c.max;
       // (a fence: over the top and dropping down the other side; a tree: as high as it goes)
-      if (c.kind === 'fence' && W.fwd > 0.2) { p.x -= c.nx * 0.9; p.z -= c.nz * 0.9; p.root.position.x = p.x; p.root.position.z = p.z; this.letGo(true); }
-      // (a concrete wall: up and onto the top of it, standing there)
-      if (c.kind === 'concrete' && W.fwd > 0.2) { p.x -= c.nx * 0.45; p.z -= c.nz * 0.45; p.root.position.x = p.x; p.root.position.z = p.z;
-        this.climb = null; j.state = null; j.y = 0; j.v = 0; this.lastSup = c.top; }
+      if (c.kind === 'fence' && W.fwd > 0.2) { p.x -= c.nx * 0.9; p.z -= c.nz * 0.9; p.root.position.x = p.x; p.root.position.z = p.z; p.keyed = false; this.letGo(true); }
+      // (a concrete wall: up and onto the top of it, over the edge, standing there)
+      if (c.kind === 'concrete' && W.fwd > 0.2) { c.mantle = 0; c.moved = 0; }
     }
   }
   letGo(over = false) {
     const j = this.jump, c = this.climb; if (!c) return;
+    if (this.me) this.me.keyed = false;
     const g = this.ctx.groundAt(this.me.x, this.me.z);
     this.climb = null; j.state = 'air'; j.v = over ? 0.5 : 2; j.vx = over ? -c.nx * 1 : c.nx * 2; j.vz = over ? -c.nz * 1 : c.nz * 2;
     this.lastSup = g;     // (falling from where he was, down to the ground)
