@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 20;
+export const BUILD = 21;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -380,15 +380,15 @@ function shrub(rand, { size = 1.2, leaf = 0x3d6a2c, flowers = null } = {}) {
     const tone = tones[k % 3];
     // (a dark core, shrunk inside, so you don't see through the leaves to the ground...)
     const bx = Math.sin(a) * d, by = r * 0.7, bz = Math.cos(a) * d;
-    b.add(lumpyBall(rand, 0), M(bx, by, bz, r * 0.8, r * 0.6, r * 0.8), (x, y) => shade(tone.clone().multiplyScalar(0.55), y, 0, size * 1.1, 0.45));
+    b.add(lumpyBall(rand, 0), M(bx, by * 0.85, bz, r * 0.62, r * 0.5, r * 0.62), (x, y) => shade(tone.clone().multiplyScalar(0.32), y, 0, size * 1.1, 0.45));
     // (...and leaves all over it: cards of the trees' leaf picture, lying round its upper side, so it reads as
     // a leafy bush, not a lump of green plasticine)
-    const nc = 9 + Math.floor(rand() * 4);
+    const nc = 15 + Math.floor(rand() * 5);
     for (let c = 0; c < nc; c++) {
-      const th = rand() * Math.PI * 2, ph = rand() * 1.25;      // (from the top down to a little below the middle)
+      const th = rand() * Math.PI * 2, ph = rand() * 1.55;      // (from the top down to a little below the middle)
       const ux = Math.sin(ph) * Math.cos(th), uy = Math.cos(ph), uz = Math.sin(ph) * Math.sin(th);
       const sz = r * (0.8 + rand() * 0.5);
-      const mtx = M(bx + ux * r * 0.85, by + uy * r * 0.62, bz + uz * r * 0.85, sz, sz, sz, (rand() - 0.5) * 1.6, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
+      const mtx = M(bx + ux * r * 0.7, Math.max(sz * 0.3, by + uy * r * 0.55), bz + uz * r * 0.7, sz, sz, sz, (rand() - 0.5) * 1.6, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
       cardsB.add(quad, mtx, (x, y, z) => {
         if (pink && Math.sin(x * 9.1) * Math.sin(z * 8.3) * Math.sin(y * 7.7) > 0.25) return pink;   // patches of flowers
         return shade(tone, y, 0, size * 1.1, 0.5);
