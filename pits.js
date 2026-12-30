@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 48;
+export const BUILD = 49;
 
 import * as THREE from 'three';
 
@@ -99,17 +99,18 @@ export const POSES = {
   IDLE_STRETCH: { rate: 2.5, shL: 2.9, shR: 2.9, elL: 0.2, elR: 0.2, lean: -0.1, head: -0.2 },
 };
 // GETTING INTO AND OUT OF A CAR, through its door (the door on his right: the outer hand is his right; his left
-// does the seat). Each step a pose; between them he moves at the joints' own pace, never past what a body bends
+// does the seat). Sat as low as a sports car's seat has him, and ducking (bent over, head down) under the roof's edge
+// whenever he's half in. Each step a pose; between them he moves at the joints' own pace, never past what a body bends
 Object.assign(POSES, {
   CAR_REACH: { rate: 8, lean: 0.22, shR: 0.75, elR: 0.25, outR: 0.05, shL: 0.12, elL: 0.3, thR: 0.12, knR: 0.15 },        // (his hand to the handle, low, at his side)
   CAR_PULL: { rate: 7, lean: -0.08, shR: 0.45, elR: 1.05, outR: 0.15, shL: 0.1, elL: 0.3, thL: 0.15, knL: 0.2 },          // (pulling it open, his weight back)
-  CAR_LOWER: { rate: 5, drop: 0.24, lean: 0.42, thL: 0.85, thR: 0.85, knL: 1.0, knR: 1.0, shL: -0.45, elL: 0.12, outL: 0.35, shR: 0.55, elR: 0.7, head: 0.25 },   // (back to the seat, bending, his left hand back on its far edge)
-  CAR_SIT_SIDE: { rate: 5, drop: 0.47, lean: 0.12, thL: 1.45, thR: 1.45, knL: 1.45, knR: 1.45, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.35, elR: 0.6 },          // (sat on the seat's edge, feet still outside)
-  CAR_LEGS_UP: { rate: 5, drop: 0.47, lean: -0.22, thL: 1.9, thR: 1.8, knL: 1.85, knR: 1.75, shL: -0.35, elL: 0.15, outL: 0.3, shR: 0.45, elR: 0.6, head: 0.1 },  // (leant back on that hand, knees up over the sill, turning)
-  CAR_SIT_FWD: { rate: 5, drop: 0.48, lean: -0.22, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, shR: 1.0, elL: 0.6, elR: 0.6 },   // (in: legs down the footwell, hands to the wheel)
-  CAR_SHUT: { rate: 6, drop: 0.48, lean: -0.1, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, elL: 0.6, shR: 0.55, outR: 0.95, elR: 0.5 },   // (his right hand out to the armrest, pulling it shut)
-  CAR_OPEN: { rate: 6, drop: 0.48, lean: 0.05, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, elL: 0.6, shR: 0.8, outR: 0.75, elR: 0.25 },   // (his right hand on the inside handle, pushing it open)
-  CAR_RISE: { rate: 5, drop: 0.22, lean: 0.58, thL: 0.95, thR: 0.95, knL: 1.05, knR: 1.05, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.95, elR: 0.35, outR: 0.35, head: 0.2 },  // (pushing himself up off the seat and the door's edge)
+  CAR_LOWER: { rate: 5, drop: 0.4, lean: 0.78, thL: 1.15, thR: 1.15, knL: 1.35, knR: 1.35, shL: -0.45, elL: 0.12, outL: 0.35, shR: 0.55, elR: 0.7, head: 0.6 },   // (back to the seat, bending, his left hand back on its far edge)
+  CAR_SIT_SIDE: { rate: 5, drop: 0.64, lean: 0.55, thL: 1.75, thR: 1.75, knL: 1.9, knR: 1.9, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.35, elR: 0.6, head: 0.55 },          // (sat on the seat's edge, feet still outside)
+  CAR_LEGS_UP: { rate: 5, drop: 0.64, lean: 0.22, thL: 2.1, thR: 2.0, knL: 2.0, knR: 1.95, shL: -0.35, elL: 0.15, outL: 0.3, shR: 0.45, elR: 0.6, head: 0.5 },  // (leant back on that hand, knees up over the sill, turning)
+  CAR_SIT_FWD: { rate: 5, drop: 0.64, lean: -0.3, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.0, shR: 1.0, elL: 0.6, elR: 0.6, head: 0.05 },   // (in: legs down the footwell, hands to the wheel)
+  CAR_SHUT: { rate: 6, drop: 0.64, lean: -0.2, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.0, elL: 0.6, shR: 0.55, outR: 0.95, elR: 0.5, head: 0.1 },   // (his right hand out to the armrest, pulling it shut)
+  CAR_OPEN: { rate: 6, drop: 0.64, lean: -0.05, thL: 1.45, thR: 1.45, knL: 0.75, knR: 0.75, shL: 1.0, elL: 0.6, shR: 0.8, outR: 0.75, elR: 0.25, head: 0.15 },   // (his right hand on the inside handle, pushing it open)
+  CAR_RISE: { rate: 5, drop: 0.38, lean: 0.85, thL: 1.2, thR: 1.2, knL: 1.4, knR: 1.4, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.95, elR: 0.35, outR: 0.35, head: 0.6 },  // (pushing himself up off the seat and the door's edge)
   CAR_PUSH: { rate: 7, lean: 0.2, shR: 1.05, elR: 0.2, outR: 0.05, shL: 0.15, elL: 0.3, thR: 0.25, knR: 0.3 },             // (pushing the door shut from outside)
 });
 // SAT IN A STAND: on the seat, feet down on the step below, hands in the lap; and what people do sitting there
