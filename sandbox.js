@@ -145,7 +145,7 @@ export class Sandbox {
     this.driveBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.driveAway(); });
     document.body.appendChild(this.driveBtn);
     // ZOOM, in third person: the mouse wheel, or two fingers on the screen (pinch in: further away; spread: nearer)
-    const cv = ctx.renderer.domElement;
+    const cv = this.ctx.renderer.domElement;
     cv.addEventListener('wheel', (e) => { if (!this.me || this.view === 1) return; e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
     const span = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     cv.addEventListener('touchstart', (e) => { if (this.me && this.view !== 1 && e.targetTouches.length === 2) { this.pinch = { s: span(e.targetTouches), d: this.camDist ?? 3.4 }; this.touchLook = null; } }, { passive: true });
