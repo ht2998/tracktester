@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 68;
+export const BUILD = 69;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1368,7 +1368,7 @@ export function harness(parent, mask) {
       w(bn[I.pelvis], P); w(bn[I.spine_03], Ch); w(bn[I.neck_01], Nk); w(bn[I.upperarm_l], ShL); w(bn[I.upperarm_r], ShR); w(bn[I.thigh_l], ThL); w(bn[I.thigh_r], ThR);
       up.subVectors(Nk, P).normalize(); side.subVectors(ShL, ShR); side.addScaledVector(up, -side.dot(up)).normalize(); fwd.crossVectors(side, up).normalize();
       if (fwd.z < 0) { fwd.negate(); side.negate(); }       // (his front is the car's front)
-      B.copy(P).addScaledVector(up, 0.1).addScaledVector(fwd, 0.14);
+      B.copy(P).addScaledVector(up, 0.1).addScaledVector(fwd, 0.17);
       for (const sd of [1, -1]) {
         const Sh = sd > 0 ? (side.dot(ShL) > side.dot(ShR) ? ShL : ShR) : (side.dot(ShL) > side.dot(ShR) ? ShR : ShL), Th = sd > 0 ? (side.dot(ThL) > side.dot(ThR) ? ThL : ThR) : (side.dot(ThL) > side.dot(ThR) ? ThR : ThL);
         const j = sd > 0 ? 0 : 1, T = S0.lerpVectors(Nk, Sh, 0.45).addScaledVector(up, 0.065);
@@ -1376,7 +1376,7 @@ export function harness(parent, mask) {
         if (!A.ok && k > 0.99) { A.slot[j].copy(T).addScaledVector(fwd, -0.2).addScaledVector(up, -0.03); A.lap[j].copy(P).addScaledVector(side, sd * 0.21).addScaledVector(fwd, -0.03).addScaledVector(up, -0.03);
           A.crotch[j].copy(P).addScaledVector(fwd, 0.2).addScaledVector(up, -0.13).addScaledVector(side, sd * 0.045); A.up.copy(up); A.fwd.copy(fwd); A.side.copy(side); if (j === 1) A.ok = true; }
         const sl = A.ok ? A.slot[j] : S1.copy(T).addScaledVector(fwd, -0.2);
-        on[j][0].copy(sl); on[j][1].copy(T).addScaledVector(fwd, -0.06); on[j][2].copy(Ch).addScaledVector(fwd, 0.15).addScaledVector(side, sd * 0.085).addScaledVector(up, 0.06); on[j][3].copy(B).addScaledVector(up, 0.05).addScaledVector(side, sd * 0.035).addScaledVector(fwd, 0.01);
+        on[j][0].copy(sl); on[j][1].copy(T).addScaledVector(fwd, -0.04); on[j][2].copy(Ch).addScaledVector(fwd, 0.2).addScaledVector(side, sd * 0.085).addScaledVector(up, 0.06); on[j][3].copy(B).addScaledVector(up, 0.06).addScaledVector(side, sd * 0.035).addScaledVector(fwd, 0.015);
         // (over the top of the shoulder: lifted a touch so it lies on it)
         on[j][1].addScaledVector(up, 0.01);
         const la = A.ok ? A.lap[j] : Q.copy(P).addScaledVector(side, sd * 0.21);
