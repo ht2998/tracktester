@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 30;
+export const BUILD = 31;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -931,7 +931,7 @@ export class Sandbox {
     const car = this.ctx.player()?.physics;
     for (const p of this.people) {
       if (p !== this.me && !p.rag && car) this.instinct(p, car);
-      p.update(dt, p === this.me ? this.gMe || (this.gMe = (x, z) => this.supportAt(x, z)) : g, {});
+      p.update(dt, p === this.me && !p.scripted ? this.gMe || (this.gMe = (x, z) => this.supportAt(x, z)) : g, {});   // (getting in or out: on the road, not stood on the car he's in)
       if (p === this.me) this.afterMe(dt);
       // (anyone held up in the air by the mouse doesn't lie still and get up)
     }
