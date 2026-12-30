@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 314;
+const BUILD = 315;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3693,6 +3693,22 @@ function separatePeople() {
       if (d < 1e-4) { dx = Math.random() - 0.5; dz = Math.random() - 0.5; }
       const n = Math.hypot(dx, dz) || 1, over = (R - d) / 2, share = a.w / (a.w + b.w);   // (each pair seen twice: half each time)
       a.dx += dx / n * over * share; a.dz += dz / n * over * share;
+    }
+  }
+  // (and nobody stands inside a vehicle: the safety car, the ambulance, the recovery truck and cranes. Walk into one and
+  // you stop at its side; one turning up on top of someone shoves him out to the nearer side. The crew getting in and
+  // out on their own errands are left to it)
+  const VC = raceControl?.solidCircles?.() || [];
+  if (VC.length) for (const e of L) {
+    if (e.w === 0 && !e.p.isMe) continue;
+    if (e.y - groundAt(e.x, e.z, e.y) > 0.8) continue;     // (up on its roof, or on the truck's bed: let him be)
+    for (const [cx, cz, r] of VC) {
+      const x = e.x + e.dx, z = e.z + e.dz, R = r + 0.28;
+      let dx = x - cx, dz = z - cz; const d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      if (d < 1e-4) { dx = 1; dz = 0; }
+      const n = Math.hypot(dx, dz) || 1;
+      e.dx += dx / n * (R - d); e.dz += dz / n * (R - d);
     }
   }
   for (const e of L) {

@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 53;
+export const BUILD = 54;
 
 import * as THREE from 'three';
 
@@ -511,14 +511,24 @@ export class Person {
     const links = [];
     for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) {
       const A = torso[a], B = torso[b], up = (a >= 1 && a <= 3) !== (b >= 1 && b <= 3);
-      links.push([a, b, Math.hypot(A[0] - B[0], A[1] - B[1]), up ? 0.35 : 1]);   // (the spine bends a little; shoulders and pelvis stay their shape)
+      links.push([a, b, Math.hypot(A[0] - B[0], A[1] - B[1]), up ? 0.7 : 1]);   // (the spine bends a little, not like jelly; shoulders and pelvis stay their shape)
     }
     links.push([1, 6, 0.36, 1], [2, 7, 0.29, 1], [7, 8, 0.29, 1], [3, 9, 0.29, 1], [9, 10, 0.29, 1],
       [4, 11, 0.45, 1], [11, 12, 0.45, 1], [5, 13, 0.45, 1], [13, 14, 0.45, 1]);
     // (only as far as joints go: an elbow or knee folds right up but not
     // through itself, the head flops but not into the chest)
     const least = [[0, 6, 0.62], [2, 8, 0.12], [3, 10, 0.12], [4, 12, 0.3], [5, 14, 0.3], [2, 6, 0.2], [3, 6, 0.2]];
-    return { pos, prev: Float32Array.from(pos), links, least };
+    // (and which joints may touch: the ones joined by a bone. Every other pair is kept apart, so no limb
+    // passes through another, or through the body: see ragApart)
+    const joined = new Set(links.map(([a, b]) => a * 16 + b));
+    const apart = [];
+    const R = [0.13, 0.12, 0.07, 0.07, 0.08, 0.08, 0.11, 0.05, 0.04, 0.05, 0.04, 0.06, 0.05, 0.06, 0.05];   // (how thick he is at each)
+    for (let a = 0; a < 15; a++) for (let b = a + 1; b < 15; b++) {
+      if (a < 6 && b < 6) continue;                       // (the torso keeps its own shape)
+      if (joined.has(a * 16 + b)) continue;
+      apart.push([a, b, R[a] + R[b]]);
+    }
+    return { pos, prev: Float32Array.from(pos), links, least, apart };
   }
   updateRag(dt, groundAt) {
     const r = this.rag, root = this.root, P = r.pos, Q = r.prev, n = P.length / 3;
@@ -548,9 +558,10 @@ export class Person {
           Q[k + c] = x; P[k + c] = x + v + (c === 1 ? -9.81 * h * h : 0);
         }
       }
-      for (let it = 0; it < 6; it++) {
+      for (let it = 0; it < 8; it++) {
         for (const [a, b, L, k] of r.links) this.ragLink(P, a, b, L, k, false);
         for (const [a, b, L] of r.least) this.ragLink(P, a, b, L, 1, true);
+        for (const [a, b, L] of r.apart || []) this.ragLink(P, a, b, L, 0.8, true);
         this.ragLimits(P);
         for (let i = 0; i < n; i++) {
           const k = i * 3, gy = groundAt(P[k], P[k + 2]) + (i === 6 ? 0.11 : i >= 11 ? 0.05 : 0.07);
@@ -632,7 +643,36 @@ export class Person {
       const H = v(h), K = v(k), t = sub(K, H), L = Math.hypot(t[0], t[1], t[2]) || 1e-6; let d = norm(t);
       const back = dot(d, fwd); if (back < -0.45) d = norm([d[0] + fwd[0] * (-0.45 - back), d[1] + fwd[1] * (-0.45 - back), d[2] + fwd[2] * (-0.45 - back)]);
       const rise = dot(d, up); if (rise > 0.5) d = norm([d[0] - up[0] * (rise - 0.5), d[1] - up[1] * (rise - 0.5), d[2] - up[2] * (rise - 0.5)]);
+      // (and out to the side no more than ~45 degrees, across the other leg no more than ~20)
+      const outw = h === 4 ? lat : [-lat[0], -lat[1], -lat[2]], side = dot(d, outw);
+      if (side > 0.7) d = norm([d[0] - outw[0] * (side - 0.7), d[1] - outw[1] * (side - 0.7), d[2] - outw[2] * (side - 0.7)]);
+      if (side < -0.34) d = norm([d[0] + outw[0] * (-0.34 - side), d[1] + outw[1] * (-0.34 - side), d[2] + outw[2] * (-0.34 - side)]);
       put(k, [K[0] + (H[0] + d[0] * L - K[0]) * 0.5, K[1] + (H[1] + d[1] * L - K[1]) * 0.5, K[2] + (H[2] + d[2] * L - K[2]) * 0.5]);
+    }
+    // the knees bend one way only, in the leg's own plane, not twisted sideways: the shin's sideways part taken out
+    for (const [h, k, a] of [[4, 11, 12], [5, 13, 14]]) {
+      const H = v(h), K = v(k), A = v(a), th = norm(sub(K, H));
+      let ax = sub(lat, th.map((c) => c * dot(lat, th))); ax = norm(ax);
+      const sh = sub(A, K), off = dot(sh, ax), L = Math.hypot(sh[0], sh[1], sh[2]);
+      if (Math.abs(off) < 1e-4) continue;
+      const nd = norm([sh[0] - ax[0] * off * 0.6, sh[1] - ax[1] * off * 0.6, sh[2] - ax[2] * off * 0.6]);
+      put(a, [K[0] + nd[0] * L, K[1] + nd[1] * L, K[2] + nd[2] * L]);
+    }
+    // the shoulders: an arm swings up overhead, but no more than ~50 degrees behind him
+    for (const [s0, e] of [[2, 7], [3, 9]]) {
+      const S = v(s0), E = v(e), t = sub(E, S), L = Math.hypot(t[0], t[1], t[2]) || 1e-6; let d = norm(t);
+      const back = dot(d, fwd); if (back > -0.77) continue;
+      d = norm([d[0] + fwd[0] * (-0.77 - back), d[1] + fwd[1] * (-0.77 - back), d[2] + fwd[2] * (-0.77 - back)]);
+      put(e, [E[0] + (S[0] + d[0] * L - E[0]) * 0.5, E[1] + (S[1] + d[1] * L - E[1]) * 0.5, E[2] + (S[2] + d[2] * L - E[2]) * 0.5]);
+    }
+    // the neck: the head no more than ~55 degrees off the line of the spine, whichever way it flops
+    {
+      const C = v(1), Hd = v(6), t = sub(Hd, C), L = Math.hypot(t[0], t[1], t[2]) || 1e-6, d = norm(t), c = dot(d, up);
+      if (c < 0.57) {
+        const perp = norm(sub(d, up.map((u) => u * c))), sn = Math.sqrt(1 - 0.57 * 0.57);
+        const nd = [up[0] * 0.57 + perp[0] * sn, up[1] * 0.57 + perp[1] * sn, up[2] * 0.57 + perp[2] * sn];
+        put(6, [Hd[0] + (C[0] + nd[0] * L - Hd[0]) * 0.5, Hd[1] + (C[1] + nd[1] * L - Hd[1]) * 0.5, Hd[2] + (C[2] + nd[2] * L - Hd[2]) * 0.5]);
+      }
     }
   }
   // a bone between two points: pulled back to its length (or, for a joint's

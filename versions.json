@@ -8,7 +8,7 @@
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 9,
-    "rendering.js": 314,
+    "rendering.js": 315,
     "rain.js": 5,
     "hud.js": 24,
     "physics.js": 39,
@@ -28,10 +28,10 @@
     "ai.js": 21,
     "f1.js": 267,
     "garage.js": 71,
-    "pits.js": 53,
+    "pits.js": 54,
     "trackside.js": 17,
     "assets.js": 1,
-    "racecontrol.js": 13,
+    "racecontrol.js": 14,
     "softbody.js": 4,
     "tuning.js": 3,
     "globe.js": 1,
@@ -40,5 +40,5 @@
     "sandbox.js": 35,
     "humans.js": 69
   },
-  "updated": "30 Dec 17:21"
+  "updated": "30 Dec 17:23"
 }

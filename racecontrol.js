@@ -34,7 +34,7 @@ import { Person, makeExtinguisher } from './pits.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 13;
+export const BUILD = 14;
 
 const std = (color, rough = 0.6, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 const boxAt = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -1987,6 +1987,12 @@ export class RaceControl {
     const h = v.group.rotation.y, fx = Math.sin(h), fz = Math.cos(h), out = [], r = v.hw + 0.05;
     const n = Math.max(2, Math.ceil(v.hl / v.hw));
     for (let k = 0; k < n; k++) { const a = v.mid - v.hl + r + (2 * (v.hl - r)) * k / (n - 1); out.push([v.group.position.x + fx * a, v.group.position.z + fz * a, r]); }
+    return out;
+  }
+  // every vehicle's footprint as circles, for people on foot to be kept out of (see separatePeople in rendering.js)
+  solidCircles() {
+    const out = [];
+    for (const v of [this.sc, this.ambulance, this.truck, ...(this.cranes || [])]) if (v?.group?.parent && v.group.visible !== false) for (const c of this.circles(v)) out.push(c);
     return out;
   }
   avoid(dt, S) {
