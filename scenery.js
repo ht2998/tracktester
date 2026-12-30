@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -200,6 +200,32 @@ function buildGarages(scene, x, z0, z1, depth = 10, height = 5) {
     }
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, len + 0.6), new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 }));
     edge.position.set(x - 2.0, height + 0.15, (z0 + z1) / 2); scene.add(edge);
+  }
+  // THE UPPER FLOOR: hospitality and team offices over the garages, set back behind a balcony along the front, glass
+  // all along it, and a light roof that overhangs it (how pit buildings are: two floors and more, not a bare shed)
+  const UP = 3.4;
+  {
+    const sb = 1.6, ux = x + sb, ud = depth - sb, base = height + 0.3;
+    const glass = new THREE.MeshStandardMaterial({ color: 0x31506a, roughness: 0.06, metalness: 0.6, envMapIntensity: 1.2 });
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, UP - 0.3, len - 0.4), glass);
+    g.position.set(ux + 0.05, base + (UP - 0.3) / 2, (z0 + z1) / 2); g.castShadow = true; scene.add(g);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(ud - 0.1, UP - 0.3, len - 0.2), wallMat);
+    back.position.set(ux + 0.1 + (ud - 0.1) / 2, base + (UP - 0.3) / 2, (z0 + z1) / 2); back.castShadow = true; scene.add(back);
+    const mull = new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.35, metalness: 0.7 });
+    const nM = Math.round(len / 1.8);
+    for (let k = 0; k <= nM; k++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, UP - 0.3, 0.07), mull);
+      m.position.set(ux, base + (UP - 0.3) / 2, z0 + 0.2 + (len - 0.4) * k / nM); scene.add(m);
+    }
+    // the balcony: a glass balustrade on a steel rail along the front edge of the garages' roof
+    const bal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.0, len), new THREE.MeshStandardMaterial({ color: 0xbfd6e2, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 }));
+    bal.position.set(x - 0.9, base + 0.5, (z0 + z1) / 2); scene.add(bal);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, len), mull); top.position.set(x - 0.9, base + 1.02, (z0 + z1) / 2); scene.add(top);
+    // its roof: a thin white blade reaching out over the balcony
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(ud + 3.2, 0.25, len + 1), new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.5 }));
+    lid.position.set(ux + ud / 2 - 1.6, base + UP - 0.15, (z0 + z1) / 2); lid.castShadow = true; scene.add(lid);
+    const fasc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, len + 1), new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.4 }));
+    fasc.position.set(ux - 3.2 + 0.05, base + UP - 0.2, (z0 + z1) / 2); scene.add(fasc);
   }
   // Ceiling and roof slab (with an overhang over the doors)
   solid(depth, 0.1, len, x + depth / 2, height - 0.05, (z0 + z1) / 2, innerMat);
