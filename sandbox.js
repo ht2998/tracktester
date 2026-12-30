@@ -18,12 +18,13 @@ import { firstPerson, eyes } from './humans.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 35;
+export const BUILD = 36;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+const _st = new THREE.Vector3(), _st2 = new THREE.Vector3();
 
 export class Sandbox {
   // ctx: { scene, camera, renderer, groundAt(x,z), Person, POSES, mats: { marshal }, player(): { physics, obj },
@@ -816,7 +817,41 @@ export class Sandbox {
     } else if (j.state === 'land') { j.t -= dt; if (j.t <= 0) j.state = null; }
     if (j.state === 'climb') p.root.position.y = this.ctx.groundAt(p.x, p.z) + j.y;
     else p.root.position.y = sup + j.y;
+    this.stairs(p, dt, sup);
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
+  }
+  // ON STAIRS: the body rises smoothly instead of popping up each step, and each foot is put down on its own step:
+  // the leg whose step is higher than where he is bends to reach it (hip and knee together, foot staying under
+  // the knee), and the foot swinging through comes up higher to clear the edge, as you do going up steps
+  stairs(p, dt, sup) {
+    const j = this.jump, near = this.solids(p.x, p.z).filter((s) => s.kind === 'step');
+    const on = near.length && !j.state && !p.rag && !p.keyed;
+    this.stairK = (this.stairK || 0) + ((on ? 1 : 0) - (this.stairK || 0)) * Math.min(1, dt * 8);
+    if (!on) { this.sy = null; if (this.stairK < 0.01) return; }
+    // (the body: easing to the new height, a step behind; never above what he's on)
+    if (on) { this.sy = this.sy == null ? sup : this.sy + (sup - this.sy) * Math.min(1, dt * 7); p.root.position.y = Math.min(sup, this.sy); }
+    const base = p.root.position.y, K = this.stairK;
+    const topAt = (x, z) => {
+      let best = this.ctx.groundAt(x, z);
+      for (const s of near) {
+        const o = s.ob, la = (x - o.x) * o.ux + (z - o.z) * o.uz, lb = (x - o.x) * o.uz - (z - o.z) * o.ux;
+        if (Math.abs(la) <= o.hl && Math.abs(lb) <= o.hw && s.top > best && s.top < base + 0.5) best = s.top;
+      }
+      return best;
+    };
+    p.root.updateMatrixWorld(true);
+    this._feet = this._feet || { L: { z: 0, lift: 0 }, R: { z: 0, lift: 0 } };
+    for (const [side, th, kn] of [['L', p.thL, p.knL], ['R', p.thR, p.knR]]) {
+      if (!th || !kn) continue;
+      const a = kn.localToWorld(_st.set(0, -0.45, 0));
+      const reach = Math.max(0, topAt(a.x, a.z) - base);
+      // (the foot going forward, past the body: swinging through, so up it comes)
+      const f = this._feet[side], loc = p.root.worldToLocal(_st2.copy(a));
+      const swing = (loc.z - f.z) / Math.max(dt, 1e-3) > 0.3 ? 1 : 0; f.z = loc.z;
+      f.lift += (swing - f.lift) * Math.min(1, dt * 12);
+      const bend = Math.acos(Math.max(0.35, 1 - reach / 0.9)) + f.lift * 0.45;
+      th.rotation.x -= bend * K; kn.rotation.x += bend * 2 * K;
+    }
   }
   // what's solid round here (the barriers, walls, buildings, fences, trees and the cars), each with its top
   solids(x, z) { return this.ctx.solidsNear?.(x, z) || []; }

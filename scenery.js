@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 25;
+export const BUILD = 26;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1244,6 +1244,38 @@ function buildCity(scene, lots, seed = 4242) {
   return echoes;
 }
 
+// ---------------------------------------------------------------------
+// STAIRS (test area): a flight of concrete steps up to a platform to stand on (and jump off). Each step and the
+// platform is something solid with a top you can stand on (people step up onto each in turn; see the stairs in
+// sandbox.js), and a wall to a car. Runs along +z from (x0, z0)
+// ---------------------------------------------------------------------
+function buildStairs(scene, x0, z0, { width = 2.4, n = 12, riser = 0.17, tread = 0.3, deck = 4 } = {}) {
+  const H = n * riser, mat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
+  const nose = new THREE.MeshStandardMaterial({ color: 0xd8b13a, roughness: 0.7 });
+  const rail = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: 0.4, metalness: 0.6 });
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+  const cx = x0 + width / 2;
+  for (let i = 1; i <= n; i++) {
+    const za = z0 + (i - 1) * tread, top = i * riser;
+    // (each step a solid block down to the ground, so there's no gap under it)
+    add(new THREE.BoxGeometry(width, top, tread), mat, cx, top / 2, za + tread / 2);
+    add(new THREE.BoxGeometry(width, 0.012, 0.05), nose, cx, top + 0.006, za + 0.025);     // (a painted edge on each)
+    addCollider(x0, x0 + width, za, za + tread, 'step', { top, y0: 0 });
+  }
+  // the platform at the top
+  const zd = z0 + n * tread, dw = width + 3;
+  add(new THREE.BoxGeometry(dw, H, deck), mat, x0 + dw / 2, H / 2, zd + deck / 2);
+  addCollider(x0, x0 + dw, zd, zd + deck, 'step', { top: H, y0: 0 });
+  // handrails up both sides of the flight, on posts
+  const L = Math.hypot(n * tread, H), ang = Math.atan2(H, n * tread);
+  for (const sx of [x0 - 0.06, x0 + width + 0.06]) {
+    const r = add(new THREE.CylinderGeometry(0.025, 0.025, L, 8), rail, sx, H / 2 + 0.9, z0 + n * tread / 2);
+    r.rotation.x = Math.PI / 2 - ang;
+    for (let k = 0; k <= n; k += 4) add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), rail, sx, k * riser + 0.45, z0 + k * tread);
+  }
+  return [box(x0, 0, z0, x0 + dw, H, zd + deck, 1)];
+}
+
 export function buildScenery(scene) {
   COLLIDERS = [];
   ROOFS = [];
@@ -1274,6 +1306,8 @@ export function buildScenery(scene) {
     [-112, 126, -98, 146], [-86, 124, -68, 144], [-56, 128, -44, 140],
     [-110, 160, -94, 172], [-82, 158, -70, 176],
   ]));
+  // Stairs up to a platform, beyond the garages
+  echoes.push(...buildStairs(scene, 38, 96));
   echoes.colliders = COLLIDERS;
   echoes.roofs = ROOFS;
   echoes.ramps = RAMPS;

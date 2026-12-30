@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 315;
+const BUILD = 316;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1882,7 +1882,7 @@ function openSandbox(quiet = false) {
       for (const c of collidersNear(x, z)) {
         if (c.maxX < x - 3 || c.minX > x + 3 || c.maxZ < z - 3 || c.minZ > z + 3 || c.broken || c.gone) continue;
         const base = c.y0 ?? groundAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2);
-        out.push({ kind: c.kind, top: base + (BARRIER_TOP[c.kind] ?? 3),
+        out.push({ kind: c.kind, top: base + (c.top ?? BARRIER_TOP[c.kind] ?? 3),
           ob: c.ob || { x: (c.minX + c.maxX) / 2, z: (c.minZ + c.maxZ) / 2, ux: 1, uz: 0, hl: (c.maxX - c.minX) / 2, hw: (c.maxZ - c.minZ) / 2 } });
       }
       const car = (P, heavy) => {
