@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 215;
+export const BUILD = 216;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -29,8 +29,8 @@ export const UPDATES = [
   {
     id: 168, date: '30 Dec 2026', title: 'A proper pit building, stairs, and people who fall like people',
     items: [
-      ['The pit building', 'Two floors now: a glass upper floor with a balcony along the front and a thin white roof over it, a band of glass above the garage doors, each garage with its team\'s colours, and race control up on top', 'new'],
-      ['Stairs', 'A flight of steps up to a platform in the test area, past the garages', 'new'],
+      ['The pit building', 'Two floors now: a glass upper floor with a balcony along the front and a thin white roof over it, a band of glass above the garage doors, each garage with its team\'s colours, and race control up on top', 'new', '168-pits.jpg'],
+      ['Stairs', 'A flight of steps up to a platform in the test area, past the garages', 'new', '168-stairs.jpg'],
       ['Falling like people', 'Anyone knocked flying stays in one piece the way a real body does: knees and elbows only bend the right way, hips, shoulders and necks only go as far as they can, and arms and legs never pass through each other or the body', 'fix'],
       ['Out of the way', 'People never stand inside the safety car, the ambulance or the recovery trucks: they stop at the side, and one that pulls up on top of someone pushes him aside', 'fix'],
     ],
@@ -39,12 +39,12 @@ export const UPDATES = [
     id: 167, date: '30 Dec 2026', title: 'Ramps, a bit of city, and greener grass',
     items: [
       ['Road car drivers', 'Something\'s new about the people driving the road cars. You\'ll find out', 'new'],
-      ['Jump ramps', 'The test area has four concrete ramps out past the garages: a small kicker, a bigger one, a gap to clear and a table-top', 'new'],
-      ['A bit of city', 'A small block of city buildings in the test area, flats, offices and shops with awnings, a first look at the city stages', 'new'],
-      ['Greener grass', 'The ground between the grass tufts is a dark mossy green-brown instead of bare tan, bushes are made of leaves instead of smooth green lumps, and the long grass is green instead of straw', 'fix'],
-      ['Mown verges', 'The strip of grass along the track is mown short right up to the barriers, without the tall scruffy clumps', 'fix'],
+      ['Jump ramps', 'The test area has four concrete ramps out past the garages: a small kicker, a bigger one, a gap to clear and a table-top', 'new', '167-ramps.jpg'],
+      ['A bit of city', 'A small block of city buildings in the test area, flats, offices and shops with awnings, a first look at the city stages', 'new', '167-city.jpg'],
+      ['Greener grass', 'The ground between the grass tufts is a dark mossy green-brown instead of bare tan, bushes are made of leaves instead of smooth green lumps, and the long grass is green instead of straw', 'fix', '167-grass.jpg'],
+      ['Mown verges', 'The strip of grass along the track is mown short right up to the barriers, without the tall scruffy clumps', 'fix', '167-verge.jpg'],
       ['Suzuka fixes', 'No more grass showing through the road after Spoon and elsewhere, no more flickering on the bridge, the pit lane is the same asphalt as the track, and the pit exit has no barrier across it or grass strip down it', 'fix'],
-      ['Grass and gravel', 'Where grass meets gravel they blend a little, with a few stones on the grass and tufts in the gravel', 'fix'],
+      ['Grass and gravel', 'Where grass meets gravel they blend a little, with a few stones on the grass and tufts in the gravel', 'fix', '167-gravel.jpg'],
       ['Grass straight away', 'Grass around you appears straight away instead of filling in a moment later', 'fix'],
     ],
   },
@@ -875,7 +875,7 @@ export const UPDATES = [
       ['Cold engine', 'The engine starts cool and warms up over about a minute (a blue temperature lamp on the dash). Revving it hard while cold wears it', 'new'],
       ['Limiter abuse', 'Sitting on the rev limiter for more than a few seconds slowly wears the valves', 'new'],
       ['Needs air to cool', 'The radiator needs speed through it. Sitting still with the revs up slowly overheats the engine until the coolant boils away', 'new'],
-      ['Grass and gravel', 'Driving through grass and gravel packs the radiator (runs hotter) and clogs the air filter (less power). The pit crew can clean them out', 'new'],
+      ['Grass and gravel', 'Driving through grass and gravel packs the radiator (runs hotter) and clogs the air filter (less power). The pit crew can clean them out', 'new', '167-gravel.jpg'],
       ['Cracked sump', 'Landing a jump hard on the floor cracks the sump: oil drips out behind you until the pit crew fit a new one', 'new'],
       ['Running on fumes', 'Flooring it on the last drops of fuel makes the engine run lean and burns the pistons', 'new'],
     ],
