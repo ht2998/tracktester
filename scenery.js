@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 23;
+export const BUILD = 24;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1091,24 +1091,8 @@ export function startScenery() {
   ROOFS = [];
 }
 export function finishScenery(echoes) {
-  // Jump ramps out to the right of the garages: a little kicker, a bigger one, a gap to clear,
-  // and a table-top
-  RAMPS.length = 0;
-  buildRamps(scene, [
-    { cx: 52, z0: 10, w: 5, prof: [[0, 0], [6, 0.7], [10, 0]] },
-    { cx: 63, z0: 10, w: 6, prof: [[0, 0], [8, 1.4], [13, 0]] },
-    { cx: 76, z0: 10, w: 7, prof: [[0, 0], [9, 1.8], [12, 0], [24, 0], [27, 1.8], [43, 0]] },
-    { cx: 90, z0: 10, w: 8, prof: [[0, 0], [8, 1.2], [18, 1.2], [28, 0]] },
-  ]);
-  // A few city buildings off to the left, with streets between them
-  echoes.push(...buildCity(scene, [
-    [-112, 96, -96, 112], [-84, 96, -66, 110], [-56, 98, -46, 114],
-    [-112, 126, -98, 146], [-86, 124, -68, 144], [-56, 128, -44, 140],
-    [-110, 160, -94, 172], [-82, 158, -70, 176],
-  ]));
   echoes.colliders = COLLIDERS;
   echoes.roofs = ROOFS;
-  echoes.ramps = RAMPS;
   return echoes;
 }
 export function addRoof(minX, maxX, minZ, maxZ, height) { ROOFS.push({ minX, maxX, minZ, maxZ, height }); }
@@ -1275,7 +1259,23 @@ export function buildScenery(scene) {
   echoes.push(...buildTyreWalls(scene, [[-17.2, 5, -17.2, 17]]));
   // (both lean towards +x, over the track side)
   echoes.push(...buildFences(scene, [[-20, 2, -20, 20, 1], [-11, 95, -11, 145, 1]]));
+  // Jump ramps out to the right of the garages: a little kicker, a bigger one, a gap to clear,
+  // and a table-top
+  RAMPS.length = 0;
+  buildRamps(scene, [
+    { cx: 52, z0: 10, w: 5, prof: [[0, 0], [6, 0.7], [10, 0]] },
+    { cx: 63, z0: 10, w: 6, prof: [[0, 0], [8, 1.4], [13, 0]] },
+    { cx: 76, z0: 10, w: 7, prof: [[0, 0], [9, 1.8], [12, 0], [24, 0], [27, 1.8], [43, 0]] },
+    { cx: 90, z0: 10, w: 8, prof: [[0, 0], [8, 1.2], [18, 1.2], [28, 0]] },
+  ]);
+  // A few city buildings off to the left, with streets between them
+  echoes.push(...buildCity(scene, [
+    [-112, 96, -96, 112], [-84, 96, -66, 110], [-56, 98, -46, 114],
+    [-112, 126, -98, 146], [-86, 124, -68, 144], [-56, 128, -44, 140],
+    [-110, 160, -94, 172], [-82, 158, -70, 176],
+  ]));
   echoes.colliders = COLLIDERS;
   echoes.roofs = ROOFS;
+  echoes.ramps = RAMPS;
   return echoes;
 }

@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 310;
+const BUILD = 311;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1676,6 +1676,8 @@ function updateExit() {
   if (exitCarBtn.textContent !== txt) exitCarBtn.textContent = txt;
   // (a keyboard: Z gets you out from any view, no button; a phone: the Exit button, right under the Key button)
   exitCarBtn.style.display = ok && phone ? 'block' : 'none';
+  // (there, but not shown: a tap in that spot still gets you out, for those who know)
+  exitCarBtn.style.opacity = '0';
 }
 let clogWarned = false;
 function updateStallButton() {
