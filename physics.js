@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 37;
+export const BUILD = 38;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1530,6 +1530,14 @@ export class CarPhysics {
       if (this.transmission === 'cvt') {
         const cvtRpm = s.idleRpm + 300 + throttle * (s.cvtTargetRpm - s.idleRpm);
         targetRpm = Math.max(coupledRpm, cvtRpm);
+      } else if (this.launchTime >= 0 && s.launchPeak) {
+        // (a car with a sharp stab of revs off the line: they shoot up to the peak at once, drop back as the
+        // clutch bites, then keep climbing through the slip instead of sitting flat)
+        const t = this.launchTime;
+        const floor = s.launchRpm * (s.launchFloor || 0.77) + (s.launchRise || 0) * t;
+        const spike = (s.launchPeak - floor) * Math.max(0.35, throttle) * (t < 0.1 ? 1 : Math.exp(-(t - 0.1) / 0.14));
+        targetRpm = Math.max(s.idleRpm, coupledRpm, floor + Math.max(0, spike));
+        clutchSlipping = true;
       } else if (this.launchTime >= 0) {
         const flare = s.launchRpm + 600 * throttle;          // the initial jump
         const bite = Math.exp(-this.launchTime / s.clutchBite);   // fades as the clutch grips
@@ -1604,7 +1612,8 @@ export class CarPhysics {
     this.limiterTime = atLimit ? this.limiterTime + h : Math.max(0, this.limiterTime - h * 2);
     if (atLimit) targetRpm = this.limiterCut ? s.redline - 220 : s.redline;
     targetRpm = Math.min(targetRpm, s.redline + 1900);
-    if (!(this.cranking > 0)) this.rpm += (targetRpm - this.rpm) * Math.min(1, (atLimit ? 45 : 18) * h);
+    const stab = s.launchPeak && this.launchTime >= 0 && this.launchTime < 0.35;
+    if (!(this.cranking > 0)) this.rpm += (targetRpm - this.rpm) * Math.min(1, (atLimit ? 45 : stab ? 32 : 18) * h);
     // Shown in red on the dash: on the limiter, or over-revved by a bad downshift
     this.limiter = atLimit || this.rpm > s.redline + 50;
 
