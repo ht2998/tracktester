@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 264;
+export const BUILD = 265;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3120,7 +3120,7 @@ function realDoors(car, D, M) {
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.14).translate(s * D.handle[2], D.handle[0], D.handle[1]), M.handle);   // (the outside handle)
     for (const m of [card, arm, lever]) { m.layers.set(2); m.receiveShadow = true; inner.add(m); }
     handle.castShadow = true; inner.add(handle);
-    const side = { pivot, inner, s, open: 0, set(k) { this.open = k; pivot.rotation.y = s * k * D.maxOpen * (D.turn ?? 1); },
+    const side = { pivot, inner, s, open: 0, set(k) { this.open = k; pivot.rotation.y = -s * k * D.maxOpen;   /* (its back edge out, away from the car) */ },
       // (where the handles are, in the car's own frame with the door shut, for his hands: outside, inside, and the armrest)
       grips: { out: new THREE.Vector3(s * (D.handle[2] + 0.02), D.handle[0], D.handle[1]), in: new THREE.Vector3(s * (D.card.x - 0.03), D.inHandle[0], D.inHandle[1]), arm: new THREE.Vector3(s * (D.card.x - 0.07), D.card.arm[0] + 0.03, D.card.arm[1]) } };
     out[s > 0 ? 'l' : 'r'] = side;
@@ -5482,8 +5482,10 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
   const seat = seatedDriver(group, chest.layers.mask);
   const _hideOld = new THREE.MeshBasicMaterial({ visible: false });
   let seatIn = false, gloveBlack = false;
+  const trunkDir = new THREE.Vector3(0, 1, 0);
   const poseSeat = () => {
     const hc = new THREE.Vector3(0, hipY, hipZ), col = new THREE.Vector3(0, 0.61 + TY, -0.11 + TZ).sub(HIP).applyQuaternion(_bq).add(HIP);
+    trunkDir.set(0, 0.61 + TY, -0.11 + TZ).sub(new THREE.Vector3(0, hipY, hipZ)).normalize();
     const arm = (i) => { const p = arms[i].pts; return p ? { sh: p.sh.clone(), el: p.el.clone(), wr: p.wr.clone() } : null; };
     const leg = (i) => { const L = legs[i]; if (!L.ank) return null;
       const a = (L.footA ?? 0.35) - 0.7, toe = new THREE.Vector3(0, -Math.sin(a), Math.cos(a)).applyAxisAngle(YV, L.footYaw || 0);
@@ -5517,6 +5519,7 @@ export function buildF1Cockpit(car, { knobH = 0.275, rimR = 0, paddles = false, 
     driverParts: driverPartsList,   // (him, without the wheel: for climbing out)
     seatIn: () => seatIn,           // (his new body is in: the car body's own old figure of him is hidden)
     // (where his neck is now, in the cockpit's own frame: the road cars' helmet is put on it)
+    trunkUp: (v) => v.copy(trunkDir),   // (the way his back runs, hips to collar, as he sits: his head goes straight up from his neck along it)
     neckAt: (v) => { if (!seatIn || !seat.ready) return null; const b = seat.bones[seat.S.idx.neck_01]; group.updateMatrix(); return v.setFromMatrixPosition(b.matrix).applyMatrix4(group.matrix); },
     head,                                          // how far his head is thrown about (car's frame): add to the eye
     // a gear change: his right hand goes to the lever

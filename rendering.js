@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 297;
+const BUILD = 298;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1387,7 +1387,7 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
-const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, knobH: IS_R90 ? 0.11 : IS_R99 ? 0.1 : 0.275, rimR: IS_R90 ? 0.15 : IS_R99 ? 0.175 : 0, handbrakeAt: IS_R90 ? new THREE.Vector3(0.312, 0.24, 0.035) : IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47), key: new THREE.Vector3(0.17, 0.36, 0.5) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3), key: new THREE.Vector3(0.17, 0.36, 0.33) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : IS_R90 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.3 } : IS_R99 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.54 } : {})   /* (the TTJ-89's and TTJ-00's hidden wheel set where the car's own is, so his hands hold the one you see) */, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : IS_R91 ? { torso: { z: 0.1, y: 0.02 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
+const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, knobH: IS_R90 ? 0.11 : IS_R99 ? 0.1 : 0.275, rimR: IS_R90 ? 0.15 : IS_R99 ? 0.175 : 0, handbrakeAt: IS_R90 ? new THREE.Vector3(0.312, 0.24, 0.035) : IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47), key: new THREE.Vector3(0.17, 0.36, 0.5) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3), key: new THREE.Vector3(0.17, 0.36, 0.33) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : IS_R90 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.3 } : IS_R99 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.54 } : {})   /* (the TTJ-89's and TTJ-00's hidden wheel set where the car's own is, so his hands hold the one you see) */, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
 if (CLOSED_RHD && f1Cockpit) f1Cockpit.group.position.set(IS_R85 ? -0.36 : IS_R91 ? -0.37 : IS_R99 ? -0.3431 : IS_R90 ? -0.3723 : IS_P91 ? -0.155 : -0.27, IS_R85 ? 0.317 : IS_R91 ? 0.2 : IS_R99 ? 0.2335 : IS_R90 ? 0.31 : IS_P91 ? 0.06 : -0.08, IS_R85 ? -0.17 : IS_R91 ? -0.1 : IS_R99 ? -0.5109 : IS_R90 ? -0.165 : IS_P91 ? 0.03 : -0.24 + P70_DRIVER_DZ);   // (the TTP-91's where the reference has the seat)
@@ -1493,7 +1493,7 @@ function aimPoint() {
 let heavyPhys = null;
 let heavyMode = false;
 let teleportGrace = 0;     // (just moved by the game, not driven: no crash counts for a moment)
-const _whipN = new THREE.Vector3(), _whipN0 = new THREE.Vector3(), _whipNk = new THREE.Vector3(), _whipC = new THREE.Vector3(), _whipD = new THREE.Vector3(), _whipH = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipQb = new THREE.Quaternion(), _whipE = new THREE.Euler();
+const _whipN = new THREE.Vector3(), _whipN0 = new THREE.Vector3(), _whipNk = new THREE.Vector3(), _whipC = new THREE.Vector3(), _whipD = new THREE.Vector3(), _whipU = new THREE.Vector3(), _whipH = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipQb = new THREE.Quaternion(), _whipE = new THREE.Euler();
 let driverOut = null, driverDead = false, burnStill = 0, bigHit = 0, bigHitT = 0;   // (the driver: out of the car, or killed in it: see THE DRIVER GETS OUT)
 let typedKeys = '';
 const toast = document.createElement('div');
@@ -4675,6 +4675,8 @@ function updateCamera(dt) {
     } else {
       const f1View = !heavyMode && IS_F1 ? F1_VIEWS[cameraMode] : null;
       camera.position.copy(heavyMode ? HEAVY_VIEWS[cameraMode] : f1View ? f1View.spot : mount.spot);
+      // (a road car's view from his own eyes, inside his helmet, wherever his seat has him)
+      { const ey = carModel.car.userData.f1?.eyeAt; if (IS_ROAD && f1View && cameraMode === 'cockpit' && ey) camera.position.copy(ey); }
       // (his head thrown about as he fights the car: the view goes with his head, but smoothed and only part of the way, so
       // it moves as eyes steadied by the neck do, not shaken with every jolt)
       if (f1View && cameraMode === 'cockpit') { camHeadS.lerp(f1Cockpit.head, Math.min(1, dt * 5)); camera.position.addScaledVector(camHeadS, 0.55); }
@@ -6868,9 +6870,13 @@ renderer.setAnimationLoop(() => {
       const N0 = _whipN0.set(g.x, g.y + 0.6, g.z + 0.05);
       // (ON HIS NECK: the helmet's own neck point put on his body's real neck, wherever the seat puts him, so it
       // never floats behind him into the headrest; the shell's middle 11 cm over the neck and 6.5 cm forward)
+      // (sat up straight: the helmet a neck's length straight up from his neck, along the line of his back, not hunched
+      // forward; and the cockpit view from its eyes)
       if (f1Cockpit.neckAt?.(_whipNk)) { const h0 = F.helmet[0], bb = h0.geometry.boundingBox || (h0.geometry.computeBoundingBox(), h0.geometry.boundingBox);
-        const c0 = bb.getCenter(_whipC).multiply(h0.scale).add(F.helmSize?.at[0] || W.base[0]);
-        N.copy(_whipNk).add(_whipD.set(0, 0.11, 0.066)).sub(c0).add(N0); }
+        const c0 = bb.getCenter(_whipC).multiply(h0.scale).add(F.helmSize?.at[0] || W.base[0]), up = f1Cockpit.trunkUp?.(_whipU) || _whipU.set(0, 1, 0);
+        _whipD.copy(_whipNk).addScaledVector(up, 0.12); _whipD.z += 0.012;
+        (F.eyeAt ??= new THREE.Vector3()).copy(_whipD).add(_whipU.set(0, -0.015, 0.075));
+        N.copy(_whipD).sub(c0).add(N0); }
       F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(F.helmSize?.at[k] || W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;
