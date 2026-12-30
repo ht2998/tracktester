@@ -21,11 +21,24 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 212;
+export const BUILD = 213;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 167, date: '30 Dec 2026', title: 'Ramps, a bit of city, and greener grass',
+    items: [
+      ['Road car drivers', 'Something\'s new about the people driving the road cars. You\'ll find out', 'new'],
+      ['Jump ramps', 'The test area has four concrete ramps out past the garages: a small kicker, a bigger one, a gap to clear and a table-top', 'new'],
+      ['A bit of city', 'A small block of city buildings in the test area, flats, offices and shops with awnings, a first look at the city stages', 'new'],
+      ['Greener grass', 'The ground between the grass tufts is a dark mossy green-brown instead of bare tan, bushes are made of leaves instead of smooth green lumps, and the long grass is green instead of straw', 'fix'],
+      ['Mown verges', 'The strip of grass along the track is mown short right up to the barriers, without the tall scruffy clumps', 'fix'],
+      ['Suzuka fixes', 'No more grass showing through the road after Spoon and elsewhere, no more flickering on the bridge, the pit lane is the same asphalt as the track, and the pit exit has no barrier across it or grass strip down it', 'fix'],
+      ['Grass and gravel', 'Where grass meets gravel they blend a little, with a few stones on the grass and tufts in the gravel', 'fix'],
+      ['Grass straight away', 'Grass around you appears straight away instead of filling in a moment later', 'fix'],
+    ],
+  },
   {
     id: 166, date: '30 Dec 2026', title: 'The key, and a real start-up',
     items: [
