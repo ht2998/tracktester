@@ -465,7 +465,9 @@ const ACC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 
 function accPiece(S, skel, items) {
   // (only pieces that really have a shape: one still loading, or replaced by an empty one, is left out rather than
   // stopping the game)
-  items = items.filter(([m]) => m?.geometry?.attributes?.position?.count > 0);
+  const ok = items.filter(([m]) => m?.geometry?.attributes?.position?.count > 0);
+  if (ok.length < items.length) console.warn('[tt] a person had a piece with no shape:', items.filter((x) => !ok.includes(x)).map(([m, bi]) => [m?.type, m?.material?.type, m?.userData?.col?.getHexString?.(), bi]));
+  items = ok;
   let nv = 0, ni = 0;
   for (const [m] of items) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni);
