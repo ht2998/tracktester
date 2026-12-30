@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 24;
+export const BUILD = 25;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1129,7 +1129,7 @@ function buildRamps(scene, list) {
     g.fillStyle = '#9a968e'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
   });
-  const mat = new THREE.MeshStandardMaterial({ map: speck, vertexColors: true, roughness: 0.9 });
+  const mat = new THREE.MeshStandardMaterial({ map: speck, color: 0x8a8884, vertexColors: true, roughness: 0.9 });
   for (const def of list) {
     const r = { ...def, minX: def.cx - def.w / 2, maxX: def.cx + def.w / 2, minZ: def.z0, maxZ: def.z0 + def.prof[def.prof.length - 1][0] };
     RAMPS.push(r);
@@ -1199,7 +1199,7 @@ function buildCity(scene, lots, seed = 4242) {
   });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x6d6f70, roughness: 0.9 });
   const kitMat = new THREE.MeshStandardMaterial({ color: 0xc9cbc8, roughness: 0.6, metalness: 0.2 });
-  const pave = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.95 });
+  const pave = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const AWN = [0x2f6b4f, 0x9c3b30, 0x2d4f7c, 0xc28a2a];
   for (const [x0, z0, x1, z1] of lots) {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -1236,7 +1236,7 @@ function buildCity(scene, lots, seed = 4242) {
     hut.position.set(x1 - 2.2, H + 1.8, z1 - 2.4); hut.castShadow = true; scene.add(hut);
     // the pavement round it
     const pv = new THREE.Mesh(new THREE.PlaneGeometry(w + 5, d + 5), pave);
-    pv.rotation.x = -Math.PI / 2; pv.position.set(cx, 0.008, cz); pv.receiveShadow = true; scene.add(pv);
+    pv.rotation.x = -Math.PI / 2; pv.position.set(cx, 0.025, cz); pv.receiveShadow = true; scene.add(pv);
     addCollider(x0, x1, z0, z1, 'building');
     ROOFS.push({ minX: x0 - 0.3, maxX: x1 + 0.3, minZ: z0 - 0.3, maxZ: z1 + 0.3, height: H });
     echoes.push(box(x0, 0, z0, x1, H, z1, 1));

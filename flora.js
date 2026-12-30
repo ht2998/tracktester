@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 19;
+export const BUILD = 20;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -370,7 +370,7 @@ function palm(rand, { height = 8, simple = false } = {}) {
 
 // A bush: a few lumpy blobs close to the ground
 function shrub(rand, { size = 1.2, leaf = 0x3d6a2c, flowers = null } = {}) {
-  const b = new Builder();
+  const b = new Builder(), cardsB = new Builder(), quad = new THREE.PlaneGeometry(1, 1);
   const green = col(leaf), pink = flowers ? col(flowers) : null;
   const n = 5 + Math.floor(rand() * 3);
   const tones = [green, green.clone().lerp(col(0x9ab04a), 0.16), green.clone().multiplyScalar(0.8)];
@@ -378,19 +378,31 @@ function shrub(rand, { size = 1.2, leaf = 0x3d6a2c, flowers = null } = {}) {
     const a = rand() * Math.PI * 2, d = rand() * size * 0.55;
     const r = size * (0.3 + rand() * 0.24);
     const tone = tones[k % 3];
-    b.add(lumpyBall(rand, 0), M(Math.sin(a) * d, r * 0.7, Math.cos(a) * d, r, r * 0.75, r), (x, y, z) => {   // (simpler blobs: there are thousands)
-      if (pink && Math.sin(x * 9.1) * Math.sin(z * 8.3) * Math.sin(y * 7.7) > 0.25) return pink;   // patches of flowers
-      return shade(tone, y, 0, size * 1.1, 0.45);
-    });
+    // (a dark core, shrunk inside, so you don't see through the leaves to the ground...)
+    const bx = Math.sin(a) * d, by = r * 0.7, bz = Math.cos(a) * d;
+    b.add(lumpyBall(rand, 0), M(bx, by, bz, r * 0.8, r * 0.6, r * 0.8), (x, y) => shade(tone.clone().multiplyScalar(0.55), y, 0, size * 1.1, 0.45));
+    // (...and leaves all over it: cards of the trees' leaf picture, lying round its upper side, so it reads as
+    // a leafy bush, not a lump of green plasticine)
+    const nc = 9 + Math.floor(rand() * 4);
+    for (let c = 0; c < nc; c++) {
+      const th = rand() * Math.PI * 2, ph = rand() * 1.25;      // (from the top down to a little below the middle)
+      const ux = Math.sin(ph) * Math.cos(th), uy = Math.cos(ph), uz = Math.sin(ph) * Math.sin(th);
+      const sz = r * (0.8 + rand() * 0.5);
+      const mtx = M(bx + ux * r * 0.85, by + uy * r * 0.62, bz + uz * r * 0.85, sz, sz, sz, (rand() - 0.5) * 1.6, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
+      cardsB.add(quad, mtx, (x, y, z) => {
+        if (pink && Math.sin(x * 9.1) * Math.sin(z * 8.3) * Math.sin(y * 7.7) > 0.25) return pink;   // patches of flowers
+        return shade(tone, y, 0, size * 1.1, 0.5);
+      });
+    }
   }
-  return b.build();
+  return { core: b.build(), cards: cardsB.build(), bush: true };
 }
 
 // A clump of long grass: thin blades fanning out from the middle
 function tallGrass(rand) {
   const b = new Builder();
-  const base = col(0x8a9a4e), tip = col(0xc9c48a);
-  const blades = 22;
+  const base = col(0x4f6e2c), tip = col(0x93a85a);     // (green, a touch paler at the tips: was straw-coloured)
+  const blades = 30;
   for (let k = 0; k < blades; k++) {
     const a = rand() * Math.PI * 2, lean = 0.15 + rand() * 0.4;
     const h = 0.45 + rand() * 0.6, w = 0.022 + rand() * 0.01;
@@ -510,6 +522,7 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
     far: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.001 }),
   };
   const shrubMat = swayMaterial(uniforms, { sway: 0.02, flutter: 0.01 });
+  const shrubCards = swayMaterial(uniforms, { sway: 0.02, flutter: 0.012, side: THREE.DoubleSide, map: leafTexture(false) });
   const grassMat = swayMaterial(uniforms, { sway: 0.08, flutter: 0.03, side: THREE.DoubleSide, roughness: 0.9 });
 
   // The kinds of plant (a few shapes of each, so they don't all look alike)
@@ -551,9 +564,11 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
   for (const kind of kinds) {
     const isTree = kind.name === 'palm' || kind.name === 'tree';
     if (isTree) { crownNormals(kind.model.leaves); crownNormals(kind.model.mid); }
+    if (kind.model.bush && !kind.model.normalsDone) { crownNormals(kind.model.cards); kind.model.normalsDone = true; }
     const leafMat = kind.model.frond ? treeMats.fronds : kind.model.needles ? treeMats.needles : kind.model.height ? treeMats.cards : treeMats.leaves;
     const grown = !!kind.model.height && !forest;
     const parts = isTree ? [[kind.model.trunk, grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]
+      : kind.model.bush ? [[kind.model.core, shrubMat], [kind.model.cards, shrubCards]]
       : [[kind.model, kind.name === 'grass' ? grassMat : shrubMat]];
     // (trees by the track: in the detail bubble. Full leaves close by, a third as many bigger
     // diamond cards (palms: every other frond) in the middle distance, the blob far off, blending

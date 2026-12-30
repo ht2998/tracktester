@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 311;
+const BUILD = 312;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -543,8 +543,8 @@ const tallGrassAt = (x, z) => {
   if (!grassAt(x, z)) return false;
   const e = sepang.edgeDist(x, z);
   if (e < 1.2) return false;
-  if (nearThing(x, z, 1.4, BUILT)) return true;                       // (the foot of barriers, walls, buildings)
-  if (e < 5) return false;                                             // (the strip by the track is mown)
+  if (e < 5) return false;                                             // (the strip by the track is mown, barriers and all)
+  if (nearThing(x, z, 1.4, BUILT)) return true;                       // (the foot of walls, buildings, fences further out)
   return nearThing(x, z, 2.6, TREES) || wildPatch(x, z, 1) > 0.62;
 };
 const fernAt = (x, z) => {
@@ -553,7 +553,7 @@ const fernAt = (x, z) => {
 };
 const grassAt = SEPANG ? surfaceClear('grass') : null;
 const tallGrass = SEPANG ? new GrassField(scene, tallGrassAt, {
-  groundY: sepang.groundY, near: 7, far: Q(32, 60), density: Q(1.8, 3.2), heightK: 3.2, widthK: 1.7, tint: [1.06, 1.0, 0.82], budget: 0.6,
+  groundY: sepang.groundY, near: 7, far: Q(32, 60), density: Q(1.8, 3.2), heightK: 3.2, widthK: 1.7, tint: [0.9, 1.02, 0.8], budget: 0.6,
 }) : null;
 const ferns = SEPANG ? new GrassField(scene, fernAt, {
   groundY: sepang.groundY, near: 6, far: Q(26, 50), density: Q(1.0, 1.8), heightK: 2.0, widthK: 3.4, tex: fernTexture(), budget: 0.5,
