@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 299;
+const BUILD = 300;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1888,7 +1888,11 @@ function openSandbox() {
     // (the car's own driver, out beside it: where he stands, which way he faces, what he wears; and back in)
     driverOut: () => { const c = carModel.car; c.updateMatrixWorld(true); const at = new THREE.Vector3(1.3, 0, 0).applyMatrix4(c.matrixWorld);
       const q = c.getWorldQuaternion(new THREE.Quaternion()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-      sbDriverOut = true; driverInCar(false); return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
+      const M = doorMoves();
+      sbDriverOut = true; driverInCar(false);
+      if (M) return { at: M.seatAt, face: M.fwd, mats: driverMats, moves: M.out, pose: 'CAR_SIT_FWD' };
+      return { at, face: Math.atan2(f.x, f.z), mats: driverMats }; },
+    driverEnter: () => doorMoves()?.in || null,
     driverIn: () => { sbDriverOut = false; driverInCar(true); },
     // (where his seat is: the doors either side of it, or the one side for a car with its wheel off-centre)
     driverSeat: () => {
@@ -5389,6 +5393,51 @@ let sbDriverOut = false;     // (the sandbox has him out of the car: nothing may
 function hideOldFigure() {   // (once the new body is in his seat, the car body's own old figure of him goes for good)
   if (oldFigureGone || !f1Cockpit?.seatIn?.()) return;
   const bd = carModel.car.userData.f1?.driver; if (bd) bd.visible = false; oldFigureGone = true;
+}
+// GETTING IN AND OUT THROUGH A REAL DOOR (a road car with its own doors): his moves, as key poses where they
+// happen round the car. In: to the door's back corner, clear of its swing; his hand on the handle and pull it
+// open; into the doorway, his back to the seat; down onto it, his left hand on its far edge taking his weight;
+// round on his bottom, knees up over the sill, legs into the footwell; then his right hand to the armrest, and
+// pull it shut. Out: the same backwards: the inside handle, push it open, round with his legs out, up off the
+// seat and the door's edge, out, and push it shut behind him
+function doorMoves() {
+  const c = carModel.car, D = c.userData.f1?.door; if (!D?.real || !IS_ROAD) return null;
+  c.updateMatrixWorld(true);
+  const sx = Math.sign(f1Cockpit?.group?.position.x || -1) || -1, side = sx > 0 ? D.l : D.r, SX = Math.abs(f1Cockpit?.group?.position.x || 0.37);
+  const W = (x, z) => { const v = new THREE.Vector3(sx * x, 0, z).applyMatrix4(c.matrixWorld); return [v.x, v.z]; };
+  const q = c.getWorldQuaternion(new THREE.Quaternion()), F = (x, z) => { const v = new THREE.Vector3(sx * x, 0, z).applyQuaternion(q); return Math.atan2(v.x, v.z); };
+  const fwd = F(0, 1), out = F(1, 0), diag = F(0.75, 0.66), toDoor = F(-1, 0.25);
+  const seat = W(SX, -0.02), edge = W(SX + 0.27, 0.0), sill = W(1.02, 0.02), clear = W(1.36, -0.66), handle = W(1.28, -0.5);
+  const door = (dir) => ({ fn: () => { doorAnim = { d: side, t: dir > 0 ? 0 : 0, dir }; if (dir < 0) doorAnim.t = 0; } });
+  const at = (p) => new THREE.Vector3(p[0], 0, p[1]);
+  const moveIn = [
+    { go: clear, v: 1.3 }, { face: toDoor },
+    { pose: 'CAR_REACH', t: 0.45 },
+    door(1), { pose: 'CAR_PULL', t: 0.75 },
+    { go: sill, v: 0.9 }, { face: out },
+    { keys: [
+      { t: 0, pose: 'STAND', at: sill, face: out },
+      { t: 0.55, pose: 'CAR_LOWER', at: W(0.92, 0.01), face: out },
+      { t: 1.15, pose: 'CAR_SIT_SIDE', at: edge, face: out },
+      { t: 1.85, pose: 'CAR_LEGS_UP', at: W(SX + 0.12, -0.01), face: diag },
+      { t: 2.55, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
+    ], after: 'CAR_SIT_FWD' },
+    { pose: 'CAR_SHUT', t: 0.4 }, door(-1), { pose: 'CAR_SIT_FWD', t: 0.55 },
+  ];
+  const moveOut = [
+    { keys: [{ t: 0, pose: 'CAR_SIT_FWD', at: seat, face: fwd }, { t: 0.4, pose: 'CAR_OPEN', at: seat, face: fwd }], after: 'CAR_OPEN' },
+    door(1), { pose: 'CAR_OPEN', t: 0.6 },
+    { keys: [
+      { t: 0, pose: 'CAR_SIT_FWD', at: seat, face: fwd },
+      { t: 0.7, pose: 'CAR_LEGS_UP', at: W(SX + 0.12, -0.01), face: diag },
+      { t: 1.4, pose: 'CAR_SIT_SIDE', at: edge, face: out },
+      { t: 2.0, pose: 'CAR_RISE', at: W(0.92, 0.01), face: out },
+      { t: 2.6, pose: 'STAND', at: sill, face: out },
+    ] },
+    { go: clear, v: 1.1 }, { face: toDoor },
+    { pose: 'CAR_PUSH', t: 0.35 }, door(-1), { pose: 'CAR_PUSH', t: 0.4 }, { pose: 'STAND', t: 0.2 },
+  ];
+  return { in: moveIn, out: moveOut, seatAt: at(seat), fwd, handle };
 }
 function driverInCar(show) {
   if (sbDriverOut) show = false;

@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 47;
+export const BUILD = 48;
 
 import * as THREE from 'three';
 
@@ -98,6 +98,20 @@ export const POSES = {
   IDLE_SCRATCH: { rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
   IDLE_STRETCH: { rate: 2.5, shL: 2.9, shR: 2.9, elL: 0.2, elR: 0.2, lean: -0.1, head: -0.2 },
 };
+// GETTING INTO AND OUT OF A CAR, through its door (the door on his right: the outer hand is his right; his left
+// does the seat). Each step a pose; between them he moves at the joints' own pace, never past what a body bends
+Object.assign(POSES, {
+  CAR_REACH: { rate: 8, lean: 0.22, shR: 0.75, elR: 0.25, outR: 0.05, shL: 0.12, elL: 0.3, thR: 0.12, knR: 0.15 },        // (his hand to the handle, low, at his side)
+  CAR_PULL: { rate: 7, lean: -0.08, shR: 0.45, elR: 1.05, outR: 0.15, shL: 0.1, elL: 0.3, thL: 0.15, knL: 0.2 },          // (pulling it open, his weight back)
+  CAR_LOWER: { rate: 5, drop: 0.24, lean: 0.42, thL: 0.85, thR: 0.85, knL: 1.0, knR: 1.0, shL: -0.45, elL: 0.12, outL: 0.35, shR: 0.55, elR: 0.7, head: 0.25 },   // (back to the seat, bending, his left hand back on its far edge)
+  CAR_SIT_SIDE: { rate: 5, drop: 0.47, lean: 0.12, thL: 1.45, thR: 1.45, knL: 1.45, knR: 1.45, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.35, elR: 0.6 },          // (sat on the seat's edge, feet still outside)
+  CAR_LEGS_UP: { rate: 5, drop: 0.47, lean: -0.22, thL: 1.9, thR: 1.8, knL: 1.85, knR: 1.75, shL: -0.35, elL: 0.15, outL: 0.3, shR: 0.45, elR: 0.6, head: 0.1 },  // (leant back on that hand, knees up over the sill, turning)
+  CAR_SIT_FWD: { rate: 5, drop: 0.48, lean: -0.22, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, shR: 1.0, elL: 0.6, elR: 0.6 },   // (in: legs down the footwell, hands to the wheel)
+  CAR_SHUT: { rate: 6, drop: 0.48, lean: -0.1, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, elL: 0.6, shR: 0.55, outR: 0.95, elR: 0.5 },   // (his right hand out to the armrest, pulling it shut)
+  CAR_OPEN: { rate: 6, drop: 0.48, lean: 0.05, thL: 1.4, thR: 1.4, knL: 0.95, knR: 0.95, shL: 1.0, elL: 0.6, shR: 0.8, outR: 0.75, elR: 0.25 },   // (his right hand on the inside handle, pushing it open)
+  CAR_RISE: { rate: 5, drop: 0.22, lean: 0.58, thL: 0.95, thR: 0.95, knL: 1.05, knR: 1.05, shL: -0.3, elL: 0.15, outL: 0.3, shR: 0.95, elR: 0.35, outR: 0.35, head: 0.2 },  // (pushing himself up off the seat and the door's edge)
+  CAR_PUSH: { rate: 7, lean: 0.2, shR: 1.05, elR: 0.2, outR: 0.05, shL: 0.15, elL: 0.3, thR: 0.25, knR: 0.3 },             // (pushing the door shut from outside)
+});
 // SAT IN A STAND: on the seat, feet down on the step below, hands in the lap; and what people do sitting there
 Object.assign(POSES, {
   SEAT: { rate: 6, drop: 0.5, lean: 0.08, thL: 1.5, thR: 1.45, knL: 1.5, knR: 1.45, shL: 0.35, shR: 0.3, elL: 0.9, elR: 0.85, outL: -0.1, outR: -0.1 },
@@ -633,7 +647,8 @@ export class Person {
         const a0 = f0.at || a.from, a1 = f1.at || a0;
         this.x = a0[0] + (a1[0] - a0[0]) * e; this.z = a0[1] + (a1[1] - a0[1]) * e;
         lift = (f0.lift || 0) + ((f1.lift || 0) - (f0.lift || 0)) * e;
-        if (a.face2 != null) this.face = a.face2; else if (f1.at && (Math.abs(a1[0] - a0[0]) + Math.abs(a1[1] - a0[1]) > 0.05) && !f1.keepFace) { let df = Math.atan2(a1[0] - a0[0], a1[1] - a0[1]) - this.face; df = Math.atan2(Math.sin(df), Math.cos(df)); this.face += df * Math.min(1, dt * 8); }
+        if (f0.face != null && f1.face != null) { let df = f1.face - f0.face; df = Math.atan2(Math.sin(df), Math.cos(df)); this.face = f0.face + df * e; }   // (turning as he goes: on a seat, round on his bottom)
+        else if (a.face2 != null) this.face = a.face2; else if (f1.at && (Math.abs(a1[0] - a0[0]) + Math.abs(a1[1] - a0[1]) > 0.05) && !f1.keepFace) { let df = Math.atan2(a1[0] - a0[0], a1[1] - a0[1]) - this.face; df = Math.atan2(Math.sin(df), Math.cos(df)); this.face += df * Math.min(1, dt * 8); }
         this.keyed = true;
         if (a.k >= total) { this.queue.shift(); this.want = a.after || 'STAND'; this.keyed = false; continue; }
         break;

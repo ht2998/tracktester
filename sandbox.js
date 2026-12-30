@@ -17,7 +17,7 @@ import { firstPerson, eyes } from './humans.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 30;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -629,9 +629,15 @@ export class Sandbox {
     this.ctx.driverIn?.(); this.driverText();
   }
   // get in and drive: back in the seat, and the sandbox put away so you're driving again
-  driveAway() { if (this.me) this.leave(); this.driverBack(); this.close(); }
+  driveAway() {
+    // (a car with real doors: he opens his, sits in and swings his legs in, and shuts it, then he's driving)
+    const p = this.me, moves = p && p === this.driver && !p.scripted ? this.ctx.driverEnter?.(p) : null;
+    if (moves) { p.scripted = true; this.driveBtn.style.display = 'none'; p.queue.length = 0; p.queue.push(...moves, { fn: () => { p.scripted = false; this.leave(); this.driverBack(); this.close(); } }); return; }
+    if (p?.scripted) return;
+    if (this.me) this.leave(); this.driverBack(); this.close();
+  }
   driveCheck() {
-    const d = this.driver, show = !!d && this.me === d && !d.rag && !this.jump.state;
+    const d = this.driver, show = !!d && this.me === d && !d.rag && !this.jump.state && !d.scripted;
     let near = false;
     if (show) { const s = this.ctx.driverSeat?.(); if (s) for (const side of s.sides) { const dx = d.x - (s.door[side][0]), dz = d.z - (s.door[side][1]); if (dx * dx + dz * dz < 1.4 * 1.4) near = true; } }
     this.canDrive = near;
@@ -648,6 +654,8 @@ export class Sandbox {
     const p = this.spawn(out.mats, out.at); if (!p) return;
     p.place(out.at.x, out.at.z, out.face); if (p.home) p.home.face = out.face; p.isDriver = true; this.driver = p;
     this.become(p); this.driverText();
+    // (a car with real doors: he gets out through his, from his seat, before he's yours)
+    if (out.moves) { p.scripted = true; p.want = out.pose || 'STAND'; p.queue.push(...out.moves, { fn: () => { p.scripted = false; this.markHome(p); } }); }
   }
   toggleDriverSex() {
     const now = this.ctx.driverSex?.() === 'f' ? 'm' : 'f';
@@ -716,6 +724,7 @@ export class Sandbox {
   }
   driveMe(dt) {
     const p = this.me, k = this.keys;
+    if (p.scripted) return;      // (getting in or out of the car: his moves are his own till he's done)
     if (p.rag) { p.queue.length = 0; this.jump.y = 0; this.jump.v = 0; this.jump.state = null; return; }       // (knocked down: nothing to do till he's up)
     // jumping: no walking; carried along by the run-up, posed for each part of it
     const j = this.jump;
@@ -755,6 +764,7 @@ export class Sandbox {
   // after his update: the jump on top of where his feet are
   afterMe(dt) {
     const p = this.me, j = this.jump;
+    if (p.scripted) { this.lastSup = null; return; }    // (in the car's doorway: not pushed out of it)
     if (p.rag) { this.lastSup = null; return; }
     // SOLID THINGS: nothing taller than you can step is walked through; it pushes you back out. Low things
     // (a car, the Armco, tyres) you can jump up onto and stand on; a fence or a tree you climb by walking into it
