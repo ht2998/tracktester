@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 60;
+export const BUILD = 61;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -463,6 +463,9 @@ function decalTex() {
 // the face's measures, from where the eyes sit: their height, how far apart, the front, how far down the mouth is
 const ACC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 function accPiece(S, skel, items) {
+  // (only pieces that really have a shape: one still loading, or replaced by an empty one, is left out rather than
+  // stopping the game)
+  items = items.filter(([m]) => m?.geometry?.attributes?.position?.count > 0);
   let nv = 0, ni = 0;
   for (const [m] of items) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni);
