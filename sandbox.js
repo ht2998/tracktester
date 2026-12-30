@@ -19,7 +19,7 @@ import { stairsAt } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 41;
+export const BUILD = 42;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -238,7 +238,7 @@ export class Sandbox {
     this.duckBtn = pb('Crouch', (b) => { this.crouch = !this.crouch; if (this.crouch) this.runOn = false; lit(b, this.crouch); lit(this.runBtn, this.runOn); });
     this.viewBtn = pb('1st', (b) => { this.view = this.view === 1 ? 3 : 1; b.textContent = this.view === 1 ? '3rd' : '1st'; });
     const jump = pb('Jump', () => this.press('Space', true), true); jump.style.gridRow = 'span 2';
-    for (const b of [this.viewBtn, jump, this.duckBtn]) this.pad.appendChild(b);   // (no Run: push the stick all the way to run)
+    for (const b of [this.viewBtn, jump, this.duckBtn, this.poseBtn]) this.pad.appendChild(b);   // (no Run: push the stick all the way to run)
     this.padLit = () => { lit(this.runBtn, this.runOn); lit(this.duckBtn, this.crouch); this.viewBtn.textContent = this.view === 1 ? '3rd' : '1st'; };
     document.body.appendChild(this.pad);
     for (const el of [this.joyL.base, this.joyR.base]) el.dataset.sb = '1';
