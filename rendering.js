@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 312;
+const BUILD = 313;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -408,11 +408,12 @@ if (sepang) {
         // in uneven patches (the blades themselves untouched)
         { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
           float sN = 0.5 + 0.5 * sin(vMapUv.x * 0.41 + sin(vMapUv.y * 0.37) * 1.7) * sin(vMapUv.y * 0.53 + sin(vMapUv.x * 0.29) * 1.3);
-          vec3 soil = vec3(0.27, 0.22, 0.14) * (0.7 + 0.9 * l);
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.72, soil, 0.35 + 0.3 * smoothstep(0.35, 0.8, sN)); }
+          // (a dark, mossy green-brown: the bare tan it was made the gaps between tufts look like dry straw)
+          vec3 soil = vec3(0.15, 0.17, 0.08) * (0.7 + 0.9 * l);
+          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.66, 0.74, 0.6), soil, 0.25 + 0.25 * smoothstep(0.35, 0.8, sN)); }
       #endif`);
   };
-  ground.material.customProgramCacheKey = () => 'tt-ground-3';
+  ground.material.customProgramCacheKey = () => 'tt-ground-4';
   ground.position.y = sepang.groundY + sepang.terrain.base - 0.06;   // the open plain beyond: below the lowest point, so it's never above the ground
   // the rolling grass round the circuit (the same texture, lined up)
   const hills = new THREE.Mesh(sepang.terrain.geometry(sepang.groundY, 3000), ground.material);
