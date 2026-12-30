@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 61;
+export const BUILD = 62;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1335,11 +1335,11 @@ export function seatedDriver(parent, mask) {
     if (out.mesh) return true;
     const s = DRIVER_SEX, S = SH[s]; if (!S) return false;
     const look = outfit({ sex: s }, { look: 'driver' });
-    const bones = S.D.bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; parent.add(b); return b; });
+    const bones = S.D.bones.map((_, k) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.userData.seatBone = k; parent.add(b); return b; });   // (numbered: a copy of the car, as the garage's, puts his body on its own copies)
     const skel = new THREE.Skeleton(bones, S.inv.map((m) => m.clone()));
     const mesh = new THREE.SkinnedMesh(S.lods[0], bodyMaterial(s, 1, look));     // (the near shape, drawn as clothed all over)
     mesh.material.userData.u.uShoes.value = 0; mesh.material.userData.u.uNoHands.value = 1;
-    mesh.bind(skel, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.bind(skel, new THREE.Matrix4()); mesh.userData.seatBody = true; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
     if (mask != null) mesh.layers.mask = mask;
     if (out.wasVisible !== undefined) mesh.visible = out.wasVisible;
     parent.add(mesh);

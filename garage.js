@@ -7,7 +7,7 @@
 // has several cars dropping down again. Pick one and it fires up: a
 // couple of big revs, then it settles to idle.
 // =====================================================================
-export const BUILD = 70;
+export const BUILD = 71;
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -388,7 +388,12 @@ export class Garage {
     m.visible = true;
     m.traverse((o) => { if (o.isLight) o.visible = false; });
     // (its own paint, so turning it clear here leaves the car you drive alone)
-    m.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((x) => x.clone()) : o.material.clone(); });
+    // (people's own drawn-in-the-shader materials left shared: a copy of one loses its shader, and they're never made clear)
+    m.traverse((o) => { if (o.isMesh && !(o.material?.userData?.u)) o.material = Array.isArray(o.material) ? o.material.map((x) => x.clone()) : o.material.clone(); });
+    // (the driver's own body, as he sits in the car: put on the copy's own bones, so he's sat in the seat here too, and not
+    // drawn back where the car you drive is)
+    m.traverse((o) => { if (!o.isSkinnedMesh || !o.userData.seatBody) return; const bones = []; o.parent.traverse((b) => { if (b.isBone && b.userData.seatBone != null) bones[b.userData.seatBone] = b; });
+      if (bones.length === o.skeleton.bones.length) o.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map((x) => x.clone())), o.bindMatrix.clone()); });
     // (his skinned overalls: the copy's suit put on the copy's own bones, so he sits in it here as in the car)
     m.traverse((o) => { if (!o.isSkinnedMesh || !o.userData.suit) return; const bones = []; o.parent.traverse((b) => { if (b.isBone && b.userData.suitBone != null) bones[b.userData.suitBone] = b; });
       if (bones.length) o.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); });
