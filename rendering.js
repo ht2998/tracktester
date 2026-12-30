@@ -81,7 +81,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 294;
+const BUILD = 295;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1493,7 +1493,7 @@ function aimPoint() {
 let heavyPhys = null;
 let heavyMode = false;
 let teleportGrace = 0;     // (just moved by the game, not driven: no crash counts for a moment)
-const _whipN = new THREE.Vector3(), _whipN0 = new THREE.Vector3(), _whipH = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipQb = new THREE.Quaternion(), _whipE = new THREE.Euler();
+const _whipN = new THREE.Vector3(), _whipN0 = new THREE.Vector3(), _whipNk = new THREE.Vector3(), _whipC = new THREE.Vector3(), _whipD = new THREE.Vector3(), _whipH = new THREE.Vector3(), _whipQ = new THREE.Quaternion(), _whipQb = new THREE.Quaternion(), _whipE = new THREE.Euler();
 let driverOut = null, driverDead = false, burnStill = 0, bigHit = 0, bigHitT = 0;   // (the driver: out of the car, or killed in it: see THE DRIVER GETS OUT)
 let typedKeys = '';
 const toast = document.createElement('div');
@@ -6828,6 +6828,11 @@ renderer.setAnimationLoop(() => {
       _whipQb.setFromEuler(_whipE.set(W.body.p, 0, W.body.r)); N.sub(Hc).applyQuaternion(_whipQb).add(Hc);
       _whipQ.setFromEuler(_whipE.set(W.p - W.body.p, 0, W.r - W.body.r)).premultiply(_whipQb);
       const N0 = _whipN0.set(g.x, g.y + 0.6, g.z + 0.05);
+      // (ON HIS NECK: the helmet's own neck point put on his body's real neck, wherever the seat puts him, so it
+      // never floats behind him into the headrest; the shell's middle 11 cm over the neck and 6.5 cm forward)
+      if (f1Cockpit.neckAt?.(_whipNk)) { const h0 = F.helmet[0], bb = h0.geometry.boundingBox || (h0.geometry.computeBoundingBox(), h0.geometry.boundingBox);
+        const c0 = bb.getCenter(_whipC).multiply(h0.scale).add(F.helmSize?.at[0] || W.base[0]);
+        N.copy(_whipNk).add(_whipD.set(0, 0.11, 0.066)).sub(c0).add(N0); }
       F.helmet.forEach((h, k) => { h.quaternion.copy(_whipQ); h.position.copy(F.helmSize?.at[k] || W.base[k]).sub(N0).applyQuaternion(_whipQ).add(N); }); }
     // (the camera pod the T-cam looks out of: not in its own picture)
     F.tcamPod ??= carModel.car.getObjectByName('tcamPod') || false;
