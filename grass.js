@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 31;
+export const BUILD = 32;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -398,7 +398,8 @@ const MASK_RES = 1;          // metres per dot: where grass grows, the ground's 
 const FINE_RES = 0.5;        // ...and close to the camera, where you can see the edge
 const FINE_REACH = 40;       // (m each way from the camera)
 const CRUSH_RES = 0.25;      // metres per dot: where tyres have run
-const CRUSH_REACH = 45;      // metres round the camera where run-over grass shows as run over
+const CRUSH_REACH = 1e9;     // metres round the camera where run-over grass shows as run over (all of it, out to the furthest grass: it was
+                             // 45 m, so run-over patches further off grew back until you came near again)
 
 // The card a tuft is drawn on: x across (-0.5 to 0.5), y up (0 to 1). With
 // two segments it has a joint halfway up (so it can bend), with one it's flat.
