@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 265;
+export const BUILD = 266;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -3155,7 +3155,14 @@ function realDoors(car, D, M) {
     if (!L.length && !R.length) return;
     g.setIndex(keep);
     for (const [list, side] of [[L, out.l], [R, out.r]]) { if (!list.length) continue;
-      const dg = new THREE.BufferGeometry(); for (const n in g.attributes) dg.setAttribute(n, g.attributes[n]); dg.setIndex(list);
+      // (its own copy of just its corners: sharing the body's, a dent's re-shading of the body (which no longer has
+      // these triangles) zeroed their normals, and the door went black)
+      const map = new Map(), from = []; const li = list.map((v) => { let k = map.get(v); if (k === undefined) { k = from.length; map.set(v, k); from.push(v); } return k; });
+      const dg = new THREE.BufferGeometry();
+      for (const n in g.attributes) { const A = g.attributes[n], w = A.itemSize, src = A.array, arr = new src.constructor(from.length * w);
+        for (let i = 0; i < from.length; i++) for (let c = 0; c < w; c++) arr[i * w + c] = src[from[i] * w + c];
+        dg.setAttribute(n, new THREE.BufferAttribute(arr, w, A.normalized)); }
+      dg.setIndex(li);
       const m = new THREE.Mesh(dg, mat); m.castShadow = kind !== 'glass'; m.receiveShadow = true; if (kind === 'glass') m.renderOrder = 2; m.userData.door = side.s; side.inner.add(m); onMesh?.(m); }
   };
   return out;
