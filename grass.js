@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 35;
+export const BUILD = 36;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -53,6 +53,7 @@ export function fernTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false;   // (the cards take the picture's root from its top row, as the grass photo has it: drawn root at the bottom, the ferns stood on their heads)
   return t;
 }
 
