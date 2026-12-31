@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 38;
+export const BUILD = 39;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -630,7 +630,11 @@ function buildArmco(scene, runs) {
   geo.setIndex(index);
   const galv = typeof document !== 'undefined' ? new THREE.TextureLoader().load('armco.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : null;
   if (galv) galv.wrapS = galv.wrapT = THREE.RepeatWrapping;
-  const steel = new THREE.MeshStandardMaterial({ color: galv ? 0xe4e8ec : 0xb9c0c6, map: galv, roughness: 0.4, metalness: 0.75, side: THREE.DoubleSide });
+  // (and the zinc's own sheen: little crystals each catching the light a bit differently, broad weathered patches and
+  // streaks where the rain runs down it, made here as a roughness map (no galvanised texture to be had))
+  const galvR = galv ? new THREE.TextureLoader().load('galvrough.jpg') : null;
+  if (galvR) galvR.wrapS = galvR.wrapT = THREE.RepeatWrapping;
+  const steel = new THREE.MeshStandardMaterial({ color: galv ? 0xe4e8ec : 0xb9c0c6, map: galv, roughness: galvR ? 1 : 0.4, roughnessMap: galvR, metalness: 0.8, side: THREE.DoubleSide });
   const railMesh = new THREE.Mesh(geo, steel);
   railMesh.castShadow = railMesh.receiveShadow = true;
   railMesh.frustumCulled = false;
