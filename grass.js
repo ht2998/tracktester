@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 34;
+export const BUILD = 35;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -571,6 +571,8 @@ function fieldMaterial(shared, ring, tex = BLADE_TEX) {
   return mat;
 }
 
+// (always the ground's own height, never a bridge's deck: asked without a height, it gave the deck whenever the car
+// was up on the bridge, and the grass under the bridge grew up there on top of it)
 // A picture of where grass grows and how high the ground is, following the camera: res metres
 // per dot, reaching `reach` m each way. Dots it newly covers are cleared, then filled in a few at
 // a time, nearest first, within a time limit each frame.
@@ -600,7 +602,7 @@ class GrassMap {
       const f = this.fillOrder;
       for (let k = 0; k < f.length; k += 2) {
         const i = nx + f[k], j = nz + f[k + 1]; this.queue.push(i, j);
-        if (this.quick) { const wx = i * this.res, wz = j * this.res; if (this.quick(wx, wz)) { const o = (this.wrap(j) * n + this.wrap(i)) * 2; d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz); } }
+        if (this.quick) { const wx = i * this.res, wz = j * this.res; if (this.quick(wx, wz)) { const o = (this.wrap(j) * n + this.wrap(i)) * 2; d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz, -1e9); } }
       }
     } else {
       const q = this.queue;
@@ -611,7 +613,7 @@ class GrassMap {
           // it), on its ground; the careful look, right up to the edges, follows a moment later. It used to wait
           // bare for that, and at speed the grass ahead was bare ground)
           const o = (this.wrap(j) * n + this.wrap(i)) * 2, wx = i * this.res, wz = j * this.res;
-          if (this.quick && this.quick(wx, wz)) { d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz); } else d[o] = 0;
+          if (this.quick && this.quick(wx, wz)) { d[o] = 1; d[o + 1] = this.groundY + groundAt(wx, wz, -1e9); } else d[o] = 0;
           q.push(i, j); }
       }
     }
@@ -629,7 +631,7 @@ class GrassMap {
       if (i < ax || i >= ax + n || j < az || j >= az + n) continue;    // (slid out of the window again)
       const wx = i * this.res, wz = j * this.res, o = (this.wrap(j) * n + this.wrap(i)) * 2;
       d[o] = this.isGrass(wx, wz) ? 1 : 0;
-      d[o + 1] = this.groundY + groundAt(wx, wz);
+      d[o + 1] = this.groundY + groundAt(wx, wz, -1e9);
       if ((k & 127) === 0 && performance.now() > until) break;
     }
     this.qHead = k;
@@ -847,7 +849,7 @@ export class StoneField {
         if (!isGravel(x, z)) return null;
         const r = 0.012 + a * b * 0.035;
         q.setFromEuler(e.set(c * 6, d * 6, f * 6));
-        tm.compose(p.set(x, groundY + groundAt(x, z) + r * 0.25, z), q,
+        tm.compose(p.set(x, groundY + groundAt(x, z, -1e9) + r * 0.25, z), q,
           sc.set(r * (0.8 + g * 0.5), r * (0.5 + h * 0.3), r * (0.8 + k * 0.5)));
         return { kind: 0, matrix: tm, colour: tc.set(shades[Math.floor(a * 997) % shades.length]) };
       },

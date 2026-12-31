@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 26;
+export const BUILD = 27;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -645,7 +645,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
     const bubble = grown && kind.model.mid && kind.model.simple;
     if (bubble) {
       const leafMatB = kind.model.frond ? bubbleMats.fronds : kind.model.needles ? bubbleMats.needles : bubbleMats.cards;
-      const n = Math.max(1, kind.count), NEAR = 45, FAR = 200;
+      const n = Math.max(1, kind.count), NEAR = 45, FAR = 150;
       parts.length = 0;
       parts.push(
         [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
@@ -665,7 +665,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
       const n = Math.max(1, kind.count);
       if (isTree && forest) {
         const leafMatF = parts[1][1], imp = renderer ? impostorFor(renderer, kind.model, leafMatF, treeMats.trunk, isMobile) : null;
-        const FLAT = imp ? 170 : 6000;       // (3D out to here, flat beyond, blending between the two)
+        const FLAT = imp ? 150 : 6000;       // (3D out to here, flat beyond, blending between the two)
         parts.length = 0;
         parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: Math.min(350, FLAT), shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
           [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: FLAT }], { cell: 60, behind: 90 })]);
