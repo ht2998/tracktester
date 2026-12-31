@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 343;
+const BUILD = 344;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -783,49 +783,65 @@ const flora = (() => {
     // line of tree crowns along its top and going dark to its foot, so past the real trees the woods seem to go on
     // and on. Gaps where the woods open up, at buildings and stands, and wherever it would cross other track. One draw
     function treeline() {
-      // (two layers: a nearer one in deep green, a further, taller one paler and hazier, so it reads as woods going
-      // back into the distance rather than one dark fence; both unbroken except where something's in the way)
-      const paint = (seed, top, mid, foot) => {
-        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d');
-        let sd = seed; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-        const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, top); grd.addColorStop(0.55, mid); grd.addColorStop(1, foot);
-        g.fillStyle = grd; g.fillRect(0, 62, 512, 66);
-        for (let k = 0; k < 80; k++) { const x = rnd() * 512, r = 9 + rnd() * 20, y = 30 + rnd() * 38; for (const ox of [-512, 0, 512]) { g.beginPath(); g.arc(x + ox, y, r, 0, Math.PI * 2); g.fill(); } }
-        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; return tex;
+      // (rows of tree pictures, the same pictures the far trees use, standing close together in four rows going back,
+      // each row a little darker, with a dark film just behind each row so no bright sky or grass shows between the
+      // trunks: deep woods, going back into the haze)
+      const imps = wall.impostors || []; if (!imps.length) return;
+      const L = sepang.line, step = Math.max(1, Math.round(L.length / (sepang.lengthM / 6)));
+      const ROWS = [0, 6, 12, 18];
+      // where a row runs, each side of the track: a line of points, broken where something's in the way
+      const rowLine = (side, back) => {
+        const runs = []; let run = [];
+        for (let i = 0; i < L.length; i += step) {
+          const p = L[i]; let pt = null;
+          for (let o = 8; o < 200; o += 2) {
+            const x = p.x + p.lx * o * side, z = p.z + p.lz * o * side;
+            const e = sepang.edgeDist(x, z); if (e < 0) break;
+            if (e >= 34 + 22 * wallNoise(x, z, 1) + 14 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z]; break; }
+          }
+          if (pt && run.length && Math.hypot(pt[0] - run[run.length - 1][0], pt[1] - run[run.length - 1][1]) > 40) { runs.push(run); run = []; }
+          if (pt) run.push(pt); else if (run.length) { runs.push(run); run = []; }
+        }
+        if (run.length) runs.push(run);
+        return runs;
       };
-      const layer = (tex, back, hk, shade) => {
-        const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: shade });
-        const pos = [], uv = [], idx = [];
-        const L = sepang.line, step = Math.max(1, Math.round(L.length / (sepang.lengthM / 6)));
-        for (const side of [1, -1]) {
-          let prev = null, u = 0;
-          for (let i = 0; i < L.length; i += step) {
-            const p = L[i];
-            let pt = null;
-            for (let o = 8; o < 200; o += 2) {
-              const x = p.x + p.lx * o * side, z = p.z + p.lz * o * side;
-              const e = sepang.edgeDist(x, z); if (e < 0) break;          // (ran into track: none here)
-              const want = 34 + 22 * wallNoise(x, z, 1) + 16 + back;        // (behind the woods' edge, whether it's open there or not)
-              if (e >= want) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z, (13 + 8 * wallNoise(x + 77, z, 2)) * hk]; break; }
+      let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const cards = imps.map(() => []), film = { pos: [], uv: [], idx: [] };
+      for (const side of [1, -1]) ROWS.forEach((back, r) => {
+        const shade = 0.92 - r * 0.13;
+        for (const run of rowLine(side, back)) {
+          for (let k = 1; k < run.length; k++) {
+            const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az);
+            // the trees: one every 4 m or so, a little either side of the line
+            for (let t = rnd() * 4; t < d; t += 3 + rnd() * 2.5) {
+              const f = t / d, nx = -(bz - az) / d, nz = (bx - ax) / d, j = (rnd() - 0.5) * 3;
+              cards[Math.floor(rnd() * imps.length)].push([ax + (bx - ax) * f + nx * j, az + (bz - az) * f + nz * j, 0.85 + rnd() * 0.5, rnd() * 6.283, shade * (0.9 + rnd() * 0.15)]);
             }
-            if (pt && prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) < 40) {
-              const n = pos.length / 3, d = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]);
-              const ya = groundAt(prev[0], prev[1], -1e9) - 2, yb = groundAt(pt[0], pt[1], -1e9) - 2;
-              pos.push(prev[0], ya, prev[1], pt[0], yb, pt[1], pt[0], yb + 2 + pt[2], pt[1], prev[0], ya + 2 + prev[2], prev[1]);
-              uv.push(u / 34, 0, (u + d) / 34, 0, (u + d) / 34, 1, u / 34, 1); u += d;
-              idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-            }
-            if (pt) prev = pt;
+            // the film just behind the row: dark, solid at the foot, fading out up into the crowns
+            const off = 2.5, n = film.pos.length / 3, nx = -(bz - az) / d * side, nz = (bx - ax) / d * side;
+            const px = ax - nx * off, pz = az - nz * off, qx = bx - nx * off, qz = bz - nz * off;
+            const ya = groundAt(px, pz, -1e9) - 1, yb = groundAt(qx, qz, -1e9) - 1, H = 10;
+            film.pos.push(px, ya, pz, qx, yb, qz, qx, yb + H, qz, px, ya + H, pz);
+            film.uv.push(0, 0, 1, 0, 1, 1, 0, 1); film.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
           }
         }
-        if (!idx.length) return;
+      });
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+      imps.forEach((imp, k) => {
+        const list = cards[k]; if (!list.length) return;
+        const mesh = new THREE.InstancedMesh(imp.geo, imp.mat, list.length);
+        list.forEach(([x, z, s, yaw, sh], i) => { q.setFromAxisAngle(up, yaw); m4.compose(v.set(x, groundAt(x, z, -1e9), z), q, sc.set(s, s, s)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setScalar(sh)); });
+        mesh.frustumCulled = false; mesh.userData.noLift = true; scene.add(mesh);
+      });
+      if (film.idx.length) {
+        const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const g = cv.getContext('2d');
+        const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+        g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));   // (lit from above like the ground, every piece alike: no stripes where the strip bends)
-        const mesh = new THREE.Mesh(geo, mat); mesh.userData.noLift = true; scene.add(mesh);
-      };
-      layer(paint(11, '#557a40', '#3d5c2e', '#26391d'), 0, 1, 0xffffff);
-      layer(paint(23, '#7d9a6a', '#647f55', '#4c6440'), 30, 1.45, 0xdfe8d8);
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(film.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(film.uv, 2)); geo.setIndex(film.idx);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x101a0d, alphaMap: new THREE.CanvasTexture(cv), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        const mesh = new THREE.Mesh(geo, mat); mesh.userData.noLift = true; mesh.renderOrder = -1; scene.add(mesh);
+      }
     }
     // saplings and bushes along the woods' edge, so the trees step down to the grass instead of
     // standing in a wall of trunks
