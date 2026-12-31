@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 39;
+export const BUILD = 40;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -733,16 +733,25 @@ function buildArmco(scene, runs) {
   // points (so dents still work the same): only the pieces in view and near enough are drawn, and only the
   // nearest cast shadows
   {
-    const CH = 480, _v = new THREE.Vector3();
+    // (and pieces are gathered by area, every run of rail in a 250 m square drawn together: one draw per square
+    // instead of one per run per 120 m, about 120 draws at a busy corner down to a few dozen)
+    const CH = 120, CELL = 250, cells = new Map();
     for (const r of list) for (let a = 0; a < r.n - 1; a += CH) {
-      const b = Math.min(r.n - 1, a + CH), idx = [];
+      const b = Math.min(r.n - 1, a + CH);
+      const sm = r.s[Math.floor((a + b) / 2)], cx = r.ax + r.u.x * sm, cz = r.az + r.u.z * sm;
+      const key = Math.floor(cx / CELL) + ',' + Math.floor(cz / CELL);
+      let c = cells.get(key); if (!c) cells.set(key, c = { idx: [], x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y: 0, n: 0 });
       RAILS.forEach((_, k) => { const base = r.v0 + k * r.n * P;
-        for (let i = a; i < b; i++) for (let j = 0; j < P - 1; j++) { const p = base + i * P + j, q2 = p + P; idx.push(p, q2, p + 1, p + 1, q2, q2 + 1); } });
+        for (let i = a; i < b; i++) for (let j = 0; j < P - 1; j++) { const p = base + i * P + j, q2 = p + P; c.idx.push(p, q2, p + 1, p + 1, q2, q2 + 1); } });
+      for (const sv of [r.s[a], r.s[b]]) { const x = r.ax + r.u.x * sv, z = r.az + r.u.z * sv; c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.z0 = Math.min(c.z0, z); c.z1 = Math.max(c.z1, z); }
+      c.y += groundAt(cx, cz) + 0.7; c.n++;
+    }
+    for (const c of cells.values()) {
       const g = new THREE.BufferGeometry();
       for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]);
-      g.setIndex(idx);
-      const sm = r.s[Math.floor((a + b) / 2)], cx = r.ax + r.u.x * sm, cz = r.az + r.u.z * sm;
-      g.boundingSphere = new THREE.Sphere(_v.set(cx, groundAt(cx, cz) + 0.7, cz).clone(), (r.s[b] - r.s[a]) / 2 + 2);
+      g.setIndex(c.idx);
+      const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, c.y / c.n, cz), Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 8);
       const m = new THREE.Mesh(g, steel); m.receiveShadow = true; m.castShadow = true;
       scene.add(m); cullable(m, 320, 70);
     }

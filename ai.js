@@ -23,7 +23,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 21;
+export const BUILD = 22;
 
 import * as THREE from 'three';
 import { CarPhysics, CATERHAM } from './physics.js';
@@ -370,6 +370,11 @@ export class AIField {
     const driver = this.makeDriver(k);
     const model = this.isF1 ? buildAIF1(driver, this.spec.body || 'f1') : buildAICar(driver);
     this.scene.add(model.car);
+    // (its small bits: bolts, links, mirrors, badges; a few pixels or less once it's 90 m off, so not drawn there)
+    model.small = []; { const sp = new THREE.Sphere();
+      model.car.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere);
+        if (sp.radius * o.scale.x < 0.16) model.small.push(o); }); }
+    model.smallHidden = false;
     const physics = new CarPhysics(this.spec);
     physics.setTransmission('auto');
     physics.isAI = true;                                    // (no slow engine wear for the computer drivers)
@@ -857,6 +862,8 @@ export class AIField {
     const show = c.dist < SKY.hide;
     M.car.visible = show;
     if (!show) return;
+    const far = M.smallHidden ? c.dist > 80 : c.dist > 90;
+    if (far !== M.smallHidden && M.small) { M.smallHidden = far; for (const o of M.small) { if (far) { o.userData.aiWas = o.visible; o.visible = false; } else o.visible = o.userData.aiWas ?? true; } }
     const G = P.ground;
     if (c.full && P.air) {
       M.car.position.set(P.pose.x, P.pose.y, P.pose.z);

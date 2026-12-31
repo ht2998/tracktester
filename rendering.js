@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 365;
+const BUILD = 366;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5726,7 +5726,7 @@ function explodeCar() {
   shake = Math.max(shake, 0.6);
   engineSound.playExplosion(camera.position.distanceTo(at));
   aiField?.blast?.(at, 6);
-  showToast('THE CAR\'S GONE UP');
+  showToast(driverOut || sbDriverOut ? 'THE CAR WENT UP AND NO LONGER WORKS' : 'THE CAR\'S GONE UP');   // (out of it: no grey screen, no FATAL)
   // in a race: out of it, and the session's stopped
   if (aiField?.race && aiField.race.phase === 'racing') { aiField.player.dnf = true; raceControl?.bigIncident?.('fire', at); }
 }
@@ -5974,7 +5974,7 @@ function updateDriverEscape(dt) {
   burnStill = still && !inPit && !driverOut ? burnStill + dt : 0;
   const broken = physics.engineDead || physics.tyres.some((t) => t.detached) || physics.wrecked;
   // (his cell crushed past saving, or the car blown up with him still in it: he doesn't come out of that)
-  if (!driverOut && (cellDamage >= 1.6 || exploded)) { driverKilled(); return; }
+  if (!driverOut && !sbDriverOut && (cellDamage >= 1.6 || exploded)) { driverKilled(); return; }
   // (crushed in round him: trapped, waiting for the rescue to cut him out, a good while)
   if (!driverOut && cellDamage >= 1) { trappedT = still ? trappedT + dt : 0; if (trappedT < 25) return; }
   let how = null;
@@ -6641,7 +6641,7 @@ function updateDeath(dt) {
   if (deathT > 1.2 && deathBox.style.opacity !== '1') deathBox.style.opacity = '1';
 }
 function driverKilled() {
-  if (driverDead || driverOut) return;
+  if (driverDead || driverOut || sbDriverOut) return;   // (out of it when it went up: he's fine, see explodeCar)
   driverDead = true;
   if (cameraMode === 'cockpit' || cameraMode === 'bonnet') { cameraMode = 'chase'; applyCamera(); }
   setDeathScreen(true);
