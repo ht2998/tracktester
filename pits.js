@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 59;
+export const BUILD = 61;
 
 import * as THREE from 'three';
 
@@ -685,7 +685,7 @@ export class Person {
       for (let it = 0; it < 8; it++) {
         for (const [a, b, L, k] of r.links) this.ragLink(P, a, b, L, k, false);
         for (const [a, b, L] of r.least) this.ragLink(P, a, b, L, 1, true);
-        for (const [a, b, L] of r.apart || []) this.ragLink(P, a, b, L, 0.8, true);
+        for (const [a, b, L] of r.apart || []) this.ragLink(P, a, b, L, 0.4, true);   // (gently: firm pushes fought the bones and limits, and a flung body twitched as if hit again)
         this.ragLimits(P);
         for (let i = 0; i < n; i++) {
           const k = i * 3, gy = groundAt(P[k], P[k + 2]) + (i === 6 ? 0.11 : i >= 11 ? 0.05 : 0.07);
@@ -779,7 +779,7 @@ export class Person {
       let ax = sub(lat, th.map((c) => c * dot(lat, th))); ax = norm(ax);
       const sh = sub(A, K), off = dot(sh, ax), L = Math.hypot(sh[0], sh[1], sh[2]);
       if (Math.abs(off) < 1e-4) continue;
-      const nd = norm([sh[0] - ax[0] * off * 0.6, sh[1] - ax[1] * off * 0.6, sh[2] - ax[2] * off * 0.6]);
+      const nd = norm([sh[0] - ax[0] * off * 0.25, sh[1] - ax[1] * off * 0.25, sh[2] - ax[2] * off * 0.25]);
       put(a, [K[0] + nd[0] * L, K[1] + nd[1] * L, K[2] + nd[2] * L]);
     }
     // the shoulders: an arm swings up overhead, but no more than ~50 degrees behind him
@@ -976,7 +976,7 @@ export class Person {
     const p = this.p, carrying = this.held.length > 0;
     if (!speed) { this.panic = false; this.stagger = false; }
     const runLean = (this.panic ? 0.2 : 0.16) * rk + (this.stagger ? 0.25 : 0) * (1 - rk);
-    this.hips.position.y = 0.95 - p.drop * (1 - this.moving) + Math.abs(Math.cos(this.phase)) * (0.025 + 0.025 * rk) * this.moving;
+    this.hips.position.y = 0.95 - p.drop * (1 - this.moving) + Math.abs(Math.cos(this.phase)) * (0.025 + 0.025 * rk) * this.moving * (1 - air);   // (no bob in the air)
     this.torso.rotation.x = p.lean * (1 - this.moving * 0.6) + runLean;
     const wob = p.work ? Math.sin(this.t * 22) * 0.12 * p.work : 0;
     // arms: while walking or running (hands free), they come down from the
@@ -1012,7 +1012,7 @@ export class Person {
     // (the body through the stride, from the same capture: the hips rising over each foot and dropping between,
     // and the spine's lean. The shoulders' turn is the stroll's, below)
     { const B = strideAt(WALK_BODY, uL, _wb), C = strideAt(CROUCH_BODY, uL, _cb), m = this.moving * (1 - rk);
-      this.hips.position.y += ((B[1] * (1 - ck) + C[1] * ck) * 0.8) * m - (0.4 * ck * this.moving);
+      this.hips.position.y += ((B[1] * (1 - ck) + C[1] * ck) * 0.8) * m * (1 - air) - (0.4 * ck * this.moving);
       this.torso.rotation.x += ((B[0] - 0.07) * 0.5 * (1 - ck) + (C[0] - 0.07) * 0.7 * ck) * m; }
     // RUNNING FLAT OUT is its own movement, not a bigger walk: the knee
     // driven high in front, the heel kicked up behind as the leg comes
@@ -1021,29 +1021,21 @@ export class Person {
     // the feet with both off the ground between strides
     if (rk > 0.01 && !carrying) {
       const M = this.moving * rk * (1 - air), ph = this.phase, G = this.gait;
-      // (the legs from the captured jog, turning into the captured sprint as the speed goes past 5.5 m/s: the knee
-      // driven up in front, the heel kicked up under the backside as it comes through, near straight at the push off)
-      const sk = Math.max(0, Math.min(1, (speed - 5.5) / 2.5)), u0 = (ph - Math.PI / 2) / (Math.PI * 2);
-      const leg = (thigh, knee, u, ank) => {
-        const a = strideAt(JOG, u, _ja), b = strideAt(SPRINT, u, _sa);
-        const th = (a[0] + (b[0] - a[0]) * sk) * G.knee, kn = a[1] + (b[1] - a[1]) * sk, an = a[2] + (b[2] - a[2]) * sk;
-        thigh.rotation.x = thigh.rotation.x * (1 - M) - th * M;
-        knee.rotation.x = knee.rotation.x * (1 - M) + kn * M;
-        this[ank] = (this[ank] || 0) * (1 - M) + an * 0.6 * M;
+      // (the running legs as they were before the capture: the user prefers these to the captured jog and sprint)
+      const leg = (thigh, knee, f) => {
+        thigh.rotation.x = thigh.rotation.x * (1 - M) - (0.24 + 0.9 * G.knee * Math.sin(f)) * M;             // (a longer stride: forward to about 1.15, back to -0.65)
+        knee.rotation.x = knee.rotation.x * (1 - M) + (0.25 + 1.45 * G.knee * Math.pow(Math.max(0, Math.cos(f - 0.6)), 1.6)) * M;   // (heel up as it comes through)
       };
-      leg(this.thL, this.knL, u0, 'ankL'); leg(this.thR, this.knR, u0 + 0.5, 'ankR');
+      leg(this.thL, this.knL, ph); leg(this.thR, this.knR, ph + Math.PI);
       const arm = (sh, el, f, sgn) => {
         sh.rotation.x = sh.rotation.x * (1 - M) - (0.05 + 0.74 * G.arm * Math.sin(f)) * M;              // (as far back as forward, matching the longer stride)
         el.rotation.x = el.rotation.x * (1 - M) - (1.35 + 0.15 * Math.sin(f)) * M;
         sh.rotation.z = sh.rotation.z * (1 - M) + sgn * 0.06 * M;
       };
       arm(this.shL, this.elL, ph + Math.PI, 1); arm(this.shR, this.elR, ph, -1);
-      // (the bounce, the lean and the shoulders' turn, from the capture: down as the foot takes the weight, up
-      // and off the ground between strides; leaning further into a sprint)
-      const ja = strideAt(JOG_BODY, u0, _jb), sa = strideAt(SPRINT_BODY, u0, _sb);
-      const bob = (ja[1] + (sa[1] - ja[1]) * sk) * 0.75 * G.bob, lean = (ja[0] + (sa[0] - ja[0]) * sk) - 0.07;
-      this.hips.position.y += (0.95 + bob * this.moving - this.hips.position.y) * rk;
-      this.torso.rotation.x += (lean * 0.55 + G.lean - this.torso.rotation.x) * rk;
+      // (the bounce: up in the air between strides, down hard on each foot)
+      this.hips.position.y += (0.95 + (Math.abs(Math.sin(ph)) * 0.035 * G.bob - 0.025) * this.moving * (1 - air) - this.hips.position.y) * rk;   // (and none in the air: it bobbed the camera through a running jump)
+      this.torso.rotation.x += (0.16 + G.lean + Math.sin(ph * 2) * 0.012 - this.torso.rotation.x) * rk;
       this.hips.rotation.y = Math.sin(ph) * 0.06 * M;                // (hips and shoulders counter-rotating, a little)
     } else this.hips.rotation.y = 0;
     // A STROLL: the hips turning a little with each step, the shoulders the other way, the head steady over them

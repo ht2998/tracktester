@@ -19,7 +19,7 @@ import { stairsAt, STAIRS } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 46;
+export const BUILD = 47;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -791,9 +791,11 @@ export class Sandbox {
   }
   // the punch, thrown: wound back, then out; when the fist is out, whoever's within reach in front gets it
   punch(dt) {
-    const p = this.me; if (!(this.punchT > 0) || !p || p.rag) { this.punchT = 0; return; }
+    const p = this.me; if (!(this.punchT > 0) || !p || p.rag) { if (this._fist && p) { p.fists(false); this._fist = false; } this.punchT = 0; return; }
     this.punchT -= dt;
     p.want = this.punchT > 0.22 ? 'SB_PWIND' : 'SB_PUNCH';
+    if (!this._fist) { p.fists(true); this._fist = true; }       // (a punch is thrown with a fist)
+    if (this.punchT <= 0) { p.fists(false); this._fist = false; }
     if (!this.punchHit && this.punchT <= 0.16) {
       this.punchHit = true;
       p.root.getWorldPosition(_v); _v.y += 1.3;
@@ -1028,8 +1030,10 @@ export class Sandbox {
     const ss = (e) => e * e * (3 - 2 * e);
     for (const [q, th, kn, ank] of [[0, p.thL, p.knL, 'ankL'], [1, p.thR, p.knR, 'ankR']]) {
       if (!th || !kn) continue;
-      const c = (t - q) / 2, k = Math.floor(c), u = c - k;
-      const from = 2 * k + q - 1, to = 2 * k + q + 1;
+      // (running up: two treads at a time, each foot from one to the one four above)
+      const sk = p.runK > 0.5 || (p === this.me && this.keys.has('ShiftLeft')) ? 2 : 1;
+      const c = (t - q * sk) / (2 * sk), k = Math.floor(c), u = c - k;
+      const from = 2 * sk * k + q * sk - sk, to = from + 2 * sk;
       const w = ss(Math.min(1, u * 2));                    // (swinging in the first half, planted in the second)
       const fz = st.z0 + (from + 0.5 + (to - from) * w) * T;
       const fy = top(from) + (top(to) - top(from)) * w + Math.sin(Math.PI * w) * 0.13 + 0.07;   // (0.07: the ankle above the tread)
