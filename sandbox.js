@@ -651,7 +651,7 @@ export class Sandbox {
     this.fires = this.fires.filter((f) => f.t < f.life);
   }
   remove(ent) {
-    if (ent.kind === 'tree') { ent.t.group.removeFromParent(); ent.t.collider.gone = true; this.trees = this.trees.filter((x) => x !== ent.t); return; }
+    if (ent.kind === 'tree') { ent.t.group.removeFromParent(); { const c = ent.t.collider; c.gone = true; c.minX = c.maxX = c.minZ = c.maxZ = 1e9; } this.trees = this.trees.filter((x) => x !== ent.t); return; }
     if (ent.kind === 'person') {
       const p = ent.p; if (p === this.me) this.leave();
       if (!this.people.includes(p)) { p.root.visible = false; return; }      // (one of the game's own: hidden, not torn out of its job)
