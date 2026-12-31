@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 50;
+export const BUILD = 51;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -933,8 +933,12 @@ export class Sandbox {
       case 'runjump': p.queue.push({ go: at(-6), v: 4.2 }, { face: f }, { go: A, v: 4.6 }, { keys: [
         { t: 0, pose: 'SB_RJ_UP_L', at: A }, { t: 0.18, pose: 'SB_RJ_UP_L', at: at(1.0), lift: 0.3 }, { t: 0.42, pose: 'SB_RJ_AIR_L', at: at(2.4), lift: 0.6 },
         { t: 0.66, pose: 'SB_RJ_DOWN_L', at: at(3.7), lift: 0.25 }, { t: 0.78, pose: 'SB_RJ_LAND', at: at(4.3), lift: 0 }, { t: 1.05, pose: 'STAND', at: at(4.9) }], after: 'STAND' }); break;
-      case 'mantle': p.queue.push({ keys: [{ t: 0, pose: 'STAND' }, { t: 0.3, pose: 'SB_CLIMB1', lift: 0.3 }, { t: 0.6, pose: 'SB_CLIMB2', lift: 0.7 },
-        { t: 0.95, pose: 'SB_MANTLE', lift: 1.05, at: at(0.45) }, { t: 1.4, pose: 'STAND', lift: 1.0, at: at(0.6) }, { t: 2.0, pose: 'STAND', lift: 0, at: at(0.6) }], after: 'STAND' }); break;
+      case 'mantle': {     // (the climb-up onto a 1 m ledge, as he does it onto a wall: lifted a metre, moved on half a metre)
+        const keys = [{ t: 0, pose: 'STAND' }]; for (let k = 0; k <= 9; k++) { const f = k / 9, sm = (a, b) => { const x = Math.max(0, Math.min(1, (f - a) / (b - a))); return x * x * (3 - 2 * x); };
+          keys.push({ t: 0.25 + f * 0.9, pose: climbUpAt(f), lift: sm(0.08, 0.72), at: at(0.5 * sm(0.3, 0.85)) }); }
+        keys.push({ t: 1.6, pose: 'STAND', lift: 1, at: at(0.5) }, { t: 2.3, pose: 'STAND', lift: 0, at: at(0.5) });
+        p.queue.push({ keys, after: 'STAND' }); break;
+      }
       case 'stumble': p.stumble(-fx * 3.2, -fz * 3.2); break;
       case 'knock': p.knock(-fx * 6, 3, -fz * 6, true); break;
       case 'stairs': {
