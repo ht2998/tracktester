@@ -18,8 +18,17 @@ import { stairsAt, STAIRS } from './scenery.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
+// THE CLIMB-UP ONTO A LEDGE, measured from the pack's ClimbUp_1m: [fraction, lean, thL, knL, thR, knR] (the arms are put
+// on the top by armIK while they're on it)
+const CLIMB_UP = [[0, 0.3, 0.73, 0.66, -0.5, 0.86], [0.12, 0.38, 0.74, 0.99, 1.75, 2.04], [0.25, 0.6, 0.93, 1.7, 2.29, 2.36], [0.37, 0.97, 1.08, 2.35, 1.92, 2.07],
+  [0.5, 1.15, 1.05, 2.5, 1.28, 2.0], [0.62, 1.1, 1.33, 2.29, 0.62, 1.48], [0.75, 0.86, 1.21, 1.53, -0.1, 0.41], [0.87, 0.45, 0.7, 0.8, -0.1, 0.5], [1, 0, 0, 0, 0, 0]];
+function climbUpAt(f) {
+  let i = 0; while (i < CLIMB_UP.length - 2 && CLIMB_UP[i + 1][0] <= f) i++;
+  const a = CLIMB_UP[i], b = CLIMB_UP[i + 1], t = (f - a[0]) / (b[0] - a[0]), e = t * t * (3 - 2 * t), L = (k) => a[k] + (b[k] - a[k]) * e;
+  return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
+}
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 48;
+export const BUILD = 49;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -889,6 +898,7 @@ export class Sandbox {
     else p.root.position.y = sup + j.y;
     this.stairs(p, dt, sup);
     if (this.posing) this.holdPose(p, dt);
+    if (this.climb) this.climbIK(p);
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
   }
   // ---------------------------------------------------------------- moves, on command
@@ -948,6 +958,32 @@ export class Sandbox {
     const r = this.ctx.renderer.domElement.getBoundingClientRect();
     this.tag.style.display = 'block'; this.tag.style.left = r.left + (v.x + 1) / 2 * r.width + 'px'; this.tag.style.top = r.top + (1 - v.y) / 2 * r.height + 'px';
     this.tag.textContent = (this.cmd || 'Chosen') + (p.rag ? ' · ragdoll' : '');
+  }
+  // CLIMBING, the hands and feet ON the wall or fence (they hung in the air in front of it): hand over hand, each hand
+  // gripping above the other in turn, the feet on it lower down, stepping up in time; over a wall's top, both hands
+  // pressed on the top edge until he's up past them
+  climbIK(p) {
+    const c = this.climb, o = c.ob; if (!o) return;
+    p.root.updateMatrixWorld(true);
+    // (the face of it: how far the person's middle is from its surface, along its outward normal)
+    const bx = o.uz, bz = -o.ux, la = (p.x - o.x) * o.ux + (p.z - o.z) * o.uz, lb = (p.x - o.x) * bx + (p.z - o.z) * bz;
+    const cla = Math.max(-o.hl, Math.min(o.hl, la)), clb = Math.max(-o.hw, Math.min(o.hw, lb));
+    const wx = o.x + o.ux * cla + bx * clb, wz = o.z + o.uz * cla + bz * clb;      // (nearest point of it)
+    const tx = -c.nz, tz = c.nx, feet = p.root.position.y;
+    if (c.mantle != null) {
+      if (c.mantle < 0.62) { const top = c.top + 0.03, k = 1 - Math.max(0, (c.mantle - 0.45) / 0.17);
+        for (const [side, sd] of [['L', 1], ['R', -1]]) armIK(p, side, _st2.set(wx - c.nx * 0.12 + tx * sd * 0.24, top, wz - c.nz * 0.12 + tz * sd * 0.24), k); }
+      return;
+    }
+    const b = 0.5 - 0.5 * Math.cos(c.ph * Math.PI);           // (0: left hand high, right foot high; 1: the other way)
+    const handH = (hi) => feet + (hi ? 2.0 : 1.7), footH = (hi) => feet + (hi ? 0.55 : 0.2);
+    const top = c.kind === 'fence' || c.kind === 'concrete' ? c.top : Infinity;
+    for (const [side, sd, hiK] of [['L', 1, 1 - b], ['R', -1, b]]) {
+      const hy = Math.min(top - 0.02, feet + 1.7 + 0.3 * hiK);
+      armIK(p, side, _st2.set(wx + c.nx * 0.03 + tx * sd * 0.22, hy, wz + c.nz * 0.03 + tz * sd * 0.22), 1);
+      legIK(p, side, _st2.set(wx + c.nx * 0.08 + tx * sd * 0.14, feet + 0.15 + 0.35 * (1 - hiK) + 0.07, wz + c.nz * 0.08 + tz * sd * 0.14), 1);
+    }
+    void handH; void footH;
   }
   // POSING WITH THE CAR (B, near your car when it's stopped): leaning on its side, sat on its nose, an arm on its
   // roof (a car with one), B again for the next; move, and you step away. Placed by the car's own shape, measured
@@ -1086,7 +1122,7 @@ export class Sandbox {
       if ((s.kind === 'fence' || s.kind === 'tree' || s.kind === 'concrete') && !this.jump.state && (mx * nx + mz * nz) < -0.5) {
         const g = this.ctx.groundAt(p.x, p.z);
         this.jump.state = 'climb'; this.jump.y = Math.max(0, feet - g); this.jump.v = 0;
-        this.climb = { nx, nz, kind: s.kind, top: s.top, max: s.kind === 'tree' ? 6 : s.kind === 'concrete' ? Math.max(0.3, s.top - g) : Math.max(1, s.top - g - 0.35), ob: o, ph: 0 };
+        this.climb = { nx, nz, kind: s.kind, top: s.top, max: s.kind === 'tree' ? 6 : s.kind === 'concrete' ? Math.max(0, s.top - g - 1.0) : Math.max(1, s.top - g - 0.35), ob: o, ph: 0 };
       }
     }
   }
@@ -1096,11 +1132,18 @@ export class Sandbox {
     p.queue.length = 0; p.airT = 0;
     p.face = Math.atan2(-c.nx, -c.nz);
     // OVER THE TOP OF A WALL: hands pressed down on it, a knee up onto it, and stepping up and on (half a second)
+    // (as the captured climb-up onto a ledge goes, Quaternius' Universal Animation Library: the hands planted on the
+    // top, one knee driven up onto it, leaning right over it as he pulls and pushes himself up, the other leg brought
+    // through, then standing up on top; 0.9 s)
     if (c.mantle != null) {
-      c.mantle = Math.min(1, c.mantle + dt / 0.55); const e = c.mantle * c.mantle * (3 - 2 * c.mantle), step = 0.45 * e - (c.moved || 0);
-      p.x -= c.nx * step; p.z -= c.nz * step; c.moved = 0.45 * e; p.root.position.x = p.x; p.root.position.z = p.z;
-      p.keyed = false; p.want = c.mantle < 0.7 ? 'SB_MANTLE' : 'STAND';
-      if (c.mantle >= 1) { this.climb = null; j.state = null; j.y = 0; j.v = 0; this.lastSup = c.top; }
+      if (c.y0 == null) { c.y0 = j.y; c.rise = Math.max(0, c.top - this.ctx.groundAt(p.x, p.z) - j.y); }
+      c.mantle = Math.min(1, c.mantle + dt / 0.9);
+      const f = c.mantle, sm = (a, b) => { const x = Math.max(0, Math.min(1, (f - a) / (b - a))); return x * x * (3 - 2 * x); };
+      const fwd = 0.5 * sm(0.3, 0.85), step = fwd - (c.moved || 0);
+      p.x -= c.nx * step; p.z -= c.nz * step; c.moved = fwd; p.root.position.x = p.x; p.root.position.z = p.z;
+      j.y = c.y0 + c.rise * sm(0.08, 0.72);
+      p.keyed = true; const K = climbUpAt(f); for (const k of CLIMB_KEYS) p.p[k] = K[k] || 0;
+      if (c.mantle >= 1) { this.climb = null; j.state = null; j.y = 0; j.v = 0; this.lastSup = c.top; p.keyed = false; p.want = 'STAND'; }
       return;
     }
     const v = W.fwd > 0.2 ? 1.1 : W.fwd < -0.2 ? -1.4 : 0;
