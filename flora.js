@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 34;
+export const BUILD = 35;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -683,7 +683,7 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
   // (by the track half again as many trees as there were: TREES_NEAR; 3 was too slow)
   const TREES_NEAR = 1.5;
   // (one model per kind now, every tree of it an instance of that one: far fewer draw calls)
-  const growCone = (kind, count, opts) => addKind('tree', growConifer(rand, kind, { lite: forest }), count * (forest ? 1 : TREES_NEAR), opts);
+  const growCone = (kind, count, opts) => { try { addKind('tree', growConifer(rand, kind, { lite: forest }), count * (forest ? 1 : TREES_NEAR), opts); } catch (e) { console.warn('conifer', e); } };   // (never worth not loading over)
   const grow = (kind, n, count, opts) => { n = 1; for (let k = 0; k < n; k++) addKind('tree', growTree(rand, kind, { lite: forest }), count / n * (forest ? 1 : TREES_NEAR), opts); };
   if (forest) {
     const tropical = style === 'tropical';

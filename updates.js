@@ -21,11 +21,18 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 219;
+export const BUILD = 220;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 171, date: '31 Dec 2026', title: 'Cedars and cypresses, and the Armco back on its posts',
+    items: [
+      ['Cedars and cypresses', 'The woods round Suzuka now have the trees that really cover its hills: tall, narrow Japanese cedars with their red, stringy bark, and broader hinoki cypresses, among the oaks, beeches and pines', 'new'],
+      ['Armco fixed', 'The Armco rails were floating off above their posts (still solid where they should have been): they\'re back where they belong', 'fix'],
+    ],
+  },
   {
     id: 170, date: '31 Dec 2026', title: 'Deep woods, a bluer sky, and real surfaces',
     items: [
