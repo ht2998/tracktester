@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 332;
+const BUILD = 333;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6544,7 +6544,7 @@ function pausedMenus() {
   while (wasTapped('lights')) { if (lightsHere) { lightsSetting = (lightsSetting + 1) % 4; changed = true; workSwitch('stalk'); } }
   // PHOTO MODE (P, or the Photo button in the panel; a double tap ends it on a phone): every button, dial, hint and
   // panel hidden, just the picture, for screenshots. The camera still moves as usual
-  while (wasTapped('photo')) togglePhoto();
+  while (wasTapped('photo')) if (sandbox || document.body.classList.contains('tt-photo')) togglePhoto();   // (for now only with the test area's panel open)
   while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; workSwitch('pop'); } }
   while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
   while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }

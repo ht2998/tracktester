@@ -21,11 +21,23 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 217;
+export const BUILD = 218;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 169, date: '31 Dec 2026', title: 'Smoother running, the bridge fixed, and the people round the track',
+    items: [
+      ['Smoother', 'Trees, bushes and grass are only drawn where you can see them, the far-off trees are pictures of themselves taken from every side, and the shadows ease off when the game is struggling: a good few frames a second more', 'new'],
+      ['The Suzuka bridge', 'No more invisible wall on it, oil and broken bits stay up on the deck instead of falling through to the road below, people can walk under it, and no grass grows on top of it', 'fix'],
+      ['TTJ-90 tail lights', 'The two brake lights at the sides light up when you brake, with the orange indicators near the middle, instead of the whole red panel', 'fix'],
+      ['Starting up', 'The revs climb as the starter turns the engine over, and flick up when it catches before settling to idle', 'new'],
+      ['Empty stands', 'The grandstands are empty now, so the people you see are the ones working the track: marshals, medics and the pit crews', 'new'],
+      ['The people round the track', 'They stand about more naturally (hands on hips, thumbs in the belt, a scratch of the head), cough when they come out of thick smoke and collapse if they stay in it too long, and anyone hit by a car is always knocked off their feet', 'new'],
+      ['Parc ferme', 'The car stays where it stops after the race instead of being wheeled off into a garage', 'fix'],
+    ],
+  },
   {
     id: 168, date: '30 Dec 2026', title: 'A proper pit building, stairs, and people who fall like people',
     items: [

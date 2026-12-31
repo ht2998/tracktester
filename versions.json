@@ -4,13 +4,13 @@
     "cockpit.js": 15,
     "godrays.js": 1,
     "scenery.js": 36,
-    "updates.js": 217,
+    "updates.js": 218,
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 9,
-    "rendering.js": 332,
+    "rendering.js": 333,
     "rain.js": 5,
-    "hud.js": 26,
+    "hud.js": 27,
     "physics.js": 40,
     "oil.js": 6,
     "sound.js": 39,
@@ -37,8 +37,8 @@
     "globe.js": 1,
     "lod.js": 3,
     "wake.js": 1,
-    "sandbox.js": 53,
+    "sandbox.js": 54,
     "humans.js": 71
   },
-  "updated": "31 Dec 11:38"
+  "updated": "31 Dec 11:40"
 }

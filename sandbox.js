@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 53;
+export const BUILD = 54;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -195,6 +195,8 @@ export class Sandbox {
     const vw = row();
     this.freeBtn = btn(vw, 'Free camera', () => { this.free = !this.free; if (this.me) this.leave(); this.ctx.setFreeCam(this.free); this.paint(); this.phoneControls(); });
     this.wireBtn = btn(vw, 'Wireframe', () => this.toggleWire());
+    // (photo mode, kept here for now: every button and dial hidden for a clean picture; P, or a double tap on a phone, to come back)
+    btn(vw, 'Photo mode', () => window.__ttPhoto?.(true));
     // (the car's own driver: out of the car and you're him; again, and he's back in his seat)
     this.driverBtn = btn(vw, 'Be the driver', () => this.toggleDriver());
     // (the driver a man or a woman: the one in the car, and the one out of it, if he's out)

@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 26;
+export const BUILD = 27;
 
 const COLORS = {
   face: '#15181c',
@@ -876,7 +876,7 @@ export class Hud {
     damageInput.checked = damageOn;
     damageInput.addEventListener('change', () => { onDamage?.(damageInput.checked); damageInput.blur(); });
 
-    // Photo mode: everything hidden but the picture (P on a keyboard; on a phone, this, and a double tap to come back)
+    // Photo mode: everything hidden but the picture (not in this panel for now: it's in the test area's own panel) (P on a keyboard; on a phone, this, and a double tap to come back)
     const photoBox = document.createElement('div');
     photoBox.className = 'tyre-box';
     photoBox.innerHTML = `<button class="gb-option" type="button" style="width:100%">Photo mode</button><span class="gb-note">Hides every button and dial for a clean screenshot. P on a keyboard; double tap to come back</span>`;
@@ -1058,7 +1058,7 @@ export class Hud {
     newsBtn.textContent = "What's new";
     newsBtn.addEventListener('click', () => { newsBtn.blur(); onWhatsNew?.(); });
 
-    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, ...assistButtons, damageBox, photoBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
+    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, ...assistButtons, damageBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
     this.side.append(handle, panel);
     document.body.appendChild(this.side);
 
