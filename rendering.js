@@ -7002,7 +7002,7 @@ renderer.setAnimationLoop(() => {
     if (e.type === 'engineOut') knockEngineOut();
     if (e.type === 'exploded') explodeCar();
     if (e.type === 'stall') showToast('STALLED');
-    if (e.type === 'crank') { if (IS_ROAD) engineSound.playStart?.(0.3, physics.spec.crankTime ?? 0.7); else engineSound.playCrank?.(); }
+    if (e.type === 'crank') { if (IS_ROAD) engineSound.playStart?.(0.2, physics.spec.crankTime ?? 0.7); else engineSound.playCrank?.(); }
     if (e.type === 'sumpCracked') showToast('SUMP CRACKED: LEAKING OIL');
     if (e.type === 'blowout') {
       engineSound.playBlowout();
