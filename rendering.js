@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 359;
+const BUILD = 360;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3979,10 +3979,22 @@ let smokeTick = 0.5, peopleTick = 0;
 // shown again as you come near. Anyone the game hid for its own reasons stays hidden
 // (and the same for the service vehicles parked round the track (ambulances, cranes, safety cars): each nearly a
 // hundred pieces too; past 350 m, not drawn)
-let bigGroups = null;
+let bigGroups = null, smallThings = null;
 function cullPeople() {
   const cam = camera.position;
   if (!bigGroups) { bigGroups = []; for (const c of scene.children) { if (c.type !== 'Group' || c === carModel.car) continue; let n = 0; c.traverse((o) => { if (o.isMesh) n++; }); if (n > 20 && n < 200 && new THREE.Box3().setFromObject(c).getSize(new THREE.Vector3()).length() < 14) bigGroups.push(c); } }   // (small things only: a person, a van; never a building or a whole layer of scenery)
+  // (and every other small fixed thing standing alone, a sign, a post, a cone: hidden once it's only a few pixels
+  // across, the smaller the sooner; 600 of them were being drawn a few hundred metres off)
+  if (!smallThings) { smallThings = []; const box = new THREE.Box3(), v = new THREE.Vector3(), c = new THREE.Vector3();
+    for (const o of scene.children) { if (o === carModel.car || o.isLight || o.isCamera || bigGroups.includes(o)) continue; let n = 0, other = false; o.traverse((k) => { if (k.isMesh) n++; if (k.isLight || k.isInstancedMesh || k.isSkinnedMesh) other = true; }); if (!n || other || n > 12) continue;
+      box.setFromObject(o); if (box.isEmpty()) continue; const sz = box.getSize(v).length(); if (sz > 10) continue; box.getCenter(c);
+      smallThings.push({ o, cut: (sz * 150 + 100) ** 2, dx: c.x - o.position.x, dz: c.z - o.position.z }); } }
+  for (const t of smallThings) {
+    const o = t.o; if (!o.parent) continue;
+    const dx = o.position.x + t.dx - cam.x, dz = o.position.z + t.dz - cam.z, far = dx * dx + dz * dz > t.cut;
+    if (far && o.visible) { o.visible = false; o.userData.farHidden = true; }
+    else if (!far && o.userData.farHidden) { o.visible = true; o.userData.farHidden = false; }
+  }
   for (const g of bigGroups) {
     if (g === carModel.car || !g.parent) continue;
     const far = Math.hypot(g.position.x - cam.x, g.position.z - cam.z) > 350;
