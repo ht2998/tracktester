@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 321;
+const BUILD = 322;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6877,7 +6877,8 @@ renderer.setAnimationLoop(() => {
   if (cameraMode === 'spectator' && !crane) { input.throttle = 0; input.brake = 1; input.steer = 0; }     // (flying about: the car waits)
   if (WASHER) { physics.damageOff = true; if (!physics.spec.washer) physics.spec = washerTuned(physics.spec); }      // (the washing machine can't be hurt, and grips like nothing else)
   // the pit lane: the limiter, the team guiding you in, the car held on its marks
-  const pitHold = pits && !heavyMode ? pits.control(input, dt) : false;
+  // (during the parc ferme show the pit crew leave the car alone: no stop, no service, not wheeled into the garage)
+  const pitHold = pits && !heavyMode && !crane ? pits.control(input, dt) : false;
   // Fast cars move in smaller steps, so they can't skip through a thin
   // barrier between one frame and the next
   const stepSpeed = Math.hypot(physics.vx, physics.vy);
@@ -6917,7 +6918,7 @@ renderer.setAnimationLoop(() => {
   }
   { const t = pt(); aiField?.update(dt, { player: physics, camera, playerMass: heavyMode ? 8720 : physics.spec.mass, wetness: rain.wetness }); perf.acc.ai += pt() - t; }
   updateTrackside(dt);
-  pits?.update(dt, camera);
+  if (!crane) pits?.update(dt, camera);
   engineSound.setHorn(input.horn && (HAS_HORN || heavyMode));
   // Brake lights: bright while braking, dim red with the lights on
   carModel.tailLens.emissiveIntensity = (input.brake > 0.05 ? 2.2 : lightsMode ? 0.6 : 0) * (tailLamps === 2 ? 0 : tailLamps === 1 ? (Math.random() < 0.08 ? 0.1 : 0.55 + Math.random() * 0.45) : 1);   // (cracked in a hit from behind: flickering; smashed: dark)
