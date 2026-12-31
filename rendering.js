@@ -5671,7 +5671,11 @@ const charredMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 
 const boomLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); scene.add(boomLight);
 const boomBall = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
 setTimeout(() => { const g = new THREE.Group(), ch = new THREE.Mesh(boomBall.geometry, charredMat); ch.castShadow = ch.receiveShadow = true; g.add(boomBall, ch); scene.add(g);
-  try { renderer.compile(scene, camera); } catch (e) { /* only a head start */ } g.remove(boomBall); scene.remove(g); }, 1500);
+  // (and the car's own parts in the burnt black, each kind of part readied: a half-second hitch otherwise)
+  const swapped = []; carModel.car.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.material?.color && !Array.isArray(o.material)) { swapped.push([o, o.material]); o.material = charredMat; } });
+  try { renderer.compile(scene, camera); } catch (e) { /* only a head start */ }
+  for (const [o, m] of swapped) o.material = m;
+  g.remove(boomBall); scene.remove(g); }, 1500);
 const charredFrom = new Map();        // each part's own material, for the repair
 const wreckWorld = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 3, 0), splitWorld = new THREE.Vector3();
 function explodeCar() {
