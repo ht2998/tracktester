@@ -35,10 +35,10 @@
     "softbody.js": 4,
     "tuning.js": 3,
     "globe.js": 1,
-    "lod.js": 4,
+    "lod.js": 5,
     "wake.js": 1,
     "sandbox.js": 58,
     "humans.js": 71
   },
-  "updated": "01 Jan 01:09"
+  "updated": "01 Jan 01:10"
 }

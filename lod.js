@@ -21,7 +21,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 4;
+export const BUILD = 5;
 
 const ALL = new Set();
 let detail = 1;                 // 1 normal; lower brings the simpler shapes in sooner
@@ -33,8 +33,16 @@ export function setLodDetail(k) { detail = k; }
 export function updateLods(camPos, camDir, halfView, dt) {
   const fl = Math.hypot(camDir.x, camDir.z) || 1;
   const scale = detail / Math.tan(Math.max(0.1, Math.min(halfView, 1.45)));   // (zoomed in: detail reaches further)
-  for (const l of ALL) l.update(camPos, camDir.x / fl, camDir.z / fl, halfView, scale, dt);
+  // (half of them one frame, the other half the next: on the move it was 2 ms a frame going through every square
+  // of every plant kind; a frame late at most, and anything just changed is done at once)
+  let k = frameNo++;
+  for (const l of ALL) {
+    l._dt = (l._dt || 0) + dt;
+    if ((k++ & 1) && !l.dirty) continue;
+    l.update(camPos, camDir.x / fl, camDir.z / fl, halfView, scale, Math.min(0.1, l._dt)); l._dt = 0;
+  }
 }
+let frameNo = 0;
 
 // The same material, plus the dot-pattern blend (aFade: +a = show a share a of the
 // pixels, -a = show the other pixels, the ones +a would leave out)
