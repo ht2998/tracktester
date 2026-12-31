@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 351;
+const BUILD = 352;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -794,42 +794,71 @@ const flora = (() => {
       // each row a little darker, with a dark film just behind each row so no bright sky or grass shows between the
       // trunks: deep woods, going back into the haze)
       const imps = wall.impostors || []; if (!imps.length) return;
-      const L = sepang.line, step = Math.max(1, Math.round(L.length / (sepang.lengthM / 6)));
-      const ROWS = [22, 28, 34, 40];   // (well back past the edge of the world: pictures, so never seen close)
-      // where a row runs, each side of the track: a line of points, broken where something's in the way
-      const rowLine = (side, back) => {
-        const runs = []; let run = [];
-        for (let i = 0; i < L.length; i += step) {
-          const p = L[i]; let pt = null;
-          for (let o = 8; o < 200; o += 2) {
-            const x = p.x + p.lx * o * side, z = p.z + p.lz * o * side;
-            const e = sepang.edgeDist(x, z); if (e < 0) break;
-            if (e >= 31 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z, p.x, p.z]; break; }
-          }
-          if (pt && run.length && Math.hypot(pt[0] - run[run.length - 1][0], pt[1] - run[run.length - 1][1]) > 40) { runs.push(run); run = []; }
-          if (pt) run.push(pt); else if (run.length) { runs.push(run); run = []; }
+      const ROWS = [22, 28, 34, 40];   // (metres past the edge of the world, which is 30 m past the track and its run-offs)
+      // ONE BELT ALL THE WAY ROUND: how far every spot is from the track and its run-offs, on a 4 m grid over the
+      // whole circuit (worked out exactly near the track, carried on outwards from there), then each row follows
+      // its own distance as one continuous line, round the outside and round the infields, wherever the track
+      // goes, smoothed: never broken up where corners come close or the track crosses itself
+      const L = sepang.line, Cg = 4;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const p of L) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+      const PAD = 31 + ROWS[ROWS.length - 1] + 40; x0 -= PAD; z0 -= PAD; x1 += PAD; z1 += PAD;
+      const GW = Math.ceil((x1 - x0) / Cg) + 1, GH = Math.ceil((z1 - z0) / Cg) + 1, D = new Float32Array(GW * GH).fill(1e6);
+      for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) {
+        const x = x0 + gx * Cg, z = z0 + gz * Cg;
+        if (!sepang.nearestLine(x, z)) continue;
+        const e = sepang.edgeDist(x, z); if (e < 80) D[gz * GW + gx] = Math.max(0, e);
+      }
+      // (carried on outwards: each spot no further than its neighbours plus the step to them, both ways over the grid)
+      const dg = Cg * Math.SQRT2;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) { const i = gz * GW + gx; let d = D[i];
+          if (gx > 0) d = Math.min(d, D[i - 1] + Cg); if (gz > 0) { d = Math.min(d, D[i - GW] + Cg); if (gx > 0) d = Math.min(d, D[i - GW - 1] + dg); if (gx < GW - 1) d = Math.min(d, D[i - GW + 1] + dg); } D[i] = d; }
+        for (let gz = GH - 1; gz >= 0; gz--) for (let gx = GW - 1; gx >= 0; gx--) { const i = gz * GW + gx; let d = D[i];
+          if (gx < GW - 1) d = Math.min(d, D[i + 1] + Cg); if (gz < GH - 1) { d = Math.min(d, D[i + GW] + Cg); if (gx < GW - 1) d = Math.min(d, D[i + GW + 1] + dg); if (gx > 0) d = Math.min(d, D[i + GW - 1] + dg); } D[i] = d; }
+      }
+      const Dat = (x, z) => { const fx = (x - x0) / Cg, fz = (z - z0) / Cg, gx = Math.max(0, Math.min(GW - 2, Math.floor(fx))), gz = Math.max(0, Math.min(GH - 2, Math.floor(fz))), tx = fx - gx, tz = fz - gz, i = gz * GW + gx;
+        return (D[i] * (1 - tx) + D[i + 1] * tx) * (1 - tz) + (D[i + GW] * (1 - tx) + D[i + GW + 1] * tx) * tz; };
+      // (a row's line: the grid's crossings of its distance, joined end to end into whole loops, then smoothed)
+      const contour = (lev) => {
+        const segs = [], key = (x, z) => Math.round(x * 10) + ',' + Math.round(z * 10);
+        for (let gz = 0; gz < GH - 1; gz++) for (let gx = 0; gx < GW - 1; gx++) {
+          const i = gz * GW + gx, v = [D[i], D[i + 1], D[i + GW + 1], D[i + GW]], P = [[gx, gz], [gx + 1, gz], [gx + 1, gz + 1], [gx, gz + 1]], pts = [];
+          for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if ((a < lev) !== (b < lev)) { const t = (lev - a) / (b - a), A = P[e], B = P[(e + 1) % 4]; pts.push([x0 + (A[0] + (B[0] - A[0]) * t) * Cg, z0 + (A[1] + (B[1] - A[1]) * t) * Cg]); } }
+          if (pts.length === 2) segs.push(pts); else if (pts.length === 4) { segs.push([pts[0], pts[1]]); segs.push([pts[2], pts[3]]); }
         }
-        if (run.length) runs.push(run);
-        return runs;
+        const ends = new Map(); segs.forEach((sg, k) => { for (const e of [0, 1]) { const kk = key(...sg[e]); (ends.get(kk) || ends.set(kk, []).get(kk)).push(k); } });
+        const used = new Uint8Array(segs.length), lines = [];
+        for (let k = 0; k < segs.length; k++) {
+          if (used[k]) continue; used[k] = 1; const line = [segs[k][0], segs[k][1]];
+          for (const dir of [1, 0]) {
+            for (;;) { const tip = dir ? line[line.length - 1] : line[0], nb = (ends.get(key(...tip)) || []).find((m) => !used[m]); if (nb === undefined) break; used[nb] = 1;
+              const sg = segs[nb], nxt = key(...sg[0]) === key(...tip) ? sg[1] : sg[0]; if (dir) line.push(nxt); else line.unshift(nxt); }
+          }
+          if (line.length > 8) lines.push(line);
+        }
+        // (smoothed twice: each corner cut a quarter of the way along both its sides)
+        return lines.map((ln) => { let a = ln; for (let r = 0; r < 2; r++) { const b = [a[0]]; for (let k = 0; k < a.length - 1; k++) { const [px, pz] = a[k], [qx, qz] = a[k + 1]; b.push([px * 0.75 + qx * 0.25, pz * 0.75 + qz * 0.25], [px * 0.25 + qx * 0.75, pz * 0.25 + qz * 0.75]); } b.push(a[a.length - 1]); a = b; } return a; });
       };
+      // (which way is towards the track at a spot: down the distance)
+      const toTrack = (x, z) => { const gx = Dat(x + 2, z) - Dat(x - 2, z), gz = Dat(x, z + 2) - Dat(x, z - 2), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l]; };
       let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
       const cards = imps.map(() => []), film = { pos: [], uv: [], idx: [] };
-      for (const side of [1, -1]) ROWS.forEach((back, r) => {
+      const clear = (x, z) => S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12);
+      ROWS.forEach((back, r) => {
         const shade = 0.92 - r * 0.13;
-        for (const run of rowLine(side, back)) {
+        for (const run of contour(31 + back)) {
           for (let k = 1; k < run.length; k++) {
-            const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az);
-            // the trees: one every 4 m or so, a little either side of the line
-            for (let t = rnd() * 4; t < d; t += 3 + rnd() * 2.5) {
-              const f = t / d, nx = -(bz - az) / d, nz = (bx - ax) / d, j = (rnd() - 0.5) * 3;
-              const cx = ax + (bx - ax) * f + nx * j, cz = az + (bz - az) * f + nz * j, tx = run[k - 1][2] + (run[k][2] - run[k - 1][2]) * f, tz = run[k - 1][3] + (run[k][3] - run[k - 1][3]) * f;
-              const face = Math.atan2(tx - cx, tz - cz) + (rnd() - 0.5) * 0.3;     // (each board turned to face the track)
+            const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az); if (d < 1e-3) continue;
+            const mx = (ax + bx) / 2, mz = (az + bz) / 2, ok = clear(mx, mz);
+            if (ok) for (let t = rnd() * 4; t < d; t += 3 + rnd() * 2.5) {
+              const f = t / d, cx0 = ax + (bx - ax) * f, cz0 = az + (bz - az) * f, [tx, tz] = toTrack(cx0, cz0), j = (rnd() - 0.5) * 3;
+              const cx = cx0 - tx * j, cz = cz0 - tz * j, face = Math.atan2(tx, tz) + (rnd() - 0.5) * 0.3;     // (each board turned to face the track)
               cards[Math.floor(rnd() * imps.length)].push([cx, cz, 0.85 + rnd() * 0.5, face, shade * (0.9 + rnd() * 0.15)]);
             }
+            if (!ok) continue;
             // the film just behind the row: dark, solid at the foot, fading out up into the crowns
-            const mx = (ax + bx) / 2, mz = (az + bz) / 2, tmx = (run[k - 1][2] + run[k][2]) / 2, tmz = (run[k - 1][3] + run[k][3]) / 2;
-            const dl = Math.hypot(tmx - mx, tmz - mz) || 1, nx = (tmx - mx) / dl, nz = (tmz - mz) / dl;   // (towards the track)
-            const off = 2.5, n = film.pos.length / 3;
+            const [nx, nz] = toTrack(mx, mz), off = 2.5, n = film.pos.length / 3;
             const px = ax - nx * off, pz = az - nz * off, qx = bx - nx * off, qz = bz - nz * off;
             const ya = groundAt(px, pz, -1e9) - 1, yb = groundAt(qx, qz, -1e9) - 1, H = 10;
             film.pos.push(px, ya, pz, qx, yb, qz, qx, yb + H, qz, px, ya + H, pz);
