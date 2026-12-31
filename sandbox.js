@@ -19,7 +19,7 @@ import { stairsAt, STAIRS } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 43;
+export const BUILD = 44;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -1019,7 +1019,10 @@ export class Sandbox {
     const n = st.n, T = st.tread, Rz = st.riser, H = st.H, y0 = st.y0;
     const t = (p.z - st.z0) / T - 0.5;                     // (where the body is, in treads: 0 over the first)
     const top = (i) => y0 + (i < 0 ? 0 : i >= n ? H : (i + 1) * Rz);
-    const rootY = y0 + Math.max(0, Math.min(H, Rz * (t + 1)));
+    // (the body at the height of the lower foot's tread, a touch under: so the trailing leg is near straight and the
+    // leading one bent up onto its tread; any higher and neither foot could reach)
+    const rootY = y0 + Math.max(0, Math.min(H, Rz * t - 0.06));
+    if (p.torso) p.torso.rotation.x += 0.14 * K;      // (leaning into the climb a little)
     p.root.position.y += (rootY - p.root.position.y) * K;
     p.root.updateMatrixWorld(true);
     const ss = (e) => e * e * (3 - 2 * e);
