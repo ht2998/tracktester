@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 353;
+const BUILD = 354;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -799,15 +799,19 @@ const flora = (() => {
       // whole circuit (worked out exactly near the track, carried on outwards from there), then each row follows
       // its own distance as one continuous line, round the outside and round the infields, wherever the track
       // goes, smoothed: never broken up where corners come close or the track crosses itself
-      const L = sepang.line, Cg = 4;
+      const L = sepang.line, Cg = 6;
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const p of L) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
       const PAD = 31 + ROWS[ROWS.length - 1] + 40; x0 -= PAD; z0 -= PAD; x1 += PAD; z1 += PAD;
       const GW = Math.ceil((x1 - x0) / Cg) + 1, GH = Math.ceil((z1 - z0) / Cg) + 1, D = new Float32Array(GW * GH).fill(1e6);
-      for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) {
-        const x = x0 + gx * Cg, z = z0 + gz * Cg;
-        if (!sepang.nearestLine(x, z)) continue;
-        const e = sepang.edgeDist(x, z); if (e < 80) D[gz * GW + gx] = Math.max(0, e);
+      // (worked out exactly only within 60 m of the centre line, found by sweeping along it: asking everywhere froze
+      // the loading for many seconds)
+      const near = new Uint8Array(GW * GH), R = Math.ceil(60 / Cg);
+      for (let i = 0; i < L.length; i += 2) { const cx = Math.round((L[i].x - x0) / Cg), cz = Math.round((L[i].z - z0) / Cg);
+        for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const gx = cx + dx, gz = cz + dz; if (gx >= 0 && gz >= 0 && gx < GW && gz < GH && dx * dx + dz * dz <= R * R) near[gz * GW + gx] = 1; } }
+      for (let k = 0; k < near.length; k++) {
+        if (!near[k]) continue;
+        const e = sepang.edgeDist(x0 + (k % GW) * Cg, z0 + Math.floor(k / GW) * Cg); if (e < 80) D[k] = Math.max(0, e);
       }
       // (carried on outwards: each spot no further than its neighbours plus the step to them, both ways over the grid)
       const dg = Cg * Math.SQRT2;
