@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 331;
+const BUILD = 332;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3749,6 +3749,8 @@ function focusAt(v) {
 // Ten seconds or more in it and coming out, a fit of coughing; thirty seconds in it and he passes out where he
 // stands, and stays down
 let smokeTick = 0.5;
+let shadowFt = 16, shadowLast = 0, shadowTick = 0;
+const shadowCam = new THREE.Vector3();
 const _sm = new THREE.Vector3();
 function breatheSmoke(dt) {
   const cam = camera.position;
@@ -4846,6 +4848,9 @@ function fitViewport() {
 function switchCamera() {
   cameraMode = CAMERA_MODES[(CAMERA_MODES.indexOf(cameraMode) + 1) % CAMERA_MODES.length];
   if (cameraMode === 'turret' && !heavyMode) cameraMode = CAMERA_MODES[CAMERA_MODES.indexOf('turret') + 1];
+  // (the free camera only from the hidden board: in normal play the cameras stay at a car's or a person's height,
+  // which is what the distant trees and the grass are made to be seen from)
+  if (cameraMode === 'spectator' && !sandbox) cameraMode = CAMERA_MODES[0];
   applyCamera();
 }
 function applyCamera() {
@@ -7298,6 +7303,14 @@ renderer.setAnimationLoop(() => {
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure(); bigSurfacesNoShadow(dt);
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
+  // SHADOWS LESS OFTEN WHEN IT'S STRUGGLING: drawn every frame while the game keeps up (over about 48 a second);
+  // slower than that, every other frame, the cars' own shadows lagging a touch rather than the whole game. A
+  // jump of the camera (a reset, a new view) always redraws them at once
+  { const now = performance.now(); shadowFt += (Math.min(100, now - (shadowLast || now)) - shadowFt) * 0.05; shadowLast = now;
+    const jumped = camera.position.distanceToSquared(shadowCam) > 400; shadowCam.copy(camera.position);
+    shadowTick = (shadowTick + 1) % 2;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = jumped || shadowFt < 21 || shadowTick === 0; }
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
