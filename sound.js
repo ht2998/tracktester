@@ -1932,7 +1932,9 @@ export class EngineSound {
     const rpm = num(car.rpm, 800);
     const rev = clamp(rpm / s.redline, 0, 1);
     // Throttle matters even before the engine is fully loaded, so blend both
-    const load = clamp(Math.max(num(car.engineLoad, 0), num(car.throttleAmount, 0) * 0.6), 0, 1);
+    // (the moment it catches: the revs flare up on a gulp of fuel, so it sounds driven, under load, not coasting down)
+    const flare = num(car.catchFlare, 0), flareLoad = flare > 0.8 ? 0.95 : flare * 1.1;
+    const load = clamp(Math.max(num(car.engineLoad, 0), num(car.throttleAmount, 0) * 0.6, flareLoad), 0, 1);
 
     // Ease into and out of throttle rather than switching instantly: getting
     // on the power swells in over ~0.15 s, lifting off fades over ~0.25 s
