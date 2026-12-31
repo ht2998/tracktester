@@ -26,7 +26,7 @@ document.head.appendChild(photoCss);
 function togglePhoto(on = !document.body.classList.contains('tt-photo')) { document.body.classList.toggle('tt-photo', on); }
 { let lastTap = 0; window.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('tt-photo') || e.pointerType === 'mouse') return; const t = performance.now(); if (t - lastTap < 320) togglePhoto(false); lastTap = t; }); }
 window.__ttPhoto = togglePhoto;
-import { GrassPatch, GrassField, StoneField, fernTexture } from './grass.js';
+import { GrassPatch, GrassField, StoneField, fernTexture, grassCull } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
 import { TouchControls, isTouchDevice } from './touch.js';
@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 328;
+const BUILD = 329;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4652,7 +4652,7 @@ function renderSightInset() {
   renderer.setScissorTest(true);
   renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
   renderer.setScissor(r.left, H - r.bottom, r.width, r.height);
-  renderer.render(scene, sightCam);
+  grassCull(false); renderer.render(scene, sightCam); grassCull(true);
   renderer.setScissorTest(false);
   renderer.getSize(sightSize);
   renderer.setViewport(0, 0, sightSize.x, sightSize.y);
@@ -4670,7 +4670,7 @@ function renderPeriscope() {
   const keepTarget = renderer.getRenderTarget(), keepShadows = renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate = false;          // (shadows were already worked out this frame)
   renderer.setRenderTarget(periscopeRT);
-  renderer.render(scene, periscopeCam);
+  grassCull(false); renderer.render(scene, periscopeCam); grassCull(true);
   renderer.setRenderTarget(keepTarget);
   renderer.shadowMap.autoUpdate = keepShadows;
 }
@@ -7280,7 +7280,7 @@ renderer.setAnimationLoop(() => {
   });
   touchUI?.update({ transmission: physics.transmission, gearLabel: physics.gearLabel, muted: engineSound.muted, lights: lightsSetting, racingLine: racing ? racingLineOn : null, camera: CAMERA_NAMES[cameraMode] || cameraMode });
 
-  if (cameraMode === 'cockpit' && !heavyMode && !IS_F1) cockpit.renderMirrors(renderer, scene);
+  if (cameraMode === 'cockpit' && !heavyMode && !IS_F1) { grassCull(false); cockpit.renderMirrors(renderer, scene); grassCull(true); }
   if (cameraMode === 'cockpit' && heavyMode) renderPeriscope();
   // (your car, for people walking to step round: not while the crew are at it in a stop)
   { const P = heavyMode && heavyPhys ? heavyPhys : physics, busy = pits && pits.phase !== 'off';
@@ -7602,7 +7602,7 @@ function updateMirrors() {
   M.cam.position.copy(wp); M.cam.up.copy(carModel.car.localToWorld(new THREE.Vector3(0, 1, 0)).sub(carModel.car.localToWorld(new THREE.Vector3())).normalize()); M.cam.lookAt(wl);
   M.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(M.f.h / 2 / Math.max(0.3, dist))) * 1.6; M.cam.updateProjectionMatrix();
   M.face.visible = false;
-  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); renderer.render(scene, M.cam); renderer.setRenderTarget(prev);
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(M.rt); grassCull(false); renderer.render(scene, M.cam); grassCull(true); renderer.setRenderTarget(prev);
   M.face.visible = true;
 }
 

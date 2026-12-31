@@ -12,7 +12,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 33;
+export const BUILD = 34;
 
 const CELL = 0.5;   // metres: lookup grid for "which tufts are under this tyre?"
 const LENGTHS = [0.09, 0.17, 0.28];   // metres: short, medium, long (taller: a proper verge)
@@ -425,6 +425,7 @@ uniform vec2 uWind; uniform float uTime;
 uniform highp sampler2D uMaskF; uniform float uMaskFN; uniform highp sampler2D uMaskC; uniform float uMaskCN; uniform float uFineR;
 uniform highp sampler2D uCrush; uniform float uCrushN; uniform float uCrushHalf;
 uniform vec3 uCam; uniform vec2 uCentre; uniform float uPx; uniform float uDetail;
+uniform vec2 uCullDir; uniform float uCullCos; uniform float uCullNear;
 uniform float uS; uniform float uN; uniform vec2 uOrigin;
 uniform float uRin; uniform float uRout; uniform float uThin; uniform float uWide; uniform float uHK; uniform float uWK; uniform vec3 uTint;
 varying float vTip; varying float vShow;
@@ -457,6 +458,10 @@ const GRASS_VERT_BODY = /* glsl */`
   ivec2 gCell = ivec2(uOrigin) + ivec2(gId % gn, gId / gn);
   vec4 r1 = gRand(gCell, 1u), r2 = gRand(gCell, 2u), r3 = gRand(gCell, 3u);
   vec2 gRoot = (vec2(gCell) + r1.xy) * uS;
+  // (out of the camera's view, past a few metres round it: nothing worked out, nothing drawn. Every tuft behind the
+  // camera was being worked out in full, only to fade to nothing; the mirrors turn this off while they draw)
+  { vec2 gv = gRoot - uCam.xz; float gvl = length(gv);
+    if (gvl > uCullNear && dot(gv, uCullDir) < uCullCos * gvl) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } }
   vec2 gm = gMask(gRoot);
   float gGround = gm.y;
   vec3 gRoot3 = vec3(gRoot.x, gGround, gRoot.y);
@@ -533,10 +538,20 @@ const GRASS_VERT_BODY = /* glsl */`
 `;
 
 // One material per ring (same program, its own numbers)
+// WHAT THE CAMERA CAN SEE, shared by every field: the way it looks, and how wide (as a cosine, with a margin)
+const CULL = { uCullDir: { value: new THREE.Vector2(0, 1) }, uCullCos: { value: -2 }, uCullNear: { value: 6 } };
+let cullOn = true, cullCos = -2;
+// (the mirrors and other cameras looking another way: grass all round while they draw, then back)
+export function grassCull(on) { cullOn = on; CULL.uCullCos.value = on ? cullCos : -2; }
+function setCullView(dx, dz, halfView) {
+  const l = Math.hypot(dx, dz) || 1; CULL.uCullDir.value.set(dx / l, dz / l);
+  cullCos = halfView + 0.4 >= Math.PI ? -2 : Math.cos(halfView + 0.4);
+  if (cullOn) CULL.uCullCos.value = cullCos;
+}
 function fieldMaterial(shared, ring, tex = BLADE_TEX) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, ring, wakeUniforms);
+    Object.assign(shader.uniforms, shared, ring, wakeUniforms, CULL);
     shader.vertexShader = GRASS_VERT_HEAD + shader.vertexShader.replace('#include <begin_vertex>', GRASS_VERT_BODY);
     // Leaf translucency: with the sun behind the grass, light comes through the blades
     // (more at the tips), glowing yellow-green; in shadow it doesn't (it's the sun's light, shaded)
@@ -552,7 +567,7 @@ function fieldMaterial(shared, ring, tex = BLADE_TEX) {
       }
       #endif`);
   };
-  mat.customProgramCacheKey = () => 'tt-grassfield-2';
+  mat.customProgramCacheKey = () => 'tt-grassfield-3';
   return mat;
 }
 
@@ -774,7 +789,9 @@ export class GrassField {
   update(x, z, dx, dz, halfView, y) {
     const S = this.shared;
     S.uCam.value.set(x, y ?? this.groundY + groundAt(x, z) + 1.5, z);
-    S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));   // (a tuft's size on screen per metre, ~ at 1000 dots across)
+    S.uPx.value = 500 / Math.tan(Math.max(0.05, Math.min(halfView, 1.45)));
+    setCullView(dx, dz, halfView ?? Math.PI);
+    CULL.uCullNear.value = 6 + 1.5 * Math.max(0, S.uCam.value.y - this.groundY - groundAt(x, z));   // (from up high, looking down, more of it's in view)   // (a tuft's size on screen per metre, ~ at 1000 dots across)
     // The bubble's centre: ahead of the camera the way it looks (in the chase view the car sits in
     // the middle of the thickest grass, not at its front edge with the lushest patch trailing behind)
     // (it glides there, so turning the camera doesn't sweep grass in and out; a jump, like a reset, snaps)

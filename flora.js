@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 23;
+export const BUILD = 24;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -586,10 +586,29 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
       // THE TREES' SHADOWS: each crown's simple solid shape, drawn only into the shadow (never seen), within 150 m.
       // A fraction of what the leaves themselves would cost there
       if (shadows && !isMobile) parts.push([new LodInstances(SHADOW_ONLY, n, [{ geo: kind.model.simple, far: 150, shadow: true }], { cell: 40 }), 'shadow']);
+    } else {
+      // EVERYTHING ELSE, ONLY WHERE IT CAN BE SEEN: bushes, clumps of long grass and the far forest were each drawn
+      // in full all round the circuit every frame, kilometres off and behind the camera too. Now only those in
+      // view, and the small ones only as far as they'd still show (the bush's leafy cards nearer than its solid
+      // middle; long grass out to 90 m), fading out rather than popping
+      const n = Math.max(1, kind.count);
+      if (isTree && forest) {
+        const leafMatF = parts[1][1];
+        parts.length = 0;
+        parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: 350, shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
+          [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: 6000 }], { cell: 60, behind: 90 })]);
+      } else if (!isTree && kind.model.bush) {
+        parts.length = 0;
+        parts.push([new LodInstances(shrubMat, n, [{ geo: kind.model.core, far: 260 }], { cell: 40, behind: 50 })],
+          [new LodInstances(shrubCards, n, [{ geo: kind.model.cards, far: 140 }], { cell: 40, behind: 50 })]);
+      } else if (!isTree && kind.name === 'grass') {
+        parts.length = 0;
+        parts.push([new LodInstances(grassMat, n, [{ geo: kind.model, far: 90 }], { cell: 30, behind: 35 })]);
+      }
     }
     const meshes = parts.map(([geo, mat]) => {
       if (geo instanceof LodInstances) {
-        geo.castShadow = shadows && !isMobile && (mat === 'trunk' || mat === 'shadow');
+        geo.castShadow = shadows && !isMobile && (mat === 'trunk' ? !forest : mat === 'shadow');
         geo.receiveShadow = true;
         geo.count = 0;
         scene.add(geo);

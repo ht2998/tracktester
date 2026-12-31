@@ -21,7 +21,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 2;
+export const BUILD = 3;
 
 const ALL = new Set();
 let detail = 1;                 // 1 normal; lower brings the simpler shapes in sooner
@@ -135,7 +135,7 @@ export class LodInstances extends THREE.Object3D {
   update(cam, fx, fz, halfView, scale, dt) {
     if (!this.visible) return;
     if (!this.cells) this._makeCells();
-    let changed = this.dirty;
+    let changed = this.dirty, levelChanged = this.dirty;
     this.dirty = false;
     const L = this.levels;
     for (const c of this.cells) {
@@ -152,15 +152,19 @@ export class LodInstances extends THREE.Object3D {
       let target = -1;
       for (let k = 0; k < L.length; k++) if (seen < L[k].far * scale) { target = k; break; }
       if (target !== c.level) {
+        levelChanged = true;
         if (c.level === -2 || !inView || !c.inView) { c.prev = -1; c.t = 1; }      // (coming into view: no blend)
         else { c.prev = c.level; c.t = 0; }
         c.level = target;
         changed = true;
       }
       c.inView = inView;
-      if (c.t < 1) { c.t = Math.min(1, c.t + dt / this.fadeTime); changed = true; }
+      if (c.t < 1) { c.t = Math.min(1, c.t + dt / this.fadeTime); changed = true; if (c.t >= 1) levelChanged = true; }   // (a blend ending: always written)
     }
     if (!changed) return;
+    // (only blends going on: rewritten every third frame, not every frame; every copy's numbers were being copied
+    // out and sent to the graphics card each frame while any cell anywhere was fading)
+    if (!levelChanged && (this._skip = ((this._skip || 0) + 1) % 3) !== 0) return;
     // Write out the copies each shape draws this frame
     const n = L.map(() => 0), m = this.mats, cols = this.cols;
     const put = (k, c, f) => {
