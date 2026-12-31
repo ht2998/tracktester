@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 25;
+export const BUILD = 26;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -650,7 +650,10 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
       parts.push(
         [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
         [new LodInstances(leafMatB, n, [{ geo: kind.model.leaves, far: NEAR }, { geo: kind.model.mid, far: FAR }], { cell: 40 })],
-        [new LodInstances(bubbleMats.far, n, [{ geo: null, far: FAR }, { geo: kind.model.simple, far: 5000 }], { cell: 40 })]);
+        // (far off: a picture of the tree itself, from the side you see it from, instead of the blob)
+        renderer ? (() => { const imp = impostorFor(renderer, kind.model, leafMatB, bubbleMats.trunk, isMobile);
+          return [new LodInstances(imp.mat, n, [{ geo: null, far: FAR }, { geo: imp.geo, far: 5000 }], { cell: 40 })]; })()
+          : [new LodInstances(bubbleMats.far, n, [{ geo: null, far: FAR }, { geo: kind.model.simple, far: 5000 }], { cell: 40 })]);
       // THE TREES' SHADOWS: each crown's simple solid shape, drawn only into the shadow (never seen), within 150 m.
       // A fraction of what the leaves themselves would cost there
       if (shadows && !isMobile) parts.push([new LodInstances(SHADOW_ONLY, n, [{ geo: kind.model.simple, far: 150, shadow: true }], { cell: 40 }), 'shadow']);

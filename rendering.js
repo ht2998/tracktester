@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 330;
+const BUILD = 331;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -684,7 +684,7 @@ const flora = (() => {
       },
     });
     const near = buildFlora(scene, {
-      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical',
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical',
       area: { minX: minX - 260, maxX: maxX + 260, minZ: minZ - 260, maxZ: maxZ + 260 },
       colliders,
       canPlace: (x, z, clear) => {
@@ -699,7 +699,7 @@ const flora = (() => {
     // the barriers (12 m past the track and its run-offs) out to 65 m, so the circuit sits in woods
     // rather than on a bare plain. In the detail bubble, so it costs little.
     const belt = buildFlora(scene, {
-      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 91, density: Q(1.3, 2),
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 91, density: Q(1.3, 2),
       area: { minX: minX - 90, maxX: maxX + 90, minZ: minZ - 90, maxZ: maxZ + 90 },
       colliders,
       canPlace: (x, z) => {
@@ -711,7 +711,7 @@ const flora = (() => {
     // saplings and bushes along the woods' edge, so the trees step down to the grass instead of
     // standing in a wall of trunks
     const edge = buildFlora(scene, {
-      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 133, density: Q(0.6, 0.9), size: 0.42,
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 133, density: Q(0.6, 0.9), size: 0.42,
       area: { minX: minX - 60, maxX: maxX + 60, minZ: minZ - 60, maxZ: maxZ + 60 },
       colliders,
       canPlace: (x, z) => {
@@ -725,13 +725,13 @@ const flora = (() => {
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
   const onIslands = buildFlora(scene, {
-    isMobile: GFX_LOW, style: 'temperate', seed: 99, density: 0.6, groves: false,
+    renderer, isMobile: GFX_LOW, style: 'temperate', seed: 99, density: 0.6, groves: false,
     area: { minX: -310, maxX: 310, minZ: -310, maxZ: 310 },
     colliders,
     canPlace: (x, z, clear, isTree) => onIsland(x, z, isTree ? 3 : 0.8) && !nearSolid(x, z, 2),
   });
   const woods = buildFlora(scene, {
-    isMobile: GFX_LOW, style: 'temperate',
+    renderer, isMobile: GFX_LOW, style: 'temperate',
     area: { minX: -480, maxX: 480, minZ: -480, maxZ: 480 },
     colliders,
     canPlace: (x, z) => !(Math.abs(x) < 310 && Math.abs(z) < 310) && !underRoof(x, z) && !nearSolid(x, z, 4),
