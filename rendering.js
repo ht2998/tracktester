@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 349;
+const BUILD = 350;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4142,7 +4142,7 @@ function collide(now) {
       lastCrashAt = now;
       if (hitSpeed > 12) crashFlash = 1.5;      // (the marshals near it flinch)
       if (hitSpeed > 30 && teleportGrace <= 0 && !physics.damageOff) raceControl?.medical?.({ x: physics.x, z: physics.z });   // (a big one: the medical car's sent)
-      if (teleportGrace <= 0 && !physics.damageOff) noteBigHit(hitSpeed, zone);
+      if (teleportGrace <= 0 && !physics.damageOff) { noteBigHit(hitSpeed, zone); cellHit(hitSpeed, zone); }
       headKick(hitSpeed, zone);                                   // (his head thrown by the hit)
       physics.crashHit({ zone, speed: hitSpeed, along, across });
       // Dent the body where it struck (on the bodywork, not the wheel
@@ -5789,6 +5789,26 @@ function driverInCar(show) {
 }
 // (collide() tells this how hard the last big hit was)
 let bigHitZone = 'front', bigHitDone = false;
+// THE DRIVER'S CELL HAS LIMITS: a race car's carbon tub takes any real crash and stays whole, but every hit past what
+// it's built for (about 160 km/h head on into something solid) wears it down; a road car has no tub and no cage, so
+// its cabin gives way much sooner, the sides sooner still. Worn through (1): the cockpit caves in round him and he
+// can't get out by himself (the rescue takes a while); far past it (1.6), or blown up with him still in it: fatal
+let cellDamage = 0, cellCrushed = 0, trappedT = 0;
+function cellHit(v, zone) {
+  const tub = IS_F1 && !IS_ROAD, side = zone === 'left' || zone === 'right';
+  const k = tub ? Math.max(0, v - 45) / 70 : Math.max(0, v - 22) / 40 * (side ? 1.4 : 1);
+  if (k <= 0) return;
+  cellDamage += k;
+  if (cellDamage >= 1 && cellCrushed < 1) { cellCrushed = 1; crushCell(zone, 1); }
+  if (cellDamage >= 1.6 && cellCrushed < 2) { cellCrushed = 2; crushCell(zone, 1.8); }
+}
+function crushCell(zone, k) {
+  // (the cockpit's sides pushed in from the side it was hit, the top (halo, hoop or roof) pressed down over him)
+  const sx = zone === 'left' ? 1 : zone === 'right' ? -1 : 0, z0 = IS_ROAD ? -0.2 : 0.1;
+  for (const s of sx ? [sx] : [1, -1]) dents.push({ x: s * 0.45, y: 0.55, z: z0, dx: -s, dy: 0, dz: 0, depth: 0.16 * k * (sx ? 1.3 : 0.8), r: 0.55, seed: Math.random() * 100 });
+  dents.push({ x: 0, y: IS_ROAD ? 1.15 : 0.95, z: z0, dx: 0, dy: -1, dz: 0, depth: 0.14 * k, r: 0.6, seed: Math.random() * 100 });
+  dentBatch = 'all';
+}
 function noteBigHit(v, zone = 'front') { if (v > bigHit || bigHitT > 6) { bigHit = v; bigHitZone = zone; } bigHitT = 0; }
 
 // HIS HEAD UNDER G: thrown forward under braking, back under power, out to
@@ -5830,6 +5850,10 @@ function updateDriverEscape(dt) {
   const still = Math.hypot(physics.vx, physics.vy) < 1, inPit = pits && pits.phase !== 'off';
   burnStill = still && !inPit && !driverOut ? burnStill + dt : 0;
   const broken = physics.engineDead || physics.tyres.some((t) => t.detached) || physics.wrecked;
+  // (his cell crushed past saving, or the car blown up with him still in it: he doesn't come out of that)
+  if (!driverOut && (cellDamage >= 1.6 || exploded)) { driverKilled(); return; }
+  // (crushed in round him: trapped, waiting for the rescue to cut him out, a good while)
+  if (!driverOut && cellDamage >= 1) { trappedT = still ? trappedT + dt : 0; if (trappedT < 25) return; }
   let how = null;
   if ((physics.burning || exploded) && burnStill > 1.5) how = 'fire';
   else if (bigHit >= 40 && bigHitT < 12) { if (burnStill > 3.5) how = 'hurt'; }
@@ -6469,7 +6493,7 @@ function clearDriverOut() {
   { const D = carModel.car.userData.f1?.door; if (D) { D.l.set(0); D.r.set(0); } doorAnim = null; }   // (his door shut again)
   if (driverOut) { scene.remove(driverOut.person.root); if (driverOut.later?.marshal) scene.remove(driverOut.later.marshal.root); driverOut = null; }
   driverHeadHit = null;
-  burnStill = 0; bigHit = 0; driverDead = false;
+  burnStill = 0; bigHit = 0; driverDead = false; cellDamage = 0; cellCrushed = 0; trappedT = 0;
   driverInCar(true);
   setDeathScreen(false);
 }
@@ -6673,7 +6697,7 @@ function returnToTrack() {
   if (exploded || physics.wrecked) repairAll();
   physics.putOut();
   if (driverOut || driverDead) clearDriverOut();     // (back in his seat)
-  bigHit = 0; burnStill = 0;
+  bigHit = 0; burnStill = 0; cellDamage = 0; cellCrushed = 0; trappedT = 0;
   let x, z, h;
   if (pits?.holding) pits.reset();
   if (racing) {
