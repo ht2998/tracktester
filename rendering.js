@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 336;
+const BUILD = 337;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3764,6 +3764,7 @@ function focusAt(v) {
 // Ten seconds or more in it and coming out, a fit of coughing; thirty seconds in it and he passes out where he
 // stands, and stays down
 let smokeTick = 0.5;
+const CAM_STOPS = new Set(['armco', 'tyres', 'concrete', 'tecpro', 'fence', 'wall']);   // (what the orbiting camera stays this side of)
 let shadowFt = 16, shadowLast = 0, shadowTick = 0;
 const shadowCam = new THREE.Vector3();
 const _sm = new THREE.Vector3();
@@ -4839,6 +4840,15 @@ function updateCamera(dt) {
     camera.position.add(carPos).sub(lastCarPos);
     controls.target.set(carPos.x, gy + 0.45, carPos.z);
     controls.update();
+    // (never out past the barriers: looking for one between the car and the camera, the camera stops on this side
+    // of it, a little in front; the car driving at the camera pushes it no further, it stays at the barrier)
+    { const dx = camera.position.x - carPos.x, dz = camera.position.z - carPos.z, L = Math.hypot(dx, dz);
+      for (let t = 1; t < L; t += 0.5) {
+        const x = carPos.x + dx / L * t, z = carPos.z + dz / L * t;
+        let hit = false;
+        for (const c of collidersNear(x, z)) if (CAM_STOPS.has(c.kind) && !c.broken && !c.gone && x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3) { hit = true; break; }
+        if (hit) { const k = Math.max(0.8, t - 0.6) / L; camera.position.x = carPos.x + dx * k; camera.position.z = carPos.z + dz * k; camera.lookAt(controls.target); break; }
+      } }
     const under = groundAt(camera.position.x, camera.position.z) + 0.15;
     if (camera.position.y < under) {
       camera.position.y = under;
