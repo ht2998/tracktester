@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 27;
+export const BUILD = 28;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -630,6 +630,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const tint = new THREE.Color();
   let total = 0;
+  const spots = [];
   for (const kind of kinds) {
     const isTree = kind.name === 'palm' || kind.name === 'tree';
     if (isTree) { crownNormals(kind.model.leaves); crownNormals(kind.model.mid); }
@@ -712,6 +713,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
         mesh.setMatrixAt(placed, m4);
         mesh.setColorAt?.(placed, tint);
       }
+      if (isTree) spots.push([x, z, s]);
       if (isTree && colliders) {
         const r = kind.trunkR * s;
         // (and which tree it is, so it can be knocked over)
@@ -729,6 +731,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
 
   return {
     count: total,
+    placed: spots,   // (where each tree went: [x, z, size], for the dark ground under the woods)
     // every frame: the wind at ground level (m/s) and the time
     setWind(x, z, time) {
       uniforms.uWind.value.set(x, z);

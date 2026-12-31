@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 337;
+const BUILD = 338;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -528,11 +528,21 @@ const GRASS = { minX: -24, maxX: -5, minZ: 16, maxZ: 44 };
 // They keep a little away from the edges, and out of the buildings.
 // (grass right up to the track's edge, a hand's width off, and 70 cm off beside a kerb; never on
 // the gravel, gravel stones never on the grass, nothing in the pit lane or under a roof: see cleanly)
+// THE WOODS' EDGE: a few rows of trees just behind the barriers, all the way round, thick enough that you can't see
+// past them. How far back it starts, how deep it is, and where it opens up are all from one smooth pattern across
+// the ground, so it's uneven, clumping and thinning; under it the ground is dark and nothing mown grows (see below)
+const wallNoise = (x, z, k) => 0.5 + 0.5 * Math.sin(x * 0.0123 * k + Math.sin(z * 0.0087 * k + 1.1) * 2.2) * Math.cos(z * 0.0109 * k + 1.3 + Math.sin(x * 0.0071 * k) * 1.7);
+const wallBand = (x, z) => {
+  if (wallNoise(x + 900, z - 300, 0.7) < 0.12) return null;                     // (here and there it opens up)
+  const e0 = 34 + 22 * wallNoise(x, z, 1), depth = 12 + 16 * wallNoise(x - 500, z + 700, 1.3);
+  return [e0, e0 + depth];
+};
+const inWall = (x, z) => { if (!SEPANG) return false; const b = wallBand(x, z); if (!b) return false; const e = sepang.edgeDist(x, z); return e > b[0] + 2 && e < b[1] - 1.5; };
 const surfaceClear = (want) => (x, z) => !(rain.roofAt(x, z) > 0) && !pits?.inLane?.(x, z) && sepang.cleanly(want, x, z);
 const grass = SEPANG
-  ? new GrassField(scene, surfaceClear('grass'), {
+  ? new GrassField(scene, (x, z) => surfaceClear('grass')(x, z) && !inWall(x, z), {
     // (quick: plainly grass on the circuit's 1 m map, three squares clear of anything else, and not under a roof)
-    quick: (x, z) => { for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) if (sepang.surfaceAt(x + dx, z + dz) !== 'grass') return false; return !(rain.roofAt(x, z) > 0); },
+    quick: (x, z) => { for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) if (sepang.surfaceAt(x + dx, z + dz) !== 'grass') return false; return !(rain.roofAt(x, z) > 0) && !inWall(x, z); },
     groundY: sepang.groundY, near: Q(8, 10), far: GFX_ULTRA ? 160 : Q(55, 110), outer: 1.5,   // (outer: the light grass reaching half as far again) density: GFX_ULTRA ? 28 : Q(11, 21), maxTufts: GFX_ULTRA ? 170000 : Q(35000, 110000),   // (out as far as you look: the grass in view, not a ring round the car)   // (thicker: all one instanced tuft)
   })
   : new GrassPatch(scene, GRASS, { tufts: Q(15000, 40000) });
@@ -641,6 +651,27 @@ const onIsland = (x, z, margin = 0) => ISLANDS.some((o) => Math.hypot(x - o.x, z
 // at the test area, woods round the edges of the driving ground. The tree
 // trunks are solid.
 const beforeFlora = new Set(scene.children);
+// UNDER THE WOODS, DARK: a soft dark patch on the ground under each tree of the woods' edge (where they crowd
+// together, darker still), so the woods read as deep and shaded, going on into the dark, not a row of trees on
+// bright grass. One shape drawn many times: one draw for all of them
+function wallShade(spots) {
+  if (!spots.length) return;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0b120a, map: tex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  spots.forEach(([x, z, s], i) => {
+    const hx = groundAt(x + 2, z, -1e9) - groundAt(x - 2, z, -1e9), hz = groundAt(x, z + 2, -1e9) - groundAt(x, z - 2, -1e9);
+    n.set(-hx / 4, 1, -hz / 4).normalize(); q.setFromUnitVectors(up, n);
+    const r = 11 * s; m4.compose(p.set(x, 0.06, z), q, sc.set(r, 1, r)); mesh.setMatrixAt(i, m4);   // (lifted onto the hills with the trees: liftOntoGround)
+  });
+  mesh.frustumCulled = false; mesh.renderOrder = -1;
+  scene.add(mesh);
+}
 const flora = (() => {
   const colliders = echoSurfaces.colliders || (echoSurfaces.colliders = []);
   const roofs = echoSurfaces.roofs || [];
@@ -686,7 +717,7 @@ const flora = (() => {
     // thick woods further out: lots of trees in simpler shapes, kept well
     // away from the track (you see them across the run-offs and beyond)
     const woods = buildFlora(scene, {
-      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77,
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77, density: 0.35,   // (thinned: behind the woods' edge only the skyline shows)
       area: { minX: minX - 600, maxX: maxX + 600, minZ: minZ - 600, maxZ: maxZ + 600 },
       colliders,
       canPlace: (x, z) => {
@@ -719,9 +750,23 @@ const flora = (() => {
         if (S(x, z) !== 'grass') return false;
         if (isTree && !pastBarrier(x, z)) return false;
         const e = sepang.edgeDist(x, z);
-        return e > 12 && e < 65 && !underRoof(x, z) && !nearSolid(x, z, 4);
+        const b = wallBand(x, z);
+        return e > 12 && e < (b ? b[0] : 65) && !underRoof(x, z) && !nearSolid(x, z, 4);
       },
     });
+    // the woods' edge itself: tight rows of trees in the band (gaps where it opens up, round buildings and stands)
+    const wall = buildFlora(scene, {
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 177, density: Q(0.9, 2.2),
+      area: { minX: minX - 120, maxX: maxX + 120, minZ: minZ - 120, maxZ: maxZ + 120 },
+      colliders,
+      canPlace: (x, z) => {
+        if (S(x, z) !== 'grass') return false;
+        const b = wallBand(x, z); if (!b) return false;
+        const e = sepang.edgeDist(x, z);
+        return e > b[0] && e < b[1] && !underRoof(x, z) && !nearSolid(x, z, 10) && pastBarrier(x, z);
+      },
+    });
+    wallShade(wall.placed || []);
     // saplings and bushes along the woods' edge, so the trees step down to the grass instead of
     // standing in a wall of trunks
     const edge = buildFlora(scene, {
@@ -735,7 +780,7 @@ const flora = (() => {
         return e > 8 && e < 16 && !underRoof(x, z) && !nearSolid(x, z, 2.5);
       },
     });
-    return { count: near.count + woods.count + belt.count + edge.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); edge.setWind(x, z, t); } };
+    return { count: near.count + woods.count + belt.count + edge.count + wall.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); edge.setWind(x, z, t); wall.setWind(x, z, t); } };
   }
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
