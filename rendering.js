@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 362;
+const BUILD = 363;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3980,7 +3980,7 @@ let smokeTick = 0.5, peopleTick = 0;
 // (and the same for the service vehicles parked round the track (ambulances, cranes, safety cars): each nearly a
 // hundred pieces too; past 350 m, not drawn)
 let bigGroups = null, smallThings = null;
-function cullPeople() {
+function cullPeople() {   // (never the player's own driver)
   const cam = camera.position;
   if (!bigGroups) { bigGroups = []; for (const c of scene.children) { if (c.type !== 'Group' || c === carModel.car) continue; let n = 0; c.traverse((o) => { if (o.isMesh) n++; }); if (n > 20 && n < 200 && new THREE.Box3().setFromObject(c).getSize(new THREE.Vector3()).length() < 14) bigGroups.push(c); } }   // (small things only: a person, a van; never a building or a whole layer of scenery)
   // (and every other small fixed thing standing alone, a sign, a post, a cone: hidden once it's only a few pixels
@@ -4004,13 +4004,11 @@ function cullPeople() {
   for (const p of PersonFigure.all) {
     const r = p.root; if (!r?.parent) continue;
     const far = Math.abs(r.position.x - cam.x) > 170 || Math.abs(r.position.z - cam.z) > 170 || Math.hypot(r.position.x - cam.x, r.position.z - cam.z) > 170;
-    if (far && r.visible && r.parent === scene && p !== sandbox?.me) { r.visible = false; r.userData.farHidden = true; }
+    if (far && r.visible && r.parent === scene && p !== sandbox?.me && p !== driverOut?.person) { r.visible = false; r.userData.farHidden = true; }
     else if (!far && r.userData.farHidden) { r.visible = true; r.userData.farHidden = false; }
   }
 }
 const CAM_STOPS = new Set(['armco', 'tyres', 'concrete', 'tecpro', 'fence', 'wall']);   // (what the orbiting camera stays this side of)
-let shadowFt = 16, shadowLast = 0, shadowTick = 0;
-const shadowCam = new THREE.Vector3();
 const _sm = new THREE.Vector3();
 function breatheSmoke(dt) {
   const cam = camera.position;
@@ -7640,14 +7638,9 @@ renderer.setAnimationLoop(() => {
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure(); bigSurfacesNoShadow(dt);
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
-  // SHADOWS LESS OFTEN WHEN IT'S STRUGGLING: drawn every frame while the game keeps up (over about 48 a second);
-  // slower than that, every other frame, the cars' own shadows lagging a touch rather than the whole game. A
-  // jump of the camera (a reset, a new view) always redraws them at once
-  { const now = performance.now(); shadowFt += (Math.min(100, now - (shadowLast || now)) - shadowFt) * 0.05; shadowLast = now;
-    const jumped = camera.position.distanceToSquared(shadowCam) > 400; shadowCam.copy(camera.position);
-    shadowTick = (shadowTick + 1) % 2;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = jumped || shadowFt < 21 || shadowTick === 0; }
+  // SHADOWS EVERY FRAME, always: the player's car and driver never lag their own shadow (they were drawn every
+  // other frame when the game was struggling)
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
