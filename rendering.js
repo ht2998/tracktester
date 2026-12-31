@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 346;
+const BUILD = 347;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -476,20 +476,22 @@ function inGravel(x, z) {
 function makeGravelMaps() {
   // (a photographed limestone gravel, its colour and its bumps: Poly Haven's CC0 gravel)
   const L = new THREE.TextureLoader();
-  const colourMap = L.load('gravelcol.jpg'), normalMap = L.load('gravelnrm.jpg');
+  // (all four of its maps now: colour, bumps, and how rough it is (the dusty gaps fully matt, the stones' worn tops a
+  // touch less) and how shaded the gaps between the stones are, both made from the same gravel's height map)
+  const colourMap = L.load('gravelcol.jpg'), normalMap = L.load('gravelnrm.jpg'), roughnessMap = L.load('gravelrough.jpg'), aoMap = L.load('gravelao.jpg');
   colourMap.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [colourMap, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
-  return { colourMap, normalMap };
+  for (const t of [colourMap, normalMap, roughnessMap, aoMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  return { colourMap, normalMap, roughnessMap, aoMap };
 }
 
 function buildGravel() {
   const shades = GRAVEL_SHADES;
-  const { colourMap, normalMap } = makeGravelMaps();
+  const { colourMap, normalMap, roughnessMap, aoMap } = makeGravelMaps();
   const w = GRAVEL.maxX - GRAVEL.minX, d = GRAVEL.maxZ - GRAVEL.minZ;
-  for (const t of [colourMap, normalMap]) t.repeat.set(w / 3.5, d / 3.5);   // each tile is 3.5 m: stones about 1-3 cm
+  for (const t of [colourMap, normalMap, roughnessMap, aoMap]) t.repeat.set(w / 3.5, d / 3.5);   // each tile is 3.5 m: stones about 1-3 cm
   const patch = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ map: colourMap, normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 })
+    new THREE.MeshStandardMaterial({ map: colourMap, normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, roughnessMap, aoMap, aoMapIntensity: 1 })
   );
   patch.rotation.x = -Math.PI / 2;
   patch.position.set((GRAVEL.minX + GRAVEL.maxX) / 2, 0.004, (GRAVEL.minZ + GRAVEL.maxZ) / 2);
