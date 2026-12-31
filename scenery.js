@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 37;
+export const BUILD = 38;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1252,16 +1252,29 @@ export function rampHeight(x, z) {
   }
   return 0;
 }
+// WORN CONCRETE (Poly Haven's CC0 Concrete Layers 02, all four maps): for the older, rougher concrete (the test area's
+// ramps and steps), tiled rx by ry times across a surface. The pictures are loaded once and shared
+const _worn = {};
+function wornConcrete(rx, ry, extra = {}) {
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 0.9, ...extra });
+  const L = new THREE.TextureLoader();
+  for (const [k, f] of [['map', 'concworn.jpg'], ['normalMap', 'concwornnrm.jpg'], ['roughnessMap', 'concwornrough.jpg'], ['aoMap', 'concwornao.jpg']]) {
+    if (!_worn[k]) { _worn[k] = L.load(f); _worn[k].wrapS = _worn[k].wrapT = THREE.RepeatWrapping; if (k === 'map') _worn[k].colorSpace = THREE.SRGBColorSpace; }
+  }
+  const t = (k) => { const c = _worn[k].clone(); c.repeat.set(rx, ry); c.needsUpdate = true; return c; };
+  return new THREE.MeshStandardMaterial({ map: t('map'), normalMap: t('normalMap'), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 1, roughnessMap: t('roughnessMap'), aoMap: t('aoMap'), aoMapIntensity: 1, ...extra });
+}
 function buildRamps(scene, list) {
   const speck = canvasTexture(128, 128, (g, w, h) => {
     g.fillStyle = '#9a968e'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.07)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
   });
-  const mat = new THREE.MeshStandardMaterial({ map: speck, color: 0x8a8884, vertexColors: true, roughness: 0.9 });
+  void speck;
   for (const def of list) {
     const r = { ...def, minX: def.cx - def.w / 2, maxX: def.cx + def.w / 2, minZ: def.z0, maxZ: def.z0 + def.prof[def.prof.length - 1][0] };
     RAMPS.push(r);
     const L = r.maxZ - r.minZ, nx = 14, nz = Math.ceil(L / 0.25);
+    const mat = wornConcrete(r.w / 3, L / 3, { vertexColors: true, color: 0xb8b4ac });
     const geo = new THREE.PlaneGeometry(r.w, L, nx, nz);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, uv = geo.attributes.uv, col = [];
@@ -1387,7 +1400,7 @@ export function stairsAt(x, z) {
 }
 function buildStairs(scene, x0, z0, { width = 2.4, n = 12, riser = 0.17, tread = 0.3, deck = 4 } = {}) {
   STAIRS.push({ x0, z0, width, n, riser, tread, H: n * riser, y0: groundAt(x0, z0) });
-  const H = n * riser, mat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
+  const H = n * riser, mat = wornConcrete(0.5, 0.5);
   const nose = new THREE.MeshStandardMaterial({ color: 0xd8b13a, roughness: 0.7 });
   const rail = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: 0.4, metalness: 0.6 });
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
