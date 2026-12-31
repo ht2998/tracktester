@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 326;
+const BUILD = 328;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1896,14 +1896,21 @@ function openSandbox(quiet = false) {
         out.push({ kind: c.kind, base, top: base + (c.top ?? BARRIER_TOP[c.kind] ?? 3),
           ob: c.ob || { x: (c.minX + c.maxX) / 2, z: (c.minZ + c.maxZ) / 2, ux: 1, uz: 0, hl: (c.maxX - c.minX) / 2, hw: (c.maxZ - c.minZ) / 2 } });
       }
-      const car = (P, heavy) => {
-        if (!P || Math.hypot(P.x - x, P.z - z) > 6) return;
-        const h = P.heading, sn = Math.sin(h), cs = Math.cos(h);
-        out.push({ kind: 'car', top: groundAt(P.x, P.z) + (heavy ? 2.3 : 0.85), vel: [sn * P.vx + cs * P.vy, cs * P.vx - sn * P.vy],
-          ob: { x: P.x, z: P.z, ux: sn, uz: cs, hl: heavy ? 2.2 : 1.5, hw: heavy ? 1.1 : 0.8 } });
+      // (a car, as long as it's built: nose to tail, the crash structures at either end too, which people walked
+      // straight through when it was a box 3 m long; the nose and the tail narrower than the middle)
+      const car = (P, heavy, obj) => {
+        if (!P || Math.hypot(P.x - x, P.z - z) > 8) return;
+        const h = P.heading, sn = Math.sin(h), cs = Math.cos(h), g = groundAt(P.x, P.z), F = footprint(obj);
+        const vel = [sn * P.vx + cs * P.vy, cs * P.vx - sn * P.vy];
+        if (heavy || !F) { out.push({ kind: 'car', top: g + (heavy ? 2.3 : 0.85), vel, ob: { x: P.x, z: P.z, ux: sn, uz: cs, hl: heavy ? 2.2 : 1.5, hw: heavy ? 1.1 : 0.8 } }); return; }
+        const seg = (z0, z1, hw, top) => { const m = (z0 + z1) / 2; out.push({ kind: 'car', top: g + top, vel, ob: { x: P.x + sn * m, z: P.z + cs * m, ux: sn, uz: cs, hl: (z1 - z0) / 2, hw } }); };
+        const L = F.front - F.rear, a = F.rear + L * 0.22, b = F.rear + L * 0.72;
+        seg(F.rear, a, F.hw * 0.7, Math.min(0.85, F.top));            // (the tail: gearbox, crash structure, the wing over it)
+        seg(a, b, F.hw, Math.min(0.85, F.top));                       // (the middle: wheels, sidepods, cockpit)
+        seg(b, F.front, F.hw * 0.85, Math.min(0.5, F.top));           // (the nose and the front wing)
       };
-      car(physics, heavyMode);
-      for (const c of aiField?.cars || []) if (!c.parked && c.model?.car?.visible) car(c.physics, false);
+      car(physics, heavyMode, carModel.car);
+      for (const c of aiField?.cars || []) if (!c.parked && c.model?.car?.visible) car(c.physics, false, c.model.car);
       return out;
     },
     // (the car's own driver, out beside it: where he stands, which way he faces, what he wears; and back in)
@@ -3738,13 +3745,47 @@ function focusAt(v) {
   const me = sandbox?.me; if (!me || sandbox.view === 1 || !me.root.parent) return v;
   const y = v.y; me.root.getWorldPosition(v); v.y = y; return v;
 }
-// knock someone flying (v: the push, in the world)
-function knockPerson(h, vx, vy, vz) {
+// BREATHING SMOKE (checked twice a second, for everyone within 80 m of the camera): thick smoke at head height counts.
+// Ten seconds or more in it and coming out, a fit of coughing; thirty seconds in it and he passes out where he
+// stands, and stays down
+let smokeTick = 0.5;
+const _sm = new THREE.Vector3();
+function breatheSmoke(dt) {
+  const cam = camera.position;
+  for (const p of PersonFigure.all) {
+    if (!p.root?.parent || p.root.visible === false || p.seated) continue;
+    p.root.getWorldPosition(_sm); if (Math.abs(_sm.x - cam.x) > 80 || Math.abs(_sm.z - cam.z) > 80) { p.smokeT = 0; continue; }
+    const y = _sm.y + (p.rag || p.dead ? 0.3 : 1.6);
+    const d = engineSmoke.densityAt(_sm.x, y, _sm.z) + dieselSmoke.densityAt(_sm.x, y, _sm.z) + smoke.densityAt(_sm.x, y, _sm.z) * 0.6;
+    if (d > 0.35) {
+      p.smokeT = (p.smokeT || 0) + dt;
+      if (p.smokeT >= 30 && !p.dead) { p.queue.length = 0; p.knock((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6, true); p.dead = true; p.smokeT = 0; }
+    } else if (p.smokeT) {
+      if (p.smokeT >= 10 && !p.dead) p.coughT = 2.5 + Math.random() * 2.5;
+      p.smokeT = 0;
+    }
+  }
+}
+// HOW BIG A CAR IS, measured off its own meshes once (in its own terms: the front and rear ends along it, its half
+// width, how high it stands)
+function footprint(obj) {
+  if (!obj) return null;
+  if (obj.userData._foot) return obj.userData._foot;
+  obj.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4();
+  obj.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry || o.isSkinnedMesh) return; const gm = o.geometry; if (!gm.boundingBox) gm.computeBoundingBox();
+    if (!gm.boundingBox || !isFinite(gm.boundingBox.min.x)) return; b.copy(gm.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
+    if (b.max.y - b.min.y < 3 && b.max.z - b.min.z < 8) box.union(b); });
+  if (box.isEmpty()) return null;
+  return (obj.userData._foot = { front: box.max.z, rear: box.min.z, hw: Math.max(box.max.x, -box.min.x), top: box.max.y - box.min.y });
+}
+// knock someone flying (v: the push, in the world; hard: always off his feet, never just a stumble)
+function knockPerson(h, vx, vy, vz, hard = false) {
   // (into his own surroundings' terms: some people stand in a group that's moved or turned)
   const par = h.p.root.parent;
   _pv.set(vx, vy, vz);
   if (par) { par.updateMatrixWorld(); const a = par.worldToLocal(_pw.set(h.x, h.y, h.z)).clone(); _pv.copy(par.worldToLocal(_pw.set(h.x + vx, h.y + vy, h.z + vz))).sub(a); }
-  h.p.knock(_pv.x, _pv.y, _pv.z);
+  h.p.knock(_pv.x, _pv.y, _pv.z, hard);
 }
 
 let hardestHit = 0;
@@ -4365,7 +4406,9 @@ function carTouches(along, side, pad) {
   const box = (a0, a1, hw) => along > a0 - pad && along < a1 + pad && Math.abs(side) < hw + pad;
   if (!IS_F1) return box(-CAR_REAR, CAR_FRONT, CAR_HALF_W);
   for (const [x, , z, front] of WHEELS) { const wr = WHEEL_RADIUS + pad; if ((along - z) ** 2 / (wr * wr) + (side - x) ** 2 / ((0.22 + pad) ** 2) < 1) return true; }
-  return box(CAR_FRONT - 0.65, CAR_FRONT, 0.9) || box(0.9, CAR_FRONT, 0.2) || box(-1.25, 0.75, 0.72) || box(-1.25, 0.9, 0.36) || box(-CAR_REAR, -1.25, 0.48);
+  // (the nose and the tail out to where the car really ends: its crash structures hit people too)
+  const F = footprint(carModel.car), FR = Math.max(CAR_FRONT, F?.front ?? 0), RR = Math.max(CAR_REAR, -(F?.rear ?? 0));
+  return box(FR - 0.65, FR, 0.9) || box(0.9, FR, 0.2) || box(-1.25, 0.75, 0.72) || box(-1.25, 0.9, 0.36) || box(-RR, -1.25, 0.48);
 }
 
 // WHAT IT DOES TO SOMEONE, by how fast he was hit (km/h): a knock he gets up from, or knocked
@@ -4485,7 +4528,7 @@ function runOver(dt) {
     if (along * sgn < -1) continue;
     p.p.hitUntil = now + 0.8;
     const push = v * 1.05, up = Math.min(9, 1.2 + v * 0.28), kick = (side >= 0 ? 1 : -1) * v * 0.22;
-    knockPerson(p, fx * push * sgn + fz * kick, up, fz * push * sgn - fx * kick);
+    knockPerson(p, fx * push * sgn + fz * kick, up, fz * push * sgn - fx * kick, true);   // (hit by a car: off his feet, every time)
     hurtPerson(p, v * 3.6, fx * push * sgn + fz * kick, up, fz * push * sgn - fx * kick);
   }
 }
@@ -7156,7 +7199,8 @@ renderer.setAnimationLoop(() => {
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
     updateWake(viewAt); focusAt(viewAt);
     setGroundHint(physics.air ? physics.pose.y : physics.ground.y);     // (which level things land on: the car's, on the bridge or under it)
-    if ((cullTick -= 1) <= 0) { cullTick = 6; cullScenery(camera.position); }   // (far scenery hidden, shadows only near: a few times a second)
+    if ((cullTick -= 1) <= 0) { cullTick = 6; cullScenery(camera.position); }
+    if ((smokeTick -= dt) <= 0) { smokeTick = 0.5; breatheSmoke(0.5); }   // (far scenery hidden, shadows only near: a few times a second)
     sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);

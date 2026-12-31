@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 62;
+export const BUILD = 63;
 
 import * as THREE from 'three';
 
@@ -174,7 +174,7 @@ const COMMON = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2
   ['IDLE_POCKETS', 5, 10], ['IDLE_NECK', 2, 3], ['IDLE_FOOT', 2, 4], ['IDLE_HANDS', 1.5, 3], ['IDLE_BROW', 1.2, 2]];
 const IDLE = COMMON;
 // (who stands how: everyone, then the men's and the women's own; each held for 6 to 10 seconds)
-const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10], ['IDLE_TALK', 5, 8], ['IDLE_PHONE', 6, 10], ['IDLE_NOD', 2, 3], ['IDLE_COUGH', 1.3, 1.8]];
+const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10], ['IDLE_TALK', 5, 8], ['IDLE_PHONE', 6, 10], ['IDLE_NOD', 2, 3]];   // (the cough is for coming out of smoke: see coughT)
 const STAND_BY_SEX = { m: [['IDLE_BEHIND', 6, 10], ['IDLE_THUMBS', 6, 10], ['IDLE_HIPS', 6, 9]], f: [['IDLE_HIP1', 6, 10], ['IDLE_ELBOW', 6, 10], ['IDLE_SHIFT', 6, 10]] };
 const IDLE_BY = {
   marshal: [...COMMON, ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_FIDDLE', 2, 4], ['MAR_SHADE', 2, 4]],
@@ -967,7 +967,10 @@ export class Person {
       }
     }
     const flinchPose = this.flinchT > 0 ? (this.want === 'SEAT' ? 'SEAT_FLINCH' : 'FLINCH') : null;
-    const P = POSES[flinchPose || (idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
+    // (coming out of thick smoke he's been in a while: a fit of coughing, whatever else he's at)
+    if (this.coughT > 0) this.coughT -= dt;
+    const coughing = this.coughT > 0 && !this.rag && !this.dead && !this.seated && !this.keyed;
+    const P = POSES[flinchPose || (coughing ? 'IDLE_COUGH' : idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
     // (a pose that moves while it's held: talking with the hands, a nod, a cough. Its `osc` list: [joint, how far,
     // how fast (Hz), shape]: 'sin' swinging, 'pulse' a sharp jerk each beat; added to the target, so it stays smooth)
     const osc = P.osc, ot = this.t;

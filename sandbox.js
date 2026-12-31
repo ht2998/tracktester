@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 51;
+export const BUILD = 52;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -880,6 +880,21 @@ export class Sandbox {
       else if (dSup < -0.35) { j.state = 'air'; j.v = 0; j.y = -dSup; j.vx = 0; j.vz = 0; }          // (walked off the edge: falling)
     }
     this.lastSup = sup;
+    // TOO STEEP TO WALK UP (a ramp's sides, a bank): over about 40 degrees (50 running at it) he can't get up it, and
+    // anything steeper than that he slides back down; only on the bare ground, not up on something
+    if (!j.state && !this.onCar) {
+      const G = this.ctx.groundAt, y0 = p.root.position.y + 0.5, e = 0.35;
+      if (Math.abs(sup - G(p.x, p.z, y0)) < 0.05) {
+        const gx = (G(p.x + e, p.z, y0) - G(p.x - e, p.z, y0)) / (2 * e), gz = (G(p.x, p.z + e, y0) - G(p.x, p.z - e, y0)) / (2 * e), sl = Math.hypot(gx, gz);
+        const limit = this.wish().run ? 1.2 : 0.85;
+        if (sl > limit && this._px != null) {
+          const ux = gx / sl, uz = gz / sl, up = (p.x - this._px) * ux + (p.z - this._pz) * uz;
+          const back = Math.max(0, up) + Math.min(0.6, (sl - limit) * 0.8) * dt * 3;     // (no way up, and sliding back)
+          p.x -= ux * back; p.z -= uz * back; p.root.position.x = p.x; p.root.position.z = p.z;
+        }
+      }
+    }
+    this._px = p.x; this._pz = p.z;
     if (j.state !== 'climb' && !this.posing) this.walls(p, sup + j.y);     // (posing against the car: up against it on purpose)
     // standing on a car: carried along with it
     if (this.onCar && j.state !== 'air' && j.state !== 'climb') { p.x += this.onCar[0] * dt; p.z += this.onCar[1] * dt; p.root.position.x = p.x; p.root.position.z = p.z; }

@@ -11,7 +11,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 5;
+export const BUILD = 6;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -151,6 +151,17 @@ export class TyreSmoke {
     this.startAlpha[i] = Math.min(0.95, (0.2 * strength + 0.14 * strength * strength + 0.04) * this.thickness);
   }
 
+  // HOW THICK IT IS at a point: each puff there adds what it shows (its opacity), more near its middle
+  densityAt(x, y, z) {
+    let d = 0;
+    for (let i = 0; i < this.max; i++) {
+      const al = this.alpha[i]; if (al < 0.02) continue;
+      const r = this.size[i] * 0.5, dx = this.pos[i * 3] - x; if (dx > r || dx < -r) continue;
+      const dz = this.pos[i * 3 + 2] - z; if (dz > r || dz < -r) continue;
+      const dy = this.pos[i * 3 + 1] - y, q = (dx * dx + dy * dy + dz * dz) / (r * r); if (q < 1) d += al * (1 - q);
+    }
+    return d;
+  }
   update(dt) {
     const drag = Math.max(0, 1 - 1.6 * dt);
     for (let i = 0; i < this.max; i++) {
