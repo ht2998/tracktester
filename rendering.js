@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 348;
+const BUILD = 349;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -405,6 +405,10 @@ if (sepang) liftOntoGround([...scene.children].filter((o) => !beforeTrack.has(o)
 if (sepang) {
   sepang.grassTexture.repeat.set(3000 / 5, 3000 / 5);     // (tiled every 5 m)
   ground.material.map = sepang.grassTexture;
+  // (and its bumps, roughness and shading in the hollows, from the same grass ground's height map)
+  { const L = new THREE.TextureLoader();
+    const [nm, rm, am] = ['grassgroundnrm.jpg', 'grassgroundrough.jpg', 'grassgroundao.jpg'].map((f) => { const t = L.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3000 / 5, 3000 / 5); t.anisotropy = 4; return t; });
+    ground.material.normalMap = nm; ground.material.normalScale.set(0.6, 0.6); ground.material.roughnessMap = rm; ground.material.aoMap = am; ground.material.needsUpdate = true; }
   // (no repeating grid seen from afar: the picture blended with itself at a quarter the size and
   // shifted, in slow patches, and lighter and darker in broad sweeps across the field)
   ground.material.onBeforeCompile = (shader) => {

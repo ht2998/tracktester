@@ -32,7 +32,7 @@ cropped, resized and in places recoloured for the game.
 Public domain (CC0, https://creativecommons.org/publicdomain/zero/1.0/): no credit
 needed, given anyway. Resized to 1K and, for the grass, recoloured.
 
-- **Grass ground** (grassground.jpg): "Grass Ground" from Poly Haven, https://polyhaven.com
+- **Grass ground** (grassground.jpg, grassgroundnrm.jpg, grassgroundrough.jpg, grassgroundao.jpg; the last three made from its height map): "Grass Ground" from Poly Haven, https://polyhaven.com
 - **Gravel** (gravelcol.jpg, gravelnrm.jpg, gravelrough.jpg, gravelao.jpg): "Stadium Limestone Gravel Floor" from Poly Haven (the roughness and shading maps worked out from its height map)
   (the bump map worked out from its height map)
 - People (people/body_m.bin, body_f.bin, hair_*.bin, skin_*.jpg, eyes.png, hair1.jpg, hair2.jpg): "Universal Base Characters" by Quaternius (quaternius.com), CC0. Cut down to 22 bones with two smaller detail levels, clothes coloured on by body zone, pictures shrunk.
