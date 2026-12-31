@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 54;
+export const BUILD = 55;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -896,6 +896,8 @@ export class Sandbox {
         }
       }
     }
+    // (the edge of the world, 30 m past the track: walked into, you stop there)
+    { const back = this.ctx.edgeBack?.(p.x, p.z); if (back) { p.x = back[0]; p.z = back[1]; p.root.position.x = p.x; p.root.position.z = p.z; } }
     this._px = p.x; this._pz = p.z;
     if (j.state !== 'climb' && !this.posing) this.walls(p, sup + j.y);     // (posing against the car: up against it on purpose)
     // standing on a car: carried along with it

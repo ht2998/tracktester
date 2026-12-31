@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 344;
+const BUILD = 345;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -534,8 +534,8 @@ const GRASS = { minX: -24, maxX: -5, minZ: 16, maxZ: 44 };
 const wallNoise = (x, z, k) => 0.5 + 0.5 * Math.sin(x * 0.0123 * k + Math.sin(z * 0.0087 * k + 1.1) * 2.2) * Math.cos(z * 0.0109 * k + 1.3 + Math.sin(x * 0.0071 * k) * 1.7);
 const wallBand = (x, z) => {
   if (wallNoise(x + 900, z - 300, 0.7) < 0.12) return null;                     // (here and there it opens up)
-  const e0 = 34 + 22 * wallNoise(x, z, 1), depth = 12 + 16 * wallNoise(x - 500, z + 700, 1.3);
-  return [e0, e0 + depth];
+  const depth = 8 + 12 * wallNoise(x - 500, z + 700, 1.3);
+  return [Math.max(12, 30 - depth), 30];          // (up to the edge of the world, 30 m out: the treeline stands just past it)
 };
 const _wallMemo = new Map();      // (remembered per 2 m square: the grass asks for every dot it fills, and the track-edge distance is slow)
 const inWall = (x, z) => {
@@ -788,7 +788,7 @@ const flora = (() => {
       // trunks: deep woods, going back into the haze)
       const imps = wall.impostors || []; if (!imps.length) return;
       const L = sepang.line, step = Math.max(1, Math.round(L.length / (sepang.lengthM / 6)));
-      const ROWS = [0, 6, 12, 18];
+      const ROWS = [0, 5, 10, 15];
       // where a row runs, each side of the track: a line of points, broken where something's in the way
       const rowLine = (side, back) => {
         const runs = []; let run = [];
@@ -797,7 +797,7 @@ const flora = (() => {
           for (let o = 8; o < 200; o += 2) {
             const x = p.x + p.lx * o * side, z = p.z + p.lz * o * side;
             const e = sepang.edgeDist(x, z); if (e < 0) break;
-            if (e >= 34 + 22 * wallNoise(x, z, 1) + 14 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z]; break; }
+            if (e >= 31 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z]; break; }
           }
           if (pt && run.length && Math.hypot(pt[0] - run[run.length - 1][0], pt[1] - run[run.length - 1][1]) > 40) { runs.push(run); run = []; }
           if (pt) run.push(pt); else if (run.length) { runs.push(run); run = []; }
@@ -2024,6 +2024,7 @@ function openSandbox(quiet = false) {
     // (a fire the sandbox lit: flames and black smoke there, as the car's own fires have)
     // (what a person on foot can't walk through: every barrier, wall, building, fence and tree near there, as
     // turned boxes with their tops; and the cars, with how fast each is going, for standing on one)
+    edgeBack: (x, z) => edgeBack(x, z),
     solidsNear: (x, z) => {
       const out = [];
       for (const c of collidersNear(x, z)) {
@@ -4005,7 +4006,17 @@ function wallHit(prev, pos, vel, r = 0.15, bounce = 0.3) {
 // THE EDGE OF THE WORLD: an invisible wall following the circuit 50 m out from its edge, all the
 // way round (the pit lane and garages are well inside). The car bounces softly off it, with no
 // damage, so it can't wander off across the fields forever. The scenery carries on past it as normal.
-const EDGE_OUT = 50, EDGE_HALF = 11;                // (metres past the track's edge; the track's widest half)
+const EDGE_OUT = 50, EDGE_HALF = 11;
+// THE EDGE, 30 m past the track and its run-offs: a point past it, put back onto it (null if it's fine). Gives the
+// new spot and the way out through the edge
+const EDGE_PAST = 30;
+function edgeBack(x, z) {
+  if (!sepang?.edgeDist) return null;
+  const e = sepang.edgeDist(x, z); if (e <= EDGE_PAST || e >= 99) return null;
+  const p = sepang.nearestLine(x, z); if (!p) return null;
+  const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, k = e - EDGE_PAST + 0.05;
+  return [x - nx * k, z - nz * k, nx, nz];
+}                // (metres past the track's edge; the track's widest half)
 const worldEdge = (() => {
   const line = sepang?.line;
   if (!line || !line.length) return null;
@@ -4027,6 +4038,19 @@ const worldEdge = (() => {
     }
   }
   return function keepIn() {
+    // (now 30 m past the track and its run-offs, wherever they reach, the woods standing just beyond: nothing goes on
+    // into the trees)
+    { const back = edgeBack(physics.x, physics.z);
+      if (back) {
+        const nx = back[2], nz = back[3];
+        physics.x = back[0]; physics.z = back[1];
+        const fx = Math.sin(physics.heading), fz = Math.cos(physics.heading);
+        let wx = fx * physics.vx + fz * physics.vy, wz = fz * physics.vx - fx * physics.vy;
+        const out = wx * nx + wz * nz;
+        if (out > 0) { wx -= nx * out * 1.3; wz -= nz * out * 1.3; }
+        physics.vx = wx * fx + wz * fz; physics.vy = wx * fz - wz * fx;
+        return;
+      } }
     const gx = Math.floor((physics.x - minX) / C), gz = Math.floor((physics.z - minZ) / C);
     if (gx >= 0 && gz >= 0 && gx < W && gz < H && inside[gz * W + gx]) return;
     // near the edge: how far from the nearest point of the centre line (between its points)?
@@ -4970,6 +4994,7 @@ function updateCamera(dt) {
         for (const c of collidersNear(x, z)) if (CAM_STOPS.has(c.kind) && !c.broken && !c.gone && x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3) { hit = true; break; }
         if (hit) { const k = Math.max(0.8, t - 0.6) / L; camera.position.x = carPos.x + dx * k; camera.position.z = carPos.z + dz * k; camera.lookAt(controls.target); break; }
       } }
+    { const back = edgeBack(camera.position.x, camera.position.z); if (back) { camera.position.x = back[0]; camera.position.z = back[1]; camera.lookAt(controls.target); } }
     const under = groundAt(camera.position.x, camera.position.z) + 0.15;
     if (camera.position.y < under) {
       camera.position.y = under;
