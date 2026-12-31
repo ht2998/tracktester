@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 322;
+const BUILD = 323;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6045,6 +6045,12 @@ function craneDriver(W, h) {
   const STILL = { thL: 0, knL: 0, thR: 0, knR: 0, shL: 0, shR: 0, elL: 0.1, elR: 0.1, outL: 0.15, outR: 0.15, lean: 0, head: 0 };
   const CHAMB = { ...STILL, shL: 0.2, shR: 0.2, elL: 1.9, elR: 1.9, outL: 0.35, outR: 0.35 };
   const SIDEP = { ...STILL, shL: 0, shR: 0, elL: 0.05, elR: 0.05, outL: 1.6, outR: 1.6, lean: -0.05, head: -0.1 };
+  // (fists up into the air: punched up from the shoulders, elbows driving straight; and drawn back down between)
+  const FISTUP = { ...STILL, shL: 2.9, shR: 2.9, elL: 0.1, elR: 0.1, outL: 0.25, outR: 0.25, head: -0.3, lean: -0.05 };
+  const FISTDN = { ...STILL, shL: 1.2, shR: 1.2, elL: 2.0, elR: 2.0, outL: 0.45, outR: 0.45, head: -0.15 };
+  // (the punches out to the sides done on one leg, the other still tucked up, looking down)
+  const ONE = { thR: CRANE.thR, knR: CRANE.knR, thL: 0, knL: 0.08, head: 0.45, lean: 0.12 };
+  const CHAMB1 = { ...CHAMB, ...ONE }, SIDEP1 = { ...SIDEP, ...ONE };
   const STEP = { thR: 0.9, knR: 1.1, shL: 0.4, shR: 0.4, outL: 0.6, outR: 0.6, lean: 0.15 };
   const CROUCH = { drop: 0.3, lean: 0.4, thL: 0.95, knL: 1.5, thR: 0.95, knR: 1.5, shL: -0.4, shR: -0.4, elL: 0.2, elR: 0.2 };
   const TUCK = { lean: 0.25, thL: 1.75, knL: 2.35, thR: 1.75, knR: 2.35, shL: 1.0, shR: 1.0, elL: 1.4, elR: 1.4, outL: 0.25, outR: 0.25, head: 0.2 };
@@ -6054,7 +6060,7 @@ function craneDriver(W, h) {
   const at = (z) => W(z, 0);
   const K = (list) => ({ keys: list, face2: h, after: list[list.length - 1].pose });
   // (a pose object as a named one, so he holds it after each stage)
-  PERSON_POSES.C_SIT = SIT; PERSON_POSES.C_PUT = PUT; PERSON_POSES.C_BAL = BAL; PERSON_POSES.C_STAND = {}; PERSON_POSES.C_STILL = STILL;
+  PERSON_POSES.C_SIT = SIT; PERSON_POSES.C_PUT = PUT; PERSON_POSES.C_BAL = BAL; PERSON_POSES.C_STAND = {}; PERSON_POSES.C_STILL = STILL; PERSON_POSES.C_CRANE = CRANE;
   P.run([
     // sat in it, hands on the wheel; the belts undone
     K([{ t: 0, pose: SIT, at: seat }, { t: 0.7, pose: SIT, at: seat }, { t: 1.2, pose: BELT, at: seat }, { t: 1.6, pose: BELT2, at: seat }, { t: 1.9, pose: BELT, at: seat }, { t: 2.3, pose: BELT2, at: seat }, { t: 2.8, pose: 'C_SIT', at: seat }]),
@@ -6071,14 +6077,17 @@ function craneDriver(W, h) {
     K([{ t: 0, pose: BAL, at: at(stepZ), lift: stepH }, { t: 0.4, pose: 'C_STAND', at: at(stepZ), lift: stepH },
       { t: 0.8, pose: WALK1, at: at((stepZ * 2 + noseZ) / 3), lift: (stepH * 2 + noseH) / 3 }, { t: 1.2, pose: WALK2, at: at((stepZ + noseZ * 2) / 3), lift: (stepH + noseH * 2) / 3 },
       { t: 1.6, pose: 'C_STAND', at: nose, lift: noseH }]),
-    // THE POSE: arms out like wings, on one leg, the other tucked up, looking down; two seconds;
-    // then two punches out to the sides; a step onto the right front tyre and a tuck jump off to the right
-    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.6, pose: CRANE, at: nose, lift: noseH }, { t: 2.6, pose: CRANE, at: nose, lift: noseH },
-      { t: 2.9, pose: 'C_STILL', at: nose, lift: noseH }]),
-    // two punches out to the sides: fists closed, both feet down
+    // FIRST, BOTH FISTS PUNCHED UP INTO THE AIR, twice; THEN THE POSE: arms out like wings, on one leg, the other
+    // tucked up, looking down; two seconds; THEN, STILL ON THE ONE LEG AND LOOKING DOWN, two punches out to the
+    // sides with his fists (as in the real one); then a step onto the right front tyre and a tuck jump off to the right
     { fn: () => P.fists(true) },
-    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.18, pose: CHAMB, at: nose, lift: noseH }, { t: 0.32, pose: SIDEP, at: nose, lift: noseH }, { t: 0.52, pose: CHAMB, at: nose, lift: noseH }, { t: 0.66, pose: SIDEP, at: nose, lift: noseH },
-      { t: 0.95, pose: 'C_STILL', at: nose, lift: noseH }]),
+    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.25, pose: FISTDN, at: nose, lift: noseH }, { t: 0.45, pose: FISTUP, at: nose, lift: noseH },
+      { t: 0.75, pose: FISTDN, at: nose, lift: noseH }, { t: 0.95, pose: FISTUP, at: nose, lift: noseH }, { t: 1.35, pose: FISTUP, at: nose, lift: noseH }, { t: 1.7, pose: 'C_STILL', at: nose, lift: noseH }]),
+    { fn: () => P.fists(false) },
+    K([{ t: 0, pose: STILL, at: nose, lift: noseH }, { t: 0.6, pose: CRANE, at: nose, lift: noseH }, { t: 2.6, pose: 'C_CRANE', at: nose, lift: noseH }]),
+    { fn: () => P.fists(true) },
+    K([{ t: 0, pose: CRANE, at: nose, lift: noseH }, { t: 0.2, pose: CHAMB1, at: nose, lift: noseH }, { t: 0.34, pose: SIDEP1, at: nose, lift: noseH }, { t: 0.56, pose: CHAMB1, at: nose, lift: noseH }, { t: 0.7, pose: SIDEP1, at: nose, lift: noseH },
+      { t: 1.0, pose: SIDEP1, at: nose, lift: noseH }, { t: 1.4, pose: 'C_STILL', at: nose, lift: noseH }]),
     { fn: () => P.fists(false) },
     K([{ t: 0, pose: STILL, at: nose, lift: noseH },
       { t: 0.35, pose: STEP, at: [(nose[0] + tyre[0]) / 2, (nose[1] + tyre[1]) / 2], lift: Math.max(noseH, tyreH) + 0.12 },
