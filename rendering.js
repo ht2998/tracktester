@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 339;
+const BUILD = 340;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -671,14 +671,14 @@ function wallShade(spots) {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(cv);
-  const mat = new THREE.MeshBasicMaterial({ color: 0x0b120a, map: tex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0b120a, map: tex, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   spots.forEach(([x, z, s], i) => {
     const hx = groundAt(x + 2, z, -1e9) - groundAt(x - 2, z, -1e9), hz = groundAt(x, z + 2, -1e9) - groundAt(x, z - 2, -1e9);
     n.set(-hx / 4, 1, -hz / 4).normalize(); q.setFromUnitVectors(up, n);
-    const r = 11 * s; m4.compose(p.set(x, 0.06, z), q, sc.set(r, 1, r)); mesh.setMatrixAt(i, m4);   // (lifted onto the hills with the trees: liftOntoGround)
+    const r = 17 * s; m4.compose(p.set(x, 0.06, z), q, sc.set(r, 1, r)); mesh.setMatrixAt(i, m4);   // (lifted onto the hills with the trees: liftOntoGround)
   });
   mesh.frustumCulled = false; mesh.renderOrder = -1;
   scene.add(mesh);
@@ -728,7 +728,7 @@ const flora = (() => {
     // thick woods further out: lots of trees in simpler shapes, kept well
     // away from the track (you see them across the run-offs and beyond)
     const woods = buildFlora(scene, {
-      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77, density: 0.35,   // (thinned: behind the woods' edge only the skyline shows)
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77, density: 0.6,   // (thinned: behind the woods' edge only the skyline shows)
       area: { minX: minX - 600, maxX: maxX + 600, minZ: minZ - 600, maxZ: maxZ + 600 },
       colliders,
       canPlace: (x, z) => {
@@ -767,7 +767,7 @@ const flora = (() => {
     });
     // the woods' edge itself: tight rows of trees in the band (gaps where it opens up, round buildings and stands)
     const wall = buildFlora(scene, {
-      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 177, density: Q(0.7, 1.4), flatAt: 85,   // (pictures from 85 m: the woods' edge is close to the track all round)
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 177, density: Q(1.1, 2.6), flatAt: 60,   // (pictures from 60 m: the woods' edge is close to the track all round)
       area: { minX: minX - 120, maxX: maxX + 120, minZ: minZ - 120, maxZ: maxZ + 120 },
       colliders,
       canPlace: (x, z) => {
