@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 328;
+const BUILD = 329;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -7002,7 +7002,7 @@ renderer.setAnimationLoop(() => {
     if (e.type === 'engineOut') knockEngineOut();
     if (e.type === 'exploded') explodeCar();
     if (e.type === 'stall') showToast('STALLED');
-    if (e.type === 'crank') { if (IS_ROAD) engineSound.playStart?.(0.55, physics.spec.crankTime ?? 0.7); else engineSound.playCrank?.(); }
+    if (e.type === 'crank') { if (IS_ROAD) engineSound.playStart?.(0.3, physics.spec.crankTime ?? 0.7); else engineSound.playCrank?.(); }
     if (e.type === 'sumpCracked') showToast('SUMP CRACKED: LEAKING OIL');
     if (e.type === 'blowout') {
       engineSound.playBlowout();

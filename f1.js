@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 268;
+export const BUILD = 269;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -481,7 +481,7 @@ export const P91_CAR = {
 // THE TTJ-89: the 1990 small mid-engined coupe (see buildR90Body): a road car on road tyres,
 // 2.0 turbo four, five gears, about 1270 kg with him in it, no wings to speak of
 export const R90_CAR = {
-  crankTime: 1.28,          // (the starter's turn before it fires: as long as the start-up recording's)
+  crankTime: 0.98,          // (the starter's turn before it fires: where it catches in the start-up recording; from there it's the game's own engine)
   ...P70_CAR,
   name: 'TTJ-89',
   body: 'r90',
