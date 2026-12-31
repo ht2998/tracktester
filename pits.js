@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 61;
+export const BUILD = 62;
 
 import * as THREE from 'three';
 
@@ -95,12 +95,21 @@ export const POSES = {
   // MORE WAYS TO STAND ABOUT (30 Dec): the weight on one leg with the other knee eased (as in captured idles), hands
   // clasped behind the back, thumbs hooked in the belt, a hand on one hip with the weight on the other leg, an arm
   // across the waist holding the other elbow
-  IDLE_SHIFT: { rate: 2, thL: 0.25, knL: 0.35, thR: -0.1, knR: 0.08, hipRoll: 0.06, shL: 0.05, shR: 0.05, elL: 0.3, elR: 0.3 },
+  // (these from the animation pack's idles, measured joint by joint: Quaternius' Universal Animation Library, CC0)
+  IDLE_SHIFT: { rate: 2, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, hipRoll: 0.06, shL: -0.05, shR: -0.15, outL: 0.08, outR: 0.06, elL: 0.5, elR: 0.7, head: 0.1 },
+  IDLE_TALK: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, hipRoll: 0.05, shL: 0.36, outL: 0.08, elL: 1.6, shR: 0.34, outR: 0.2, elR: 1.42,
+    osc: [['shL', 0.22, 0.55, 'sin'], ['elL', 0.18, 0.7, 'sin', 1], ['outL', 0.12, 0.45, 'sin', 2], ['shR', 0.08, 0.6, 'sin', 3], ['head', 0.05, 0.4, 'sin']] },
+  IDLE_PHONE: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, shR: 0.75, outR: 0.6, elR: 2.3, shL: 0.36, outL: 0.08, elL: 1.6, head: 0.05,
+    osc: [['shL', 0.15, 0.5, 'sin'], ['elL', 0.12, 0.6, 'sin', 1]] },
+  IDLE_NOD: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, shL: -0.05, shR: -0.15, elL: 0.5, elR: 0.7, osc: [['head', 0.16, 1.6, 'sin']] },
+  // A COUGH (made by hand: the pack has none): a hand up to the mouth, the body jerking forward with each one
+  IDLE_COUGH: { rate: 6, thL: 0.2, knL: 0.25, shR: 1.35, outR: -0.35, elR: 2.25, shL: 0.1, elL: 0.4, lean: 0.12, head: 0.2,
+    osc: [['lean', 0.22, 2.4, 'pulse'], ['head', 0.18, 2.4, 'pulse'], ['shL', 0.08, 2.4, 'pulse']] },
   IDLE_BEHIND: { rate: 2.5, shL: -0.45, shR: -0.45, elL: 0.95, elR: 0.95, outL: -0.04, outR: -0.04, thL: 0.12, knL: 0.15 },
   IDLE_THUMBS: { rate: 2.5, shL: -0.05, shR: -0.05, outL: 0.32, outR: 0.32, elL: 1.15, elR: 1.15, thR: 0.1, knR: 0.12 },
   IDLE_HIP1: { rate: 2.5, shR: -0.1, outR: 0.6, elR: 1.65, shL: 0.05, elL: 0.3, thL: 0.28, knL: 0.38, thR: -0.08, knR: 0.05, hipRoll: -0.1 },
   IDLE_ELBOW: { rate: 2.5, shL: 0.35, elL: 1.75, outL: -0.32, shR: 0.2, elR: 1.25, outR: -0.15, thR: 0.22, knR: 0.3, hipRoll: 0.05 },
-  IDLE_ARMS: { rate: 3, shL: 0.5, shR: 0.55, elL: 1.9, elR: 1.85, outL: -0.35, outR: -0.35 },
+  IDLE_ARMS: { rate: 3, shL: 0.75, shR: 0.7, elL: 1.78, elR: 1.78, outL: -0.45, outR: -0.4, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15 },
   IDLE_HIPS: { rate: 3, shL: -0.1, shR: -0.1, outL: 0.55, outR: 0.55, elL: 1.6, elR: 1.6 },
   IDLE_WATCH: { rate: 4, shL: 0.9, elL: 1.9, outL: -0.2, head: 0.35 },
   IDLE_SCRATCH: { rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
@@ -165,7 +174,7 @@ const COMMON = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2
   ['IDLE_POCKETS', 5, 10], ['IDLE_NECK', 2, 3], ['IDLE_FOOT', 2, 4], ['IDLE_HANDS', 1.5, 3], ['IDLE_BROW', 1.2, 2]];
 const IDLE = COMMON;
 // (who stands how: everyone, then the men's and the women's own; each held for 6 to 10 seconds)
-const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10]];
+const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10], ['IDLE_TALK', 5, 8], ['IDLE_PHONE', 6, 10], ['IDLE_NOD', 2, 3], ['IDLE_COUGH', 1.3, 1.8]];
 const STAND_BY_SEX = { m: [['IDLE_BEHIND', 6, 10], ['IDLE_THUMBS', 6, 10], ['IDLE_HIPS', 6, 9]], f: [['IDLE_HIP1', 6, 10], ['IDLE_ELBOW', 6, 10], ['IDLE_SHIFT', 6, 10]] };
 const IDLE_BY = {
   marshal: [...COMMON, ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_FIDDLE', 2, 4], ['MAR_SHADE', 2, 4]],
@@ -959,7 +968,14 @@ export class Person {
     }
     const flinchPose = this.flinchT > 0 ? (this.want === 'SEAT' ? 'SEAT_FLINCH' : 'FLINCH') : null;
     const P = POSES[flinchPose || (idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
-    if (!this.keyed) for (const key of KEYS) this.p[key] += ((P[key] || 0) - this.p[key]) * k;
+    // (a pose that moves while it's held: talking with the hands, a nod, a cough. Its `osc` list: [joint, how far,
+    // how fast (Hz), shape]: 'sin' swinging, 'pulse' a sharp jerk each beat; added to the target, so it stays smooth)
+    const osc = P.osc, ot = this.t;
+    if (!this.keyed) for (const key of KEYS) {
+      let tgt = P[key] || 0;
+      if (osc) for (const [kk, amp, hz, shape, ph = 0] of osc) if (kk === key) { const w = Math.sin(ot * hz * 2 * Math.PI + ph); tgt += amp * (shape === 'pulse' ? Math.pow(Math.max(0, w), 6) : w); }
+      this.p[key] += (tgt - this.p[key]) * (osc ? Math.max(k, Math.min(1, dt * 14)) : k);
+    }
     const walking = speed > 0 && (!this.keyed || this.keyWalk);
     this.moving += ((walking ? 1 : 0) - this.moving) * Math.min(1, dt * 8);
     // (walking to running, and back, blended over a moment: never a jump from one to the other)

@@ -19,7 +19,7 @@ import { stairsAt, STAIRS } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 47;
+export const BUILD = 48;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -30,7 +30,7 @@ const _st = new THREE.Vector3(), _st2 = new THREE.Vector3();
 const MOVE_GROUPS = [
   ['Walking and running', [['walkslow', 'Stroll'], ['walk', 'Walk'], ['jog', 'Jog'], ['sprint', 'Sprint'], ['crouchwalk', 'Crouch walk'], ['stairs', 'Stairs']]],
   ['Jumps and falls', [['jump', 'Jump'], ['runjump', 'Running jump'], ['mantle', 'Climb over'], ['crouch', 'Crouch'], ['stumble', 'Stumble'], ['knock', 'Knocked down + get up']]],
-  ['Standing about', [['IDLE_SHIFT', 'Weight on one leg'], ['IDLE_ARMS', 'Arms folded'], ['IDLE_POCKETS', 'Hands in pockets'], ['IDLE_BEHIND', 'Hands behind back'], ['IDLE_THUMBS', 'Thumbs in belt'], ['IDLE_HIPS', 'Hands on hips'], ['IDLE_HIP1', 'Hand on hip'], ['IDLE_ELBOW', 'Holding an elbow']]],
+  ['Standing about', [['IDLE_SHIFT', 'Weight on one leg'], ['IDLE_ARMS', 'Arms folded'], ['IDLE_POCKETS', 'Hands in pockets'], ['IDLE_BEHIND', 'Hands behind back'], ['IDLE_THUMBS', 'Thumbs in belt'], ['IDLE_HIPS', 'Hands on hips'], ['IDLE_HIP1', 'Hand on hip'], ['IDLE_ELBOW', 'Holding an elbow'], ['IDLE_TALK', 'Talking'], ['IDLE_PHONE', 'On the phone'], ['IDLE_NOD', 'Nodding'], ['IDLE_COUGH', 'Cough']]],
   ['Poses', [['SB_JPREP', 'Jump crouch'], ['SB_JLAND', 'Landing'], ['SB_JAIR', 'In the air'], ['SB_MANTLE', 'Over a wall'], ['SB_POSE_LEAN', 'Leaning back'], ['SB_POSE_SIT', 'Sitting']]],
 ];
 const MOVE_NAMES = Object.fromEntries(MOVE_GROUPS.flatMap(([, l]) => l));
