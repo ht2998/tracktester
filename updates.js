@@ -21,11 +21,23 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 220;
+export const BUILD = 221;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 172, date: '1 Jan 2027', title: 'A faster game, and truer trees',
+    items: [
+      ['Smoother everywhere', 'The game does far less work each frame: things that never move aren\'t worked out again, people, vans and small signs too far off to see aren\'t drawn, your car and the Armco are drawn in a few big pieces instead of hundreds, and trees and bushes stop rechecking themselves while you\'re standing still', 'new'],
+      ['Sharpness that gives way', 'On the Auto picture setting, when the graphics card is what\'s holding things up, the picture softens a little (never below 70%) to keep the game moving, and sharpens again when it can', 'new'],
+      ['No freeze when it goes up', 'The car exploding used to freeze the game for several seconds first: now it goes up at once', 'fix'],
+      ['Out of the car when it goes up', 'If you\'re out of the car when it explodes, the screen no longer goes grey with FATAL: you\'re fine, the car just doesn\'t work any more', 'fix'],
+      ['Shadows every frame', 'Shadows are drawn fresh every frame again, so your car never runs ahead of its own shadow', 'fix'],
+      ['Truer trees', 'Pines and cedars are now built from separate drooping boughs with upturned tips instead of solid rings, some with a ragged low skirt, and tree trunks are no longer drawn inside out', 'new'],
+      ['TTJ-90 pulling away', 'The TTJ-90 now pulls away like the test car does: the revs flare, then sink as the clutch bites, on its own numbers', 'new'],
+    ],
+  },
   {
     id: 171, date: '31 Dec 2026', title: 'Cedars and cypresses, and the Armco back on its posts',
     items: [

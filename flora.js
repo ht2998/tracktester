@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 35;
+export const BUILD = 37;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -201,7 +201,7 @@ function tube(B, pts, sides, colour) {
     for (let k = 0; k <= sides; k++) { const ang = k / sides * Math.PI * 2, c = Math.cos(ang) * p.r, s = Math.sin(ang) * p.r; pos.push(p.x + a.x * c + b.x * s, p.y + a.y * c + b.y * s, p.z + a.z * c + b.z * s); uv.push(k / sides * U, along / 0.7); }
   }
   const C = sides + 1;
-  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < sides; k++) { const p0 = i * C + k, p1 = i * C + k + 1, q0 = p0 + C, q1 = p1 + C; idx.push(p0, q0, p1, p1, q0, q1); }
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < sides; k++) { const p0 = i * C + k, p1 = i * C + k + 1, q0 = p0 + C, q1 = p1 + C; idx.push(p0, p1, q0, p1, q1, q0); }   // (faces wound outward: they'd been inside out, so the far inside of each trunk was what showed, lit wrong)
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   B.add(g, new THREE.Matrix4(), colour);
 }
@@ -319,7 +319,7 @@ function growConifer(rand, kind, { lite = false } = {}) {
   const trunkB = new Builder(), leafB = new Builder(), midB = new Builder(), far = new Builder();
   const bark = col(cedar ? 0x7a4c34 : 0x6b4c38), tone = col(cedar ? 0x2d4a29 : 0x34552f), deep = col(cedar ? 0x142212 : 0x182915);
   const lean = [(rand() - 0.5) * 0.03, (rand() - 0.5) * 0.03], trunk = [];
-  for (let i = 0; i <= (lite ? 3 : 6); i++) { const t = i / (lite ? 3 : 6), y = H * 0.98 * t; trunk.push({ x: lean[0] * y, y, z: lean[1] * y, r: r0 * (i === 0 ? 1.4 : 1 - t * 0.85) }); }
+  for (let i = 0; i <= (lite ? 3 : 6); i++) { const t = i / (lite ? 3 : 6), y = H * 0.98 * t; trunk.push({ x: lean[0] * y, y, z: lean[1] * y, r: r0 * (i === 0 ? 1.45 : 1 - t * 0.85) }); }
   tube(trunkB, trunk, lite ? 5 : 7, (x, y) => shade(bark, y, 0, H, 0.7));
   const N = lite ? 6 : cedar ? 12 : 9, S = lite ? 7 : 10;
   // (one shell: rings from the trunk out to the drooping tips, needles round its edge)
@@ -329,12 +329,39 @@ function growConifer(rand, kind, { lite = false } = {}) {
     for (let ri = 0; ri < 2; ri++) for (let j = 0; j < segs; j++) { const a = ri * (segs + 1) + j, b = a + segs + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
   };
+  // (near: each tier is 5-7 separate boughs radiating from the trunk, not one closed ring: each droops 12-20
+  // degrees, its tip turning up a little, each at its own angle and height, so light and sky show between them)
+  const boughsGeo = (Rk, h) => {
+    const n = 5 + Math.floor(rand() * 3), pos = [], uv = [], idx = [], ST = 4;
+    for (let j = 0; j < n; j++) {
+      const ang = (j + 0.5) / n * Math.PI * 2 + (rand() - 0.5) * 0.63, dy = (rand() - 0.5) * 0.5;
+      const droop = -(0.21 + rand() * 0.14), up = 0.1, L = Rk * (0.85 + rand() * 0.3), W = Math.min(L * 0.9, 2 * Math.PI * Rk / n * 0.8);
+      const cx = Math.cos(ang), cz = Math.sin(ang), sx = -cz, sz = cx;
+      let px = 0, py = h * 0.35 + dy, pz = 0;
+      for (let st = 0; st <= ST; st++) {
+        const f = st / ST, slope = droop + (f > 0.7 ? up * (f - 0.7) / 0.3 * 3 : 0);
+        if (st > 0) { const seg = L / ST; px += cx * seg * Math.cos(slope); pz += cz * seg * Math.cos(slope); py += seg * Math.sin(slope); }
+        const w = W * (0.18 + 0.82 * Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.95))) / 2, rise = w * 0.22;
+        pos.push(px - sx * w, py, pz - sz * w, px, py + rise, pz, px + sx * w, py, pz + sz * w);
+        const U = Math.max(1, Math.round(W));
+        uv.push(0, f, U * 0.5, f, U, f);
+      }
+      const b0 = j * (ST + 1) * 3;
+      for (let st = 0; st < ST; st++) for (let c = 0; c < 2; c++) { const a = b0 + st * 3 + c, b = a + 3; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  // (some keep a ragged low skirt of boughs, 0.6-1.1 m off the ground, darker inside)
+  if (!lite && rand() < 0.4) {
+    const y = 0.6 + rand() * 0.5, Rk = R * (1.05 + rand() * 0.25), mtx = M(lean[0] * y, y, lean[1] * y, 1, 1, 1, 0, rand() * Math.PI * 2, 0);
+    leafB.add(boughsGeo(Rk, 0.6), mtx, (x, yy, z) => { const r = Math.min(1, Math.hypot(x, z) / Rk); return deep.clone().lerp(tone, 0.15 + 0.85 * r).multiplyScalar(0.7); });
+  }
   for (let k = 0; k < N; k++) {
     const t = k / (N - 1), y = base + (H * 0.95 - base) * t;
     const Rk = R * Math.pow(1 - t * 0.92, cedar ? 1.05 : 0.8) * (0.85 + rand() * 0.3) + 0.3, h = (H - base) / N * 1.7;
     const mtx = M(lean[0] * y, y, lean[1] * y, 1, 1, 1, (rand() - 0.5) * 0.18, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
     const colour = (x, yy, z) => { const r = Math.min(1, Math.hypot(x - lean[0] * y, z - lean[1] * y) / Rk); return deep.clone().lerp(tone, 0.25 + 0.75 * r).multiplyScalar(0.8 + 0.25 * t); };
-    leafB.add(shellGeo(Rk, h, S), mtx, colour);
+    leafB.add(lite ? shellGeo(Rk, h, S) : boughsGeo(Rk, h), mtx, colour);
     if (k % 2 === 0) midB.add(shellGeo(Rk * 1.08, h * 1.6, 6), mtx, colour);
   }
   // (far off: the trunk and one cone over it, in its colours)
