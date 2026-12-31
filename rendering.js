@@ -87,9 +87,21 @@ import * as touchFile from './touch.js';
     return _umt.call(this);
   }; }
 
+// ONLY WHAT MOVED: three.js works out every object's placing afresh every frame (7,000 of them at Suzuka, 3 ms a
+// frame). Now an object whose position, turn and size are just as they were keeps the placing it had, and nothing
+// under it is redone unless something above it moved. Anything that moves is still worked out every frame
+{ const P = THREE.Object3D.prototype, orig = P.updateMatrix;
+  P.updateMatrix = function () {
+    const p = this.position, q = this.quaternion, s = this.scale; let k = this._mk;
+    if (k && k[0] === p.x && k[1] === p.y && k[2] === p.z && k[3] === q._x && k[4] === q._y && k[5] === q._z && k[6] === q._w && k[7] === s.x && k[8] === s.y && k[9] === s.z) return;
+    if (!k) k = this._mk = new Float64Array(10);
+    k[0] = p.x; k[1] = p.y; k[2] = p.z; k[3] = q._x; k[4] = q._y; k[5] = q._z; k[6] = q._w; k[7] = s.x; k[8] = s.y; k[9] = s.z;
+    orig.call(this);
+  }; }
+
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 356;
+const BUILD = 357;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3961,7 +3973,19 @@ function focusAt(v) {
 // BREATHING SMOKE (checked twice a second, for everyone within 80 m of the camera): thick smoke at head height counts.
 // Ten seconds or more in it and coming out, a fit of coughing; thirty seconds in it and he passes out where he
 // stands, and stays down
-let smokeTick = 0.5;
+let smokeTick = 0.5, peopleTick = 0;
+// PEOPLE FAR OFF NOT DRAWN: each person is nearly a hundred little pieces, each its own draw; marshals and crews a
+// kilometre away were being drawn, tiny, hundreds of draws. Past 170 m (a couple of pixels high) they're hidden, and
+// shown again as you come near. Anyone the game hid for its own reasons stays hidden
+function cullPeople() {
+  const cam = camera.position;
+  for (const p of PersonFigure.all) {
+    const r = p.root; if (!r?.parent) continue;
+    const far = Math.abs(r.position.x - cam.x) > 170 || Math.abs(r.position.z - cam.z) > 170 || Math.hypot(r.position.x - cam.x, r.position.z - cam.z) > 170;
+    if (far && r.visible && r.parent === scene && p !== sandbox?.me) { r.visible = false; r.userData.farHidden = true; }
+    else if (!far && r.userData.farHidden) { r.visible = true; r.userData.farHidden = false; }
+  }
+}
 const CAM_STOPS = new Set(['armco', 'tyres', 'concrete', 'tecpro', 'fence', 'wall']);   // (what the orbiting camera stays this side of)
 let shadowFt = 16, shadowLast = 0, shadowTick = 0;
 const shadowCam = new THREE.Vector3();
@@ -7479,7 +7503,8 @@ renderer.setAnimationLoop(() => {
     updateWake(viewAt); focusAt(viewAt);
     setGroundHint(physics.air ? physics.pose.y : physics.ground.y);     // (which level things land on: the car's, on the bridge or under it)
     if ((cullTick -= 1) <= 0) { cullTick = 6; cullScenery(camera.position); }
-    if ((smokeTick -= dt) <= 0) { smokeTick = 0.5; breatheSmoke(0.5); }   // (far scenery hidden, shadows only near: a few times a second)
+    if ((smokeTick -= dt) <= 0) { smokeTick = 0.5; breatheSmoke(0.5); }
+    if ((peopleTick -= dt) <= 0) { peopleTick = 0.25; cullPeople(); }   // (far scenery hidden, shadows only near: a few times a second)
     sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }
   rain.update(dt, camera, carVelocity, sky.daylight);
