@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 345;
+const BUILD = 346;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -788,7 +788,7 @@ const flora = (() => {
       // trunks: deep woods, going back into the haze)
       const imps = wall.impostors || []; if (!imps.length) return;
       const L = sepang.line, step = Math.max(1, Math.round(L.length / (sepang.lengthM / 6)));
-      const ROWS = [0, 5, 10, 15];
+      const ROWS = [22, 28, 34, 40];   // (well back past the edge of the world: pictures, so never seen close)
       // where a row runs, each side of the track: a line of points, broken where something's in the way
       const rowLine = (side, back) => {
         const runs = []; let run = [];
@@ -797,7 +797,7 @@ const flora = (() => {
           for (let o = 8; o < 200; o += 2) {
             const x = p.x + p.lx * o * side, z = p.z + p.lz * o * side;
             const e = sepang.edgeDist(x, z); if (e < 0) break;
-            if (e >= 31 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z]; break; }
+            if (e >= 31 + back) { if (S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12)) pt = [x, z, p.x, p.z]; break; }
           }
           if (pt && run.length && Math.hypot(pt[0] - run[run.length - 1][0], pt[1] - run[run.length - 1][1]) > 40) { runs.push(run); run = []; }
           if (pt) run.push(pt); else if (run.length) { runs.push(run); run = []; }
@@ -815,10 +815,14 @@ const flora = (() => {
             // the trees: one every 4 m or so, a little either side of the line
             for (let t = rnd() * 4; t < d; t += 3 + rnd() * 2.5) {
               const f = t / d, nx = -(bz - az) / d, nz = (bx - ax) / d, j = (rnd() - 0.5) * 3;
-              cards[Math.floor(rnd() * imps.length)].push([ax + (bx - ax) * f + nx * j, az + (bz - az) * f + nz * j, 0.85 + rnd() * 0.5, rnd() * 6.283, shade * (0.9 + rnd() * 0.15)]);
+              const cx = ax + (bx - ax) * f + nx * j, cz = az + (bz - az) * f + nz * j, tx = run[k - 1][2] + (run[k][2] - run[k - 1][2]) * f, tz = run[k - 1][3] + (run[k][3] - run[k - 1][3]) * f;
+              const face = Math.atan2(tx - cx, tz - cz) + (rnd() - 0.5) * 0.3;     // (each board turned to face the track)
+              cards[Math.floor(rnd() * imps.length)].push([cx, cz, 0.85 + rnd() * 0.5, face, shade * (0.9 + rnd() * 0.15)]);
             }
             // the film just behind the row: dark, solid at the foot, fading out up into the crowns
-            const off = 2.5, n = film.pos.length / 3, nx = -(bz - az) / d * side, nz = (bx - ax) / d * side;
+            const mx = (ax + bx) / 2, mz = (az + bz) / 2, tmx = (run[k - 1][2] + run[k][2]) / 2, tmz = (run[k - 1][3] + run[k][3]) / 2;
+            const dl = Math.hypot(tmx - mx, tmz - mz) || 1, nx = (tmx - mx) / dl, nz = (tmz - mz) / dl;   // (towards the track)
+            const off = 2.5, n = film.pos.length / 3;
             const px = ax - nx * off, pz = az - nz * off, qx = bx - nx * off, qz = bz - nz * off;
             const ya = groundAt(px, pz, -1e9) - 1, yb = groundAt(qx, qz, -1e9) - 1, H = 10;
             film.pos.push(px, ya, pz, qx, yb, qz, qx, yb + H, qz, px, ya + H, pz);
@@ -829,7 +833,7 @@ const flora = (() => {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
       imps.forEach((imp, k) => {
         const list = cards[k]; if (!list.length) return;
-        const mesh = new THREE.InstancedMesh(imp.geo, imp.mat, list.length);
+        const mesh = new THREE.InstancedMesh(imp.geo, imp.matFixed || imp.mat, list.length);
         list.forEach(([x, z, s, yaw, sh], i) => { q.setFromAxisAngle(up, yaw); m4.compose(v.set(x, groundAt(x, z, -1e9), z), q, sc.set(s, s, s)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setScalar(sh)); });
         mesh.frustumCulled = false; mesh.userData.noLift = true; scene.add(mesh);
       });

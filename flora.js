@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 30;
+export const BUILD = 31;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -449,7 +449,7 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
   const box = new THREE.Box3();
   for (const [g] of geos) { if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox); }
   const R = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.04, H = box.max.y * 1.02;
-  const N = IMPOSTOR_VIEWS, S = low ? 128 : 256, SH = Math.max(32, Math.min(1024, Math.round(S * H / (2 * R))));
+  const N = IMPOSTOR_VIEWS, S = low ? 128 : 384, SH = Math.max(32, Math.min(1024, Math.round(S * H / (2 * R))));
   const sc = new THREE.Scene();
   for (const [g, m] of geos) sc.add(new THREE.Mesh(g, m));
   sc.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.8));
@@ -486,9 +486,18 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
       #endif
       vec3 oW = (modelMatrix * vec4(iO, 1.0)).xyz;
       vec2 toC = cameraPosition.xz - oW.xz; toC = toC / max(length(toC), 1e-4);
+      #ifdef IMP_FIXED
+        // (a fixed board facing the way it was set, not turning after you: the treeline's rows)
+        #ifdef USE_INSTANCING
+          toC = normalize(instanceMatrix[2].xz + vec2(1e-5));
+        #endif
+      #endif
       float sX = length(iX), sY = length(iY), yaw = atan(-iX.z, iX.x);
       vec3 pW = oW + vec3(toC.y, 0.0, -toC.x) * position.x * 2.0 * uImpR * sX + vec3(0.0, position.y * uImpH * sY, 0.0);
       vFrame = fract((atan(toC.x, toC.y) - yaw) / 6.2831853) * ${N}.0;
+      #ifdef IMP_FIXED
+        vFrame = floor(fract(sin(dot(oW.xz, vec2(12.9898, 78.233))) * 43758.5453) * ${N}.0);   // (each board one of the eight views, picked by where it stands)
+      #endif
       vImpUv = uv;
       vec4 mvPosition = viewMatrix * vec4(pW, 1.0);
       gl_Position = projectionMatrix * mvPosition;`);
@@ -500,7 +509,9 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
       normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // (lit as the ground round it is: from above)`);
   };
   mat.customProgramCacheKey = () => 'tt-impostor-' + N;
-  const out = { geo, mat };
+  // (the same, as fixed boards)
+  const matFixed = mat.clone(); matFixed.onBeforeCompile = mat.onBeforeCompile; matFixed.defines = { IMP_FIXED: '' }; matFixed.customProgramCacheKey = () => 'tt-impostor-fixed-' + N;
+  const out = { geo, mat, matFixed };
   _impCache.set(model, out);
   return out;
 }
