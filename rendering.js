@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 335;
+const BUILD = 336;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -666,6 +666,18 @@ const flora = (() => {
     return false;
   };
   const underRoof = (x, z) => roofs.some((r) => x > r.minX - 3 && x < r.maxX + 3 && z > r.minZ - 3 && z < r.maxZ + 3);
+  // NO TREE THIS SIDE OF THE BARRIERS: a car leaving the track meets the Armco, the tyres or the wall, never a tree
+  // trunk. A tree goes only where a barrier stands between it and the track (looking straight back to the nearest
+  // bit of road), or so far out (45 m past the edge of the track and its run-offs) that no car gets there
+  const BARRIER_KINDS = new Set(['armco', 'tyres', 'concrete', 'tecpro', 'fence', 'wall']);
+  const barrierAt = (x, z) => { for (const c of solid.get(Math.floor(x / 20) * 100003 + Math.floor(z / 20)) || []) if (BARRIER_KINDS.has(c.kind) && x > c.minX - 0.4 && x < c.maxX + 0.4 && z > c.minZ - 0.4 && z < c.maxZ + 0.4) return true; return false; };
+  const pastBarrier = (x, z) => {
+    if (!SEPANG) return true;
+    const p = sepang.nearestLine(x, z); if (!p) return true;
+    const dx = p.x - x, dz = p.z - z, L = Math.hypot(dx, dz);
+    for (let t = 0.4; t < L; t += 0.7) if (barrierAt(x + dx / L * t, z + dz / L * t)) return true;
+    return sepang.edgeDist(x, z) > 45;
+  };
   if (SEPANG) {
     const S = sepang.surfaceAt;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -680,14 +692,15 @@ const flora = (() => {
       canPlace: (x, z) => {
         if (S(x, z) !== 'grass') return false;
         for (const [dx, dz] of ring) if (S(x + dx * 45, z + dz * 45) !== 'grass' || S(x + dx * 25, z + dz * 25) !== 'grass') return false;
-        return !underRoof(x, z) && !nearSolid(x, z, 8);
+        return !underRoof(x, z) && !nearSolid(x, z, 8) && pastBarrier(x, z);
       },
     });
     const near = buildFlora(scene, {
       renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical',
       area: { minX: minX - 260, maxX: maxX + 260, minZ: minZ - 260, maxZ: maxZ + 260 },
       colliders,
-      canPlace: (x, z, clear) => {
+      canPlace: (x, z, clear, isTree) => {
+        if (isTree && !pastBarrier(x, z)) return false;
         if (S(x, z) !== 'grass') return false;
         for (const [dx, dz] of ring) {
           if (S(x + dx * clear, z + dz * clear) !== 'grass' || S(x + dx * clear * 0.5, z + dz * clear * 0.5) !== 'grass') return false;
@@ -702,8 +715,9 @@ const flora = (() => {
       renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 91, density: Q(1.3, 2),
       area: { minX: minX - 90, maxX: maxX + 90, minZ: minZ - 90, maxZ: maxZ + 90 },
       colliders,
-      canPlace: (x, z) => {
+      canPlace: (x, z, clear, isTree) => {
         if (S(x, z) !== 'grass') return false;
+        if (isTree && !pastBarrier(x, z)) return false;
         const e = sepang.edgeDist(x, z);
         return e > 12 && e < 65 && !underRoof(x, z) && !nearSolid(x, z, 4);
       },
@@ -714,8 +728,9 @@ const flora = (() => {
       renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 133, density: Q(0.6, 0.9), size: 0.42,
       area: { minX: minX - 60, maxX: maxX + 60, minZ: minZ - 60, maxZ: maxZ + 60 },
       colliders,
-      canPlace: (x, z) => {
+      canPlace: (x, z, clear, isTree) => {
         if (S(x, z) !== 'grass') return false;
+        if (isTree && !pastBarrier(x, z)) return false;
         const e = sepang.edgeDist(x, z);
         return e > 8 && e < 16 && !underRoof(x, z) && !nearSolid(x, z, 2.5);
       },
