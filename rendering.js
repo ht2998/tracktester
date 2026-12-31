@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 329;
+const BUILD = 330;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -674,7 +674,7 @@ const flora = (() => {
     // thick woods further out: lots of trees in simpler shapes, kept well
     // away from the track (you see them across the run-offs and beyond)
     const woods = buildFlora(scene, {
-      isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77,
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 77,
       area: { minX: minX - 600, maxX: maxX + 600, minZ: minZ - 600, maxZ: maxZ + 600 },
       colliders,
       canPlace: (x, z) => {

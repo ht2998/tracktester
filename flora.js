@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 24;
+export const BUILD = 25;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -436,6 +436,74 @@ export const FLORA_LOD = { value: 380 };
 // the light falls on a tree as on a rounded crown, not leaf by leaf at random. Done once per shape
 // (drawn into the shadow only: nothing in the picture itself)
 const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+// FLAT TREES FOR THE DISTANCE: each kind of tree photographed once, while the track loads, from eight sides
+// round it (a strip of eight pictures), and far off drawn as one upright card that always faces the camera,
+// showing the picture taken from the side you're looking at it from, blended into the next as you move round
+// it (no snapping from one to the other). Two triangles a tree instead of hundreds
+const IMPOSTOR_VIEWS = 8;
+const _impCache = new Map();
+function impostorFor(renderer, model, leafMat, trunkMat, low) {
+  if (_impCache.has(model)) return _impCache.get(model);
+  const geos = [[model.trunk, trunkMat], [model.leaves, leafMat]].filter(([g]) => g);
+  const box = new THREE.Box3();
+  for (const [g] of geos) { if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox); }
+  const R = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.04, H = box.max.y * 1.02;
+  const N = IMPOSTOR_VIEWS, S = low ? 128 : 256, SH = Math.max(32, Math.min(1024, Math.round(S * H / (2 * R))));
+  const sc = new THREE.Scene();
+  for (const [g, m] of geos) sc.add(new THREE.Mesh(g, m));
+  sc.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.8));
+  const dl = new THREE.DirectionalLight(0xffffff, Math.PI * 0.55); dl.position.set(0.3, 1, 0.2); sc.add(dl);
+  const rt = new THREE.WebGLRenderTarget(S * N, SH, { depthBuffer: true });
+  rt.texture.colorSpace = THREE.SRGBColorSpace; rt.texture.generateMipmaps = true;
+  rt.texture.minFilter = THREE.LinearMipmapLinearFilter; rt.texture.magFilter = THREE.LinearFilter;
+  const cam = new THREE.OrthographicCamera(-R, R, H, 0, 0.1, R * 4 + 10);
+  const keepRT = renderer.getRenderTarget(), keepCol = renderer.getClearColor(new THREE.Color()), keepA = renderer.getClearAlpha();
+  const keepShadow = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  // (cleared to a leaf green, see-through: the soft edges of the pictures fade to green, not to a dark rim)
+  renderer.setClearColor(0x3d5a2c, 0); rt.scissorTest = false; renderer.setRenderTarget(rt); renderer.clear();
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    cam.position.set(Math.sin(a) * (R * 2 + 5), 0, Math.cos(a) * (R * 2 + 5)); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    rt.viewport.set(i * S, 0, S, SH); rt.scissor.set(i * S, 0, S, SH); rt.scissorTest = true;
+    renderer.setRenderTarget(rt); renderer.render(sc, cam);
+  }
+  rt.scissorTest = false;
+  renderer.setRenderTarget(keepRT); renderer.setClearColor(keepCol, keepA); renderer.shadowMap.autoUpdate = keepShadow;
+  // the card: a metre wide and high, its foot in the middle of its bottom edge (sized and turned in the shader)
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const mat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uImpR = { value: R }; shader.uniforms.uImpH = { value: H };
+    shader.vertexShader = 'uniform float uImpR; uniform float uImpH;\nvarying float vFrame; varying vec2 vImpUv;\n' + shader.vertexShader.replace('#include <project_vertex>', `
+      vec3 iO = vec3(0.0), iX = vec3(1.0, 0.0, 0.0), iY = vec3(0.0, 1.0, 0.0);
+      #ifdef USE_INSTANCING
+        iO = instanceMatrix[3].xyz; iX = instanceMatrix[0].xyz; iY = instanceMatrix[1].xyz;
+      #endif
+      vec3 oW = (modelMatrix * vec4(iO, 1.0)).xyz;
+      vec2 toC = cameraPosition.xz - oW.xz; toC = toC / max(length(toC), 1e-4);
+      float sX = length(iX), sY = length(iY), yaw = atan(-iX.z, iX.x);
+      vec3 pW = oW + vec3(toC.y, 0.0, -toC.x) * position.x * 2.0 * uImpR * sX + vec3(0.0, position.y * uImpH * sY, 0.0);
+      vFrame = fract((atan(toC.x, toC.y) - yaw) / 6.2831853) * ${N}.0;
+      vImpUv = uv;
+      vec4 mvPosition = viewMatrix * vec4(pW, 1.0);
+      gl_Position = projectionMatrix * mvPosition;`);
+    shader.fragmentShader = 'varying float vFrame; varying vec2 vImpUv;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      { float f0 = floor(vFrame), t = vFrame - f0, f1 = mod(f0 + 1.0, ${N}.0);
+        vec4 c0 = texture2D(map, vec2((mod(f0, ${N}.0) + vImpUv.x) / ${N}.0, vImpUv.y));
+        vec4 c1 = texture2D(map, vec2((f1 + vImpUv.x) / ${N}.0, vImpUv.y));
+        diffuseColor *= mix(c0, c1, t); }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // (lit as the ground round it is: from above)`);
+  };
+  mat.customProgramCacheKey = () => 'tt-impostor-' + N;
+  const out = { geo, mat };
+  _impCache.set(model, out);
+  return out;
+}
 function crownNormals(g) {
   if (!g || g.userData.crown) return g; g.userData.crown = true;
   const P = g.attributes.position, N = g.attributes.normal; if (!P || !N) return g;
@@ -498,7 +566,7 @@ function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughne
 // forest: just trees, lots of them, in simpler shapes (for the thick woods
 // further out, where you only see them from a distance)
 // size: how big the trees grow (1 full-grown; less for saplings)
-export function buildFlora(scene, { isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false, size = 1 }) {
+export function buildFlora(scene, { renderer = null, isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false, size = 1 }) {
   const uniforms = { uWind: { value: new THREE.Vector2() }, uTime: { value: 0 } };
   const rand = seeded(seed ?? (style === 'tropical' ? 1234 : 4321));
   const L1 = forest ? 0 : 1;          // (by the track: full trees near, simple shapes far; the far forest is simple already)
@@ -593,10 +661,12 @@ export function buildFlora(scene, { isMobile = false, style = 'tropical', area, 
       // middle; long grass out to 90 m), fading out rather than popping
       const n = Math.max(1, kind.count);
       if (isTree && forest) {
-        const leafMatF = parts[1][1];
+        const leafMatF = parts[1][1], imp = renderer ? impostorFor(renderer, kind.model, leafMatF, treeMats.trunk, isMobile) : null;
+        const FLAT = imp ? 170 : 6000;       // (3D out to here, flat beyond, blending between the two)
         parts.length = 0;
-        parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: 350, shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
-          [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: 6000 }], { cell: 60, behind: 90 })]);
+        parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: Math.min(350, FLAT), shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
+          [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: FLAT }], { cell: 60, behind: 90 })]);
+        if (imp) parts.push([new LodInstances(imp.mat, n, [{ geo: null, far: FLAT }, { geo: imp.geo, far: 6000 }], { cell: 60, behind: 90 })]);
       } else if (!isTree && kind.model.bush) {
         parts.length = 0;
         parts.push([new LodInstances(shrubMat, n, [{ geo: kind.model.core, far: 260 }], { cell: 40, behind: 50 })],
