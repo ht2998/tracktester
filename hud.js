@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 27;
+export const BUILD = 28;
 
 const COLORS = {
   face: '#15181c',
@@ -393,6 +393,7 @@ const STYLE = `
 /* Time and weather */
 #fps { position: fixed; top: calc(9px + env(safe-area-inset-top)); padding: 1px 5px; border-radius: 5px; background: rgba(14, 16, 19, 0.45);
   color: rgba(242, 239, 230, 0.75); font: 600 11px ${FONT}; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+@media (pointer: coarse) { #fps { padding: 5px 9px; font-size: 12px; } }
 #clock {
   position: fixed;
   right: calc(10px + env(safe-area-inset-right));
@@ -876,6 +877,12 @@ export class Hud {
     damageInput.checked = damageOn;
     damageInput.addEventListener('change', () => { onDamage?.(damageInput.checked); damageInput.blur(); });
 
+    // PERFORMANCE STATS: how long each frame takes and what it draws (the same as tapping the fps counter, which is
+    // small to hit on a phone)
+    const perfBtnBox = document.createElement('div');
+    perfBtnBox.className = 'tyre-box';
+    perfBtnBox.innerHTML = `<button class="gb-option" type="button" style="width:100%">Performance stats</button><span class="gb-note">Shows how long each frame takes (ms), the draw calls and triangles. Tap the fps counter or this again to hide it.</span>`;
+    perfBtnBox.querySelector('button').addEventListener('click', (e) => { e.currentTarget.blur(); window.__ttPerf?.(); });
     // Photo mode: everything hidden but the picture (not in this panel for now: it's in the test area's own panel) (P on a keyboard; on a phone, this, and a double tap to come back)
     const photoBox = document.createElement('div');
     photoBox.className = 'tyre-box';
@@ -1058,7 +1065,7 @@ export class Hud {
     newsBtn.textContent = "What's new";
     newsBtn.addEventListener('click', () => { newsBtn.blur(); onWhatsNew?.(); });
 
-    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, ...assistButtons, damageBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
+    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, ...assistButtons, damageBox, perfBtnBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
     this.side.append(handle, panel);
     document.body.appendChild(this.side);
 

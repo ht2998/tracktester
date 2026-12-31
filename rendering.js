@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 334;
+const BUILD = 335;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -6842,21 +6842,24 @@ const perf = { on: false, t0: 0, phys: 0, ai: 0, grass: 0, js: 0, draw: 0, n: 0,
 const perfBox = document.createElement('div');
 perfBox.style.cssText = 'position:fixed;right:12px;top:calc(34px + env(safe-area-inset-top));z-index:40;display:none;padding:4px 8px;border-radius:6px;background:rgba(14,16,19,0.7);color:#e8e4da;font:11px ui-monospace,monospace;white-space:pre;pointer-events:none';
 document.body.appendChild(perfBox);
-const perfToggle = () => { perf.on = !perf.on; perfBox.style.display = perf.on ? 'block' : 'none'; };
+const perfToggle = () => { perf.on = !perf.on; perfBox.style.display = perf.on ? 'block' : 'none'; if (perf.on) perfShow(); };
+window.__ttPerf = perfToggle;
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !(e.target && e.target.tagName === 'INPUT')) perfToggle(); });
 document.addEventListener('pointerdown', (e) => { if (e.target?.id === 'fps') perfToggle(); });
 { const s = document.createElement('style'); s.textContent = '#fps { pointer-events: auto; cursor: pointer; }'; document.head.appendChild(s); }
 const pt = () => performance.now();
 function perfShow() {
   const a = perf.acc, n = Math.max(1, perf.n), i = renderer.info.render;
-  perfBox.textContent = `${GFX_NAMES[GFX]}  ${(renderer.getPixelRatio()).toFixed(2)}x  ${renderer.domElement.width}x${renderer.domElement.height}\n` +
+  const fr = perf.wall ? perf.wall / n : 0;
+  perfBox.textContent = `frame ${fr.toFixed(1)} ms (${fr ? Math.round(1000 / fr) : 0} fps)\n${GFX_NAMES[GFX]}  ${(renderer.getPixelRatio()).toFixed(2)}x  ${renderer.domElement.width}x${renderer.domElement.height}\n` +
     `game ${(a.js / n).toFixed(1)} ms  (physics ${(a.phys / n).toFixed(1)}, cars ${(a.ai / n).toFixed(1)}, grass ${(a.grass / n).toFixed(1)})\n` +
     `draw ${(a.draw / n).toFixed(1)} ms  ${i.calls} calls  ${(i.triangles / 1000).toFixed(0)}k tris\n` +
     `memory ${renderer.info.memory.geometries} shapes  ${renderer.info.memory.textures} pictures`;
-  for (const k in a) a[k] = 0; perf.n = 0;
+  for (const k in a) a[k] = 0; perf.n = 0; perf.wall = 0;
 }
 setInterval(() => { if (perf.on) perfShow(); }, 500);
 renderer.setAnimationLoop(() => {
+  { const t = pt(); if (perf.last) perf.wall = (perf.wall || 0) + Math.min(250, t - perf.last); perf.last = t; }
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05) * (sandbox ? Math.max(1e-4, sandbox.timeScale) : 1);   // avoid huge jumps after a pause (and the sandbox's slow motion)
