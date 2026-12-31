@@ -14,18 +14,26 @@
 
 import * as THREE from 'three';
 import { firstPerson, eyes } from './humans.js';
-import { stairsAt } from './scenery.js';
+import { stairsAt, STAIRS } from './scenery.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 42;
+export const BUILD = 43;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
 const GRAV = 9.81;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
 const _st = new THREE.Vector3(), _st2 = new THREE.Vector3();
+// THE MOVES PANEL: [id, button]
+const MOVE_GROUPS = [
+  ['Walking and running', [['walkslow', 'Stroll'], ['walk', 'Walk'], ['jog', 'Jog'], ['sprint', 'Sprint'], ['crouchwalk', 'Crouch walk'], ['stairs', 'Stairs']]],
+  ['Jumps and falls', [['jump', 'Jump'], ['runjump', 'Running jump'], ['mantle', 'Climb over'], ['crouch', 'Crouch'], ['stumble', 'Stumble'], ['knock', 'Knocked down + get up']]],
+  ['Standing about', [['IDLE_SHIFT', 'Weight on one leg'], ['IDLE_ARMS', 'Arms folded'], ['IDLE_POCKETS', 'Hands in pockets'], ['IDLE_BEHIND', 'Hands behind back'], ['IDLE_THUMBS', 'Thumbs in belt'], ['IDLE_HIPS', 'Hands on hips'], ['IDLE_HIP1', 'Hand on hip'], ['IDLE_ELBOW', 'Holding an elbow']]],
+  ['Poses', [['SB_JPREP', 'Jump crouch'], ['SB_JLAND', 'Landing'], ['SB_JAIR', 'In the air'], ['SB_MANTLE', 'Over a wall'], ['SB_POSE_LEAN', 'Leaning back'], ['SB_POSE_SIT', 'Sitting']]],
+];
+const MOVE_NAMES = Object.fromEntries(MOVE_GROUPS.flatMap(([, l]) => l));
 // HANDS AND FEET EXACTLY WHERE THEY GO: an arm (shoulder and elbow, 29 cm each) or a leg (hip and knee, 45 cm each)
 // worked out so the wrist or ankle lands on a point: the reach capped just short of straight, the elbow bending
 // the way elbows do (out and down, never through the body), the knee forwards. k: how fully (0..1)
@@ -167,7 +175,7 @@ export class Sandbox {
     this.toolBtns = [];
     label('Mouse does');
     const tr = row();
-    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['none', 'Nothing'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
+    for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['none', 'Nothing'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['choose', 'Choose for moves'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
     for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['fan', 'Spectator'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
@@ -182,7 +190,20 @@ export class Sandbox {
     this.driverBtn = btn(vw, 'Be the driver', () => this.toggleDriver());
     // (the driver a man or a woman: the one in the car, and the one out of it, if he's out)
     this.sexBtn = btn(vw, 'Driver: Male', () => this.toggleDriverSex());
+    // MOVES: tell someone to do one of the movements, to watch it without having to be him or wait for it. Pick
+    // who with "Choose for moves" (or make a new tester in front of you); the name of what he's doing floats over him
+    label('Moves (on the chosen person)');
+    const mv0 = row();
+    btn(mv0, 'New tester here', () => this.newTester());
+    btn(mv0, 'Stop', () => this.command(null));
+    for (const [title, list] of MOVE_GROUPS) {
+      label(title); const r = row();
+      for (const [id, t] of list) btn(r, t, () => this.command(id));
+    }
     this.info = css(document.createElement('div'), 'color:#cfd;font:500 11px ui-monospace,monospace;white-space:pre'); panel.appendChild(this.info);
+    // (the name over the chosen person's head)
+    this.tag = css(document.createElement('div'), 'position:fixed;z-index:38;display:none;transform:translate(-50%,-100%);padding:3px 8px;border-radius:6px;background:rgba(0,0,0,0.6);color:#ffe6a0;font:600 12px system-ui,sans-serif;pointer-events:none;white-space:nowrap');
+    document.body.appendChild(this.tag);
     label('');
     const end = row();
     btn(end, 'Clear all', () => this.clear());
@@ -494,6 +515,7 @@ export class Sandbox {
     if (ent.kind === 'person' && ent.p._fanL) { const q = this.ctx.releaseLive(ent.p); if (q) { this.people.push(q); q.sandbox = true; } }
     if (this.tool === 'delete') { this.remove(ent); return true; }
     if (this.tool === 'control') { if (ent.kind === 'person') this.become(ent.p); return true; }
+    if (this.tool === 'choose') { if (ent.kind === 'person') this.choose(ent.p); return true; }
     _v.copy(hit.point).sub(cam.position).normalize();
     if (this.tool === 'fling') { this.push(ent, hit.point, _v.x * 16, 6, _v.z * 16); return true; }
     // grab
@@ -542,7 +564,7 @@ export class Sandbox {
     for (const p of this.homed) {
       const H = p.home;
       if (!p.root.parent || p.root.parent !== H.par) { this.homed.delete(p); p.home = null; continue; }
-      if (p === this.me || p.rag || p.panic || p.dead || (this.held && this.held.ent.p === p)) { p._homeAt = 0; continue; }
+      if (p === this.me || p.rag || p.panic || p.dead || (this.held && this.held.ent.p === p) || (p === this.chosen && this.cmd)) { p._homeAt = 0; continue; }
       const d = Math.hypot(p.x - H.x, p.z - H.z);
       if (d > 0.35) { if (!p.queue.length) p.queue.push(d > 8 ? { go: [H.x, H.z], run: true } : { go: [H.x, H.z] }); p._homeAt = 0; }
       else if (!p.queue.length) {
@@ -867,6 +889,64 @@ export class Sandbox {
     if (this.posing) this.holdPose(p, dt);
     if (!firstPerson(p, this.view === 1) && p.head) p.head.visible = this.view !== 1;
   }
+  // ---------------------------------------------------------------- moves, on command
+  choose(p) { this.chosen = p; this.cmd = null; }
+  newTester() {
+    const cam = this.ctx.camera, d = new THREE.Vector3(); cam.getWorldDirection(d); d.y = 0; d.normalize();
+    const at = cam.position.clone().addScaledVector(d, 4); at.y = this.ctx.groundAt(at.x, at.z);
+    const p = this.spawn('fan', at, Math.random() < 0.5 ? 'f' : 'm'); this.choose(p); return p;
+  }
+  // what each move is, on whoever's chosen: walking ones loop back and forth over 7 m; poses hold; one-offs play
+  command(id) {
+    const p = this.chosen && this.chosen.root.parent ? this.chosen : this.newTester();
+    if (p === this.me) this.leave();
+    if (p.rag) p.rag = null;
+    p.queue.length = 0; p.crouching = false; p.keyed = false; p.noIdle = true; p.panic = false; p.stagger = false; p._stairWalk = false;
+    p.idleAct = null; p.want = 'STAND';
+    this.cmd = id ? MOVE_NAMES[id] : null;
+    if (!id) { p.noIdle = false; return; }
+    const f = p.face, fx = Math.sin(f), fz = Math.cos(f), A = [p.x, p.z], B = [p.x + fx * 7, p.z + fz * 7];
+    const loop = (step) => { const go = (to) => ({ ...step, go: to }); const seq = () => [go(B), go(A), { fn: () => { if (this.chosen === p && this.cmd === MOVE_NAMES[id]) p.queue.push(...seq()); } }]; p.queue.push(...seq()); };
+    const at = (k) => [p.x + fx * k, p.z + fz * k];
+    switch (id) {
+      case 'walk': loop({ v: 1.6 }); break;
+      case 'walkslow': loop({ v: 0.9 }); break;
+      case 'jog': loop({ v: 4.2 }); break;
+      case 'sprint': loop({ v: 7.0 }); break;
+      case 'crouchwalk': p.crouching = true; p.want = 'SB_CROUCH'; loop({ v: 0.9 }); p.queue.unshift({ pose: 'SB_CROUCH', t: 0.4 }); break;
+      case 'crouch': p.queue.push({ pose: 'SB_CROUCH', t: 1e9 }); break;
+      case 'jump': p.queue.push({ keys: [
+        { t: 0, pose: 'STAND' }, { t: 0.28, pose: 'SB_JPREP' }, { t: 0.42, pose: 'SB_JUP', lift: 0.25 },
+        { t: 0.62, pose: 'SB_JTUCK', lift: 0.55 }, { t: 0.82, pose: 'SB_JREACH', lift: 0.3 }, { t: 0.95, pose: 'SB_JLAND', lift: 0 }, { t: 1.35, pose: 'STAND' }], after: 'STAND' }); break;
+      case 'runjump': p.queue.push({ go: at(-6), v: 4.2 }, { face: f }, { go: A, v: 4.6 }, { keys: [
+        { t: 0, pose: 'SB_RJ_UP_L', at: A }, { t: 0.18, pose: 'SB_RJ_UP_L', at: at(1.0), lift: 0.3 }, { t: 0.42, pose: 'SB_RJ_AIR_L', at: at(2.4), lift: 0.6 },
+        { t: 0.66, pose: 'SB_RJ_DOWN_L', at: at(3.7), lift: 0.25 }, { t: 0.78, pose: 'SB_RJ_LAND', at: at(4.3), lift: 0 }, { t: 1.05, pose: 'STAND', at: at(4.9) }], after: 'STAND' }); break;
+      case 'mantle': p.queue.push({ keys: [{ t: 0, pose: 'STAND' }, { t: 0.3, pose: 'SB_CLIMB1', lift: 0.3 }, { t: 0.6, pose: 'SB_CLIMB2', lift: 0.7 },
+        { t: 0.95, pose: 'SB_MANTLE', lift: 1.05, at: at(0.45) }, { t: 1.4, pose: 'STAND', lift: 1.0, at: at(0.6) }, { t: 2.0, pose: 'STAND', lift: 0, at: at(0.6) }], after: 'STAND' }); break;
+      case 'stumble': p.stumble(-fx * 3.2, -fz * 3.2); break;
+      case 'knock': p.knock(-fx * 6, 3, -fz * 6, true); break;
+      case 'stairs': {
+        const st = STAIRS[0]; if (!st) { this.cmd = 'Stairs: only in the test area'; break; }
+        const cx = st.x0 + st.width / 2, z0 = st.z0 - 1.2, z1 = st.z0 + st.n * st.tread - 0.2;
+        p.place(cx, z0, 0); p._stairWalk = true;
+        const seq = () => [{ go: [cx, z1], v: 1.1 }, { wait: 0.6 }, { go: [cx, z0], v: 1.0, back: false }, { wait: 0.6 }, { fn: () => { if (this.chosen === p && this.cmd === MOVE_NAMES.stairs) p.queue.push(...seq()); } }];
+        p.queue.push(...seq()); break;
+      }
+      default:
+        if (id.startsWith('IDLE_') || id.startsWith('SB_')) p.queue.push({ pose: id, t: 1e9 });
+    }
+  }
+  // (each frame: the chosen person's name tag, and stairs walked by someone told to)
+  movesFrame(dt) {
+    const p = this.chosen;
+    if (!p || !p.root.parent || !this.open) { this.tag.style.display = 'none'; return; }
+    if (p._stairWalk) this.stairs(p, dt, null);
+    const v = new THREE.Vector3(); p.root.getWorldPosition(v); v.y += 2.05; v.project(this.ctx.camera);
+    if (v.z > 1) { this.tag.style.display = 'none'; return; }
+    const r = this.ctx.renderer.domElement.getBoundingClientRect();
+    this.tag.style.display = 'block'; this.tag.style.left = r.left + (v.x + 1) / 2 * r.width + 'px'; this.tag.style.top = r.top + (1 - v.y) / 2 * r.height + 'px';
+    this.tag.textContent = (this.cmd || 'Chosen') + (p.rag ? ' · ragdoll' : '');
+  }
   // POSING WITH THE CAR (B, near your car when it's stopped): leaning on its side, sat on its nose, an arm on its
   // roof (a car with one), B again for the next; move, and you step away. Placed by the car's own shape, measured
   // once (its length, width, and the height of the nose and roof under where you'd lean, sit or rest an arm);
@@ -932,10 +1012,10 @@ export class Sandbox {
   // (a thigh and a shin, 45 cm each), the knee bending forward, the foot kept level on the tread. The body
   // goes up one riser for every tread it passes, smoothly
   stairs(p, dt, sup) {
-    const j = this.jump, st = stairsAt(p.x, p.z);
+    const j = p === this.me ? this.jump : {}, st = stairsAt(p.x, p.z);
     const on = !!st && !j.state && !p.rag && !p.keyed;
-    this.stairK = (this.stairK || 0) + ((on ? 1 : 0) - (this.stairK || 0)) * Math.min(1, dt * 10);
-    const K = this.stairK; if (K < 0.01 || !st) return;
+    p.stairK = (p.stairK || 0) + ((on ? 1 : 0) - (p.stairK || 0)) * Math.min(1, dt * 10);
+    const K = p.stairK; if (K < 0.01 || !st) return;
     const n = st.n, T = st.tread, Rz = st.riser, H = st.H, y0 = st.y0;
     const t = (p.z - st.z0) / T - 0.5;                     // (where the body is, in treads: 0 over the first)
     const top = (i) => y0 + (i < 0 ? 0 : i >= n ? H : (i + 1) * Rz);
@@ -1114,6 +1194,7 @@ export class Sandbox {
       if (p === this.me) this.afterMe(dt);
       // (anyone held up in the air by the mouse doesn't lie still and get up)
     }
+    this.movesFrame(dt);       // (after everyone's moved: the stairs and the name tag)
     // the things
     this.props.forEach((q, i) => this.stepProp(q, dt, i));
     // the readout
