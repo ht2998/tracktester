@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 347;
+const BUILD = 348;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -366,6 +366,7 @@ if (!SEPANG) {
   const tex = (f, srgb) => L.load(f, (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; t.needsUpdate = true; });
   ground.material.map = tex('asphalt.jpg?v=2', true);
   ground.material.normalMap = tex('asphaltnrm.jpg?v=2', false); ground.material.normalScale.set(0.6, 0.6);
+  ground.material.roughnessMap = tex('asphrough.jpg', false); ground.material.aoMap = tex('asphao.jpg', false);
   ground.material.needsUpdate = true;
 }
 scene.add(ground);
