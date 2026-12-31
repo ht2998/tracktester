@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 9;
+export const BUILD = 10;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -91,7 +91,8 @@ const SKY_RAMP = [
   [0.03, new THREE.Color(0xf28c45)],
   [0.1, new THREE.Color(0xf5b56c)],
   [0.18, new THREE.Color(0xe9d6b0)],
-  [0.3, new THREE.Color(0x9ec9ef)],
+  [0.3, new THREE.Color(0x8fbdec)],
+  [0.5, new THREE.Color(0x6aa5e8)],     // (a real clear-day blue once the sun's well up, not a pale one)
 ];
 function ramp(table, el, out) {
   if (el <= table[0][0]) return out.copy(table[0][1]);
@@ -204,6 +205,7 @@ varying float vAlpha;
 varying float vSunSide;
 varying float vToSun;
 varying float vLow;
+varying float vNear;
 void main() {
   vUv = uv;
   vShade = aShade;
@@ -214,6 +216,7 @@ void main() {
   vSunSide = dot(dirP, normalize(uSunDir)) * 0.5 + 0.5;
   vec3 wp = aCentre + aLocal;
   vToSun = max(dot(normalize(wp - cameraPosition), normalize(uSunDir)), 0.0);
+  vNear = dot(normalize(aCentre - cameraPosition), normalize(uSunDir)) * 0.5 + 0.5;   // (the whole cloud: towards the sun or away across the sky)
   vLow = clamp(-aLocal.y / max(aSize * 2.0, 1.0) + 0.5, 0.0, 1.0);
   vec4 mv = viewMatrix * vec4(aCentre + aLocal, 1.0);
   mv.xy += position.xy * aSize;
@@ -230,6 +233,7 @@ varying float vAlpha;
 varying float vSunSide;
 varying float vToSun;
 varying float vLow;
+varying float vNear;
 void main() {
   float a0 = texture2D(map, vUv).a, a = a0 * vAlpha;
   if (a < 0.004) discard;
@@ -240,9 +244,14 @@ void main() {
   shade *= 1.0 - 0.25 * smoothstep(0.35, 1.0, a0) * (1.0 - vSunSide);
   vec3 col = mix(shadow, lit, shade);
   col += uSunCol * 0.18 * pow(vSunSide, 3.0);
-  float back = pow(vToSun, 7.0);
-  col += lit * back * (1.0 - a0) * 1.1;
-  col *= 1.0 - back * 0.3 * a0;
+  float back = pow(vToSun, 7.0) + 0.6 * pow(vToSun, 24.0);
+  col += lit * back * (1.0 - a0) * 1.2;
+  col *= 1.0 - back * 0.35 * a0;
+  // (each cloud by where it is: across the sky from the sun, lit flat and greyer, little contrast between its sides;
+  // towards the sun, the strong contrast, dark hearts and bright edges; a whole cloud brighter the nearer the sun)
+  float away = 1.0 - smoothstep(0.35, 0.85, vNear);
+  col = mix(col, mix(shadow, lit, 0.55), away * 0.4);
+  col *= 0.9 + 0.2 * smoothstep(0.5, 1.0, vNear);
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -329,7 +338,7 @@ export class SkySystem {
     // over a flatter base. Sizes range from small wisps to big piled-up
     // clumps, scattered with gaps of sky between. All the puffs are drawn
     // in one go ---
-    const clusterCount = isMobile ? 22 : 34;
+    const clusterCount = isMobile ? 34 : 58;
     this.clouds = [];
     const puffs = [];
     for (let i = 0; i < clusterCount; i++) {
@@ -397,6 +406,24 @@ export class SkySystem {
     this.sheet.renderOrder = -1;
     scene.add(this.sheet);
 
+    // --- High cloud: thin wispy streaks very high up, faint on clear days (almost free: one big flat sheet) ---
+    this.wispTex = (() => {
+      const size = 512, cv = document.createElement('canvas'); cv.width = cv.height = size; const g = cv.getContext('2d');
+      for (let i = 0; i < 90; i++) {
+        const x = Math.random() * size, y = Math.random() * size, L = 60 + Math.random() * 180, w = 3 + Math.random() * 9, a = -0.35 + Math.random() * 0.2;
+        for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+          g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.scale(1, w / L);
+          const gr = g.createRadialGradient(0, 0, 0, 0, 0, L); gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(0, 0, L, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+      }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
+    })();
+    this.wisps = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400),
+      new THREE.MeshBasicMaterial({ map: this.wispTex, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    this.wisps.rotation.x = Math.PI / 2; this.wisps.renderOrder = -2;
+    scene.add(this.wisps);
+
     // --- Cloud shadows: soft dark patches drifting over the ground ---
     this.shadowTex = blotchTexture(true);
     this.shadowTile = 180;                      // metres per repeat of the pattern
@@ -455,7 +482,7 @@ export class SkySystem {
   // Sky things go on layer 1: seen by the camera, but they don't block the
   // sun rays (only solid things in the world do)
   skyLayer() {
-    for (const o of [this.stars, this.cloudMesh, this.sheet, this.groundShade, this.sunDisc, this.sunHalo, this.moonDisc, this.moonHalo]) {
+    for (const o of [this.stars, this.cloudMesh, this.sheet, this.wisps, this.groundShade, this.sunDisc, this.sunHalo, this.moonDisc, this.moonHalo]) {
       o.layers.set(1);
     }
   }
@@ -595,9 +622,9 @@ export class SkySystem {
     // (the dome: overhead a little deeper; at the horizon paler, the haze, less so when it's grey)
     this.zenith.copy(sky).multiplyScalar(0.8);
     // (a richer blue overhead on a clear day, as a real sky is: deeper and more saturated straight up)
-    this._c.setRGB(0.1, 0.27, 0.72).multiplyScalar(0.35 + 0.65 * day); this.zenith.lerp(this._c, 0.35 * (1 - cloud) * (1 - this.gloom) * day);
-    this._c.setRGB(0.9, 0.92, 0.95).multiplyScalar(0.25 + 0.75 * day);
-    this.horizon.copy(sky).lerp(this._c, 0.32 * (1 - cloud) * (1 - this.gloom));
+    this._c.setRGB(0.06, 0.21, 0.66).multiplyScalar(0.35 + 0.65 * day); this.zenith.lerp(this._c, 0.6 * (1 - cloud) * (1 - this.gloom) * day);
+    this._c.setRGB(0.78, 0.86, 0.95).multiplyScalar(0.25 + 0.75 * day);
+    this.horizon.copy(sky).lerp(this._c, 0.4 * (1 - cloud) * (1 - this.gloom));   // (pale and hazy low down, still blue)
     this.dome.material.uniforms.uSunCol.value.copy(this.sun.color).multiplyScalar(smooth(-0.05, 0.1, el) * (1 - 0.8 * cloud));
     if (camera) { camera.getWorldPosition(this.dome.position); this.dome.scale.setScalar(camera.far * 0.9); }
     else { this.dome.position.set(centre.x, centre.y ?? 0, centre.z); this.dome.scale.setScalar(900); }
@@ -631,7 +658,7 @@ export class SkySystem {
     this.cloudMat.uniforms.shadow.value.copy(cloudLight).multiplyScalar(grey * (0.55 + 0.15 * day)).lerp(this.skyColour, 0.25).convertLinearToSRGB();
     this.drift.x += this.wind.x * dt;
     this.drift.y += this.wind.y * dt;
-    const shown = 0.4 + 0.6 * cloud;        // share of clouds out (plenty even on clear days)
+    const shown = 0.55 + 0.45 * cloud;      // share of clouds out (plenty even on clear days)
     const cen = this.puffCentre.array, alp = this.puffAlpha.array;
     for (const c of this.clouds) {
       c.x += this.wind.x * dt;
@@ -655,6 +682,12 @@ export class SkySystem {
     this.sheet.visible = this.sheet.material.opacity > 0.01;
     this.sheet.material.color.copy(cloudLight).multiplyScalar((0.12 + 0.15 * day) * (1 - 0.55 * this.gloom));   // a shade darker than the grey sky
     this.sheetTex.offset.set((centre.x - this.drift.x) / 500, -(centre.z - this.drift.y) / 500);
+    // (the high wisps: drifting slower than the low clouds, tinted by the light, gone under a grey sky and at night)
+    this.wisps.position.set(centre.x, 520, centre.z);
+    this.wisps.material.opacity = 0.75 * (1 - smooth(0.3, 0.7, cloud)) * smooth(-0.15, 0.1, el);
+    this.wisps.visible = this.wisps.material.opacity > 0.01;
+    this.wisps.material.color.copy(cloudLight);
+    this.wispTex.offset.set((centre.x - this.drift.x * 0.6) / 1200, -(centre.z - this.drift.y * 0.6) / 1200);
 
     // Cloud shadows on the ground: subtle, only with sun and broken cloud
     // (under a full overcast there are no separate shadows)
