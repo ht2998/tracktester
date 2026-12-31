@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 28;
+export const BUILD = 29;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -566,7 +566,7 @@ function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughne
 // forest: just trees, lots of them, in simpler shapes (for the thick woods
 // further out, where you only see them from a distance)
 // size: how big the trees grow (1 full-grown; less for saplings)
-export function buildFlora(scene, { renderer = null, isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false, size = 1 }) {
+export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = false, style = 'tropical', area, canPlace, colliders = null, shadows = true, seed = null, density = 1, groves = true, forest = false, size = 1 }) {
   const uniforms = { uWind: { value: new THREE.Vector2() }, uTime: { value: 0 } };
   const rand = seeded(seed ?? (style === 'tropical' ? 1234 : 4321));
   const L1 = forest ? 0 : 1;          // (by the track: full trees near, simple shapes far; the far forest is simple already)
@@ -666,7 +666,7 @@ export function buildFlora(scene, { renderer = null, isMobile = false, style = '
       const n = Math.max(1, kind.count);
       if (isTree && forest) {
         const leafMatF = parts[1][1], imp = renderer ? impostorFor(renderer, kind.model, leafMatF, treeMats.trunk, isMobile) : null;
-        const FLAT = imp ? 150 : 6000;       // (3D out to here, flat beyond, blending between the two)
+        const FLAT = imp ? flatAt : 6000;       // (3D out to here, flat beyond, blending between the two)
         parts.length = 0;
         parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: Math.min(350, FLAT), shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
           [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: FLAT }], { cell: 60, behind: 90 })]);

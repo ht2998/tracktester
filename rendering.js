@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 338;
+const BUILD = 339;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -537,7 +537,18 @@ const wallBand = (x, z) => {
   const e0 = 34 + 22 * wallNoise(x, z, 1), depth = 12 + 16 * wallNoise(x - 500, z + 700, 1.3);
   return [e0, e0 + depth];
 };
-const inWall = (x, z) => { if (!SEPANG) return false; const b = wallBand(x, z); if (!b) return false; const e = sepang.edgeDist(x, z); return e > b[0] + 2 && e < b[1] - 1.5; };
+const _wallMemo = new Map();      // (remembered per 2 m square: the grass asks for every dot it fills, and the track-edge distance is slow)
+const inWall = (x, z) => {
+  if (!SEPANG) return false;
+  const key = Math.floor(x / 2) * 100003 + Math.floor(z / 2); let v = _wallMemo.get(key);
+  if (v === undefined) {
+    const cx = (Math.floor(x / 2) + 0.5) * 2, cz = (Math.floor(z / 2) + 0.5) * 2, b = wallBand(cx, cz);
+    if (!b) v = false; else { const e = sepang.edgeDist(cx, cz); v = e > b[0] + 2 && e < b[1] - 1.5; }
+    if (_wallMemo.size > 400000) _wallMemo.clear();
+    _wallMemo.set(key, v);
+  }
+  return v;
+};
 const surfaceClear = (want) => (x, z) => !(rain.roofAt(x, z) > 0) && !pits?.inLane?.(x, z) && sepang.cleanly(want, x, z);
 const grass = SEPANG
   ? new GrassField(scene, (x, z) => surfaceClear('grass')(x, z) && !inWall(x, z), {
@@ -756,7 +767,7 @@ const flora = (() => {
     });
     // the woods' edge itself: tight rows of trees in the band (gaps where it opens up, round buildings and stands)
     const wall = buildFlora(scene, {
-      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 177, density: Q(0.9, 2.2),
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', forest: true, groves: false, seed: 177, density: Q(0.7, 1.4), flatAt: 85,   // (pictures from 85 m: the woods' edge is close to the track all round)
       area: { minX: minX - 120, maxX: maxX + 120, minZ: minZ - 120, maxZ: maxZ + 120 },
       colliders,
       canPlace: (x, z) => {
