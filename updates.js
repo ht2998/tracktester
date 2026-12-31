@@ -21,11 +21,24 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 218;
+export const BUILD = 219;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 170, date: '31 Dec 2026', title: 'Deep woods, a bluer sky, and real surfaces',
+    items: [
+      ['The woods', 'Behind the barriers the circuits now sit in deep woods: a band of real trees, dark underneath, and behind them row upon row of trees going back into the haze, all the way round without a break', 'new'],
+      ['The edge of the world', 'Now 30 m past the track and its run-offs, wherever they reach, with the woods just beyond it. You bounce gently off it', 'new'],
+      ['No trees in the way', 'Trees only ever grow behind the barriers (or well out past any run-off), so leaving the track means meeting the Armco or the tyres, never a trunk', 'fix'],
+      ['Real surfaces', 'The road, the gravel traps, the grass, the concrete walls and the ramps now have proper photographed roughness, bumps and shading, so they catch the low sun like the real thing', 'new'],
+      ['Galvanised Armco', 'The rails have the patchy sheen of real galvanised steel', 'new'],
+      ['Bark', 'Every tree has real bark now: oak, pine, Japanese cedar and eucalyptus, each on the trees that grow it', 'new'],
+      ['The sky', 'A deeper blue on clear days, far more clouds, thin wisps of high cloud, and each cloud lit for where it is: bright edges towards the sun, flatter and greyer away from it', 'new'],
+      ['Crashes have limits', 'The cockpit is tough, but not indestructible: hit hard enough, often enough, and it caves in round the driver, who may be trapped or worse. Road cars give way sooner', 'new'],
+    ],
+  },
   {
     id: 169, date: '31 Dec 2026', title: 'Smoother running, the bridge fixed, and the people round the track',
     items: [

@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 352;
+const BUILD = 353;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -785,7 +785,7 @@ const flora = (() => {
       },
     });
     wallShade(wall.placed || []);
-    treeline();
+    try { treeline(); } catch (e) { console.warn('treeline', e); }   // (scenery only: never worth not loading over)
     // THE TREELINE BEHIND: one long strip standing at the back of the woods' edge all the way round, painted with a
     // line of tree crowns along its top and going dark to its foot, so past the real trees the woods seem to go on
     // and on. Gaps where the woods open up, at buildings and stands, and wherever it would cross other track. One draw
