@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 342;
+const BUILD = 343;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -821,7 +821,7 @@ const flora = (() => {
         if (!idx.length) return;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-        geo.computeVertexNormals();
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));   // (lit from above like the ground, every piece alike: no stripes where the strip bends)
         const mesh = new THREE.Mesh(geo, mat); mesh.userData.noLift = true; scene.add(mesh);
       };
       layer(paint(11, '#557a40', '#3d5c2e', '#26391d'), 0, 1, 0xffffff);
