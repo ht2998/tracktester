@@ -38,7 +38,8 @@ const _fAir = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 20;
+const NO_CROWD = true;
+export const BUILD = 21;
 
 export const FLAG_NAMES = {
   green: 'GREEN FLAG', yellow: 'YELLOW FLAG', yellow2: 'DOUBLE YELLOW', red: 'RED FLAG', blue: 'BLUE FLAG',
@@ -1001,6 +1002,9 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
   }
   // (the copies: one batch for the men, one for the women, made once the bodies are in)
   function bakeCrowd(C) {
+    // (NO CROWDS, 31 Dec: the stands are empty, as at a test day; the people budget all goes on the marshals, medics and
+    // crews. NO_CROWD back to false brings them back)
+    if (NO_CROWD) return;
     if (C.meshes || !humansReady()) return;
     C.meshes = {};
     for (const sx of ['m', 'f']) {
@@ -1133,7 +1137,7 @@ export function buildTrackside(scene, { mainStand = null, line, kerb, surfaceAt,
       C.cheer += (want - C.cheer) * Math.min(1, dt * (want ? 4 : 1));
       if (camNear && (C.cheer > 0.02 || before > 0.02)) setCrowd(C, C.cheer, time);
     }
-    updateFans(dt, cx, cz, cy ?? 0);
+    if (!NO_CROWD) updateFans(dt, cx, cz, cy ?? 0);
   }
 
   // --- RACE CONTROL TOWER: on the pit building, by the line ---
