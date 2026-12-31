@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 32;
+export const BUILD = 33;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -772,3 +772,22 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     },
   };
 }
+
+// ONE TREE ON ITS OWN (the test area's panel plants them): a whole tree of the given kind, its own random shape,
+// barked and leafed like the rest, standing at the origin of the group it comes back in. Its trunk's radius too,
+// for something solid to hit
+const _soloU = { uWind: { value: new THREE.Vector2() }, uTime: { value: 0 } }, _soloMats = {};
+export function makeTree(kind = 'oak', seed = Math.random() * 1e9) {
+  const rand = seeded(seed >>> 0), model = growTree(rand, kind);
+  crownNormals(model.leaves);
+  const sp = SPECIES[kind] || SPECIES.oak;
+  const leaf = _soloMats['l' + !!sp.needles] ??= swayMaterial(_soloU, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: leafTexture(!!sp.needles) });
+  const trunk = _soloMats['t' + model.bark] ??= swayMaterial(_soloU, { sway: 0.0002, flutter: 0.0005, roughness: 0.95, bark: model.bark });
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(model.trunk, trunk), l = new THREE.Mesh(model.leaves, leaf);
+  t.castShadow = true; t.receiveShadow = l.receiveShadow = true; l.castShadow = true;
+  g.add(t, l);
+  const s = 0.8 + rand() * 0.4; g.scale.setScalar(s); g.rotation.y = rand() * Math.PI * 2;
+  return { group: g, trunkR: (sp.r0 || 0.03) * (model.height || 12) * s * 1.2 };
+}
+

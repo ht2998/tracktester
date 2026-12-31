@@ -38,7 +38,7 @@ import { buildSuzuka, BUILD as SUZUKA_BUILD } from './suzuka.js';
 import { paintFlag, FLAG_NAMES, BUILD as TRACKSIDE_BUILD } from './trackside.js';
 import * as sepangFile from './sepang.js';
 import { BUILD as GLOBE_BUILD } from './globe.js';
-import { buildFlora } from './flora.js';
+import { buildFlora, makeTree } from './flora.js';
 import { RacingLine, LapTimer, TrackMap } from './racingline.js';
 import * as racingLineFile from './racingline.js';
 import * as floraFile from './flora.js';
@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 350;
+const BUILD = 351;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2036,6 +2036,13 @@ function openSandbox(quiet = false) {
     // (what a person on foot can't walk through: every barrier, wall, building, fence and tree near there, as
     // turned boxes with their tops; and the cars, with how fast each is going, for standing on one)
     edgeBack: (x, z) => edgeBack(x, z),
+    // (a tree planted where you click: a whole tree, its trunk solid to cars and people)
+    plantTree: (kind, at) => {
+      const T = makeTree(kind); T.group.position.set(at.x, groundAt(at.x, at.z, -1e9), at.z); scene.add(T.group);
+      const r = Math.max(0.15, T.trunkR);
+      const c = addLiveCollider({ minX: at.x - r, maxX: at.x + r, minZ: at.z - r, maxZ: at.z + r, kind: 'tree', top: 40 });
+      return { group: T.group, collider: c };
+    },
     solidsNear: (x, z) => {
       const out = [];
       for (const c of collidersNear(x, z)) {
@@ -3619,6 +3626,13 @@ for (const c of COLLIDERS) {
   }
 }
 const nearby = new Set();
+// (something solid added while the game runs: filed in its squares like the rest)
+function addLiveCollider(c) {
+  COLLIDERS.push(c);
+  for (let bx = Math.floor((c.minX - 2) / BUCKET); bx <= Math.floor((c.maxX + 2) / BUCKET); bx++)
+    for (let bz = Math.floor((c.minZ - 2) / BUCKET); bz <= Math.floor((c.maxZ + 2) / BUCKET); bz++) { const key = bx * 100003 + bz; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(c); }
+  return c;
+}
 function collidersNear(x, z) {
   nearby.clear();
   for (let bx = Math.floor((x - 2.5) / BUCKET); bx <= Math.floor((x + 2.5) / BUCKET); bx++) {

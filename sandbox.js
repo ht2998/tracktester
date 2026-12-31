@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 55;
+export const BUILD = 57;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -187,7 +187,7 @@ export class Sandbox {
     for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['none', 'Nothing'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['choose', 'Choose for moves'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
-    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
+    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball'], ['tree:oak', 'Oak'], ['tree:beech', 'Beech'], ['tree:birch', 'Birch'], ['tree:pine', 'Pine']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
     label('Time');
     const tm = row(); this.timeBtns = [];
     for (const [s, t] of [[1, '1×'], [0.5, '½×'], [0.2, '⅕×'], [0, 'Stop']]) this.timeBtns.push(btn(tm, t, () => { this.timeScale = s; this.paint(); }, String(s)));
@@ -457,6 +457,7 @@ export class Sandbox {
     const out = [];
     for (const p of this.ctx.Person.all) if (p.root.parent && p.root.visible && p !== this.me) out.push([p.root, { kind: 'person', p }]);
     for (const q of this.props) out.push([q.mesh, { kind: 'prop', q }]);
+    if (this.tool === 'delete') for (const t of this.trees || []) out.push([t.group, { kind: 'tree', t }]);   // (planted trees: only for taking away)
     const pl = this.ctx.player(); if (pl?.obj) out.push([pl.obj, { kind: 'car', c: pl }]);
     for (const c of this.ctx.aiCars()) if (c.obj?.visible) out.push([c.obj, { kind: 'car', c }]);
     return out;
@@ -650,6 +651,7 @@ export class Sandbox {
     this.fires = this.fires.filter((f) => f.t < f.life);
   }
   remove(ent) {
+    if (ent.kind === 'tree') { ent.t.group.removeFromParent(); ent.t.collider.gone = true; this.trees = this.trees.filter((x) => x !== ent.t); return; }
     if (ent.kind === 'person') {
       const p = ent.p; if (p === this.me) this.leave();
       if (!this.people.includes(p)) { p.root.visible = false; return; }      // (one of the game's own: hidden, not torn out of its job)
@@ -663,6 +665,11 @@ export class Sandbox {
     this.people = []; this.props = []; this.fires = [];
   }
   spawn(kind, at, sex) {
+    // (a tree: planted for good where you clicked; the Delete tool takes it away again)
+    if (typeof kind === 'string' && kind.startsWith('tree:')) {
+      const t = this.ctx.plantTree?.(kind.slice(5), at); if (!t) return null;
+      (this.trees ??= []).push(t); return t;
+    }
     if (this.mats[kind] || typeof kind === 'object') {
       const p = new this.ctx.Person(typeof kind === 'object' ? kind : this.mats[kind], 0);
       if (sex) p.sex = sex;
