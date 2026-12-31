@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 363;
+const BUILD = 364;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5665,6 +5665,13 @@ let boom = null;                      // the fireball, while it lasts
 let boomScale = 1;
 let wreckBurn = 0, wreckSmoulder = 0;
 const charredMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, metalness: 0.15 });
+// NO FREEZE WHEN IT GOES UP: the fireball's light is in the scene from the start (dark until needed). Adding a light
+// mid-game made the graphics card rebuild the shading of everything lit (a freeze of seconds on the spot, and again
+// when the light was taken away). The fireball itself is made once and readied while loading
+const boomLight = new THREE.PointLight(0xff8a30, 0, 60, 1.6); scene.add(boomLight);
+const boomBall = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+setTimeout(() => { const g = new THREE.Group(), ch = new THREE.Mesh(boomBall.geometry, charredMat); ch.castShadow = ch.receiveShadow = true; g.add(boomBall, ch); scene.add(g);
+  try { renderer.compile(scene, camera); } catch (e) { /* only a head start */ } g.remove(boomBall); scene.remove(g); }, 1500);
 const charredFrom = new Map();        // each part's own material, for the repair
 const wreckWorld = new THREE.Vector3(), UP_V = new THREE.Vector3(0, 3, 0), splitWorld = new THREE.Vector3();
 function explodeCar() {
@@ -5703,11 +5710,11 @@ function explodeCar() {
   splitHalf?.obj.traverse((o) => { if (o.isMesh) o.material = charredMat; });
   if (splitHalf) boomScale = 1.6;
   // the fireball
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ball = boomBall; ball.material.opacity = 0.95; ball.material.color.set(0xffa040); ball.scale.setScalar(0.6);
   ball.position.copy(at).add(new THREE.Vector3(0, 0.8, 0));
-  const light = new THREE.PointLight(0xff8a30, 0, 60, 1.6);
+  const light = boomLight;
   light.position.copy(ball.position);
-  scene.add(ball, light);
+  scene.add(ball);
   boom = { ball, light, t: 0 };
   wreckBurn = 1; wreckSmoulder = 1;
   shake = Math.max(shake, 0.6);
@@ -5735,7 +5742,7 @@ function updateExplosion(dt) {
     boom.ball.position.y += dt * 2.5;
     flames.emitFrom('boom', boom.ball.position, Math.max(0, 1 - k), UP_V, dt);
     flameCore.emitFrom('boom', boom.ball.position, Math.max(0, 1 - k), UP_V, dt);
-    if (k >= 1) { scene.remove(boom.ball, boom.light); boom.ball.geometry.dispose(); boom.ball.material.dispose(); boom = null; }
+    if (k >= 1) { scene.remove(boom.ball); boom.light.intensity = 0; boom = null; }
   }
   if (exploded && (wreckBurn > 0 || wreckSmoulder > 0)) {
     // the shell burns for about 25 seconds, then smoulders for a minute
@@ -6673,7 +6680,7 @@ function clearExplosion() {
   for (const [o, m] of charredFrom) o.material = m;
   charredFrom.clear();
   for (let i = flyingParts.length - 1; i >= 0; i--) if (flyingParts[i].boom) { scene.remove(flyingParts[i].obj); flyingParts[i].obj.geometry?.dispose(); flyingParts.splice(i, 1); }
-  if (boom) { scene.remove(boom.ball, boom.light); boom = null; }
+  if (boom) { scene.remove(boom.ball); boom.light.intensity = 0; boom = null; }
   exploded = false; fireTime = 0; fireWarned = false; wreckBurn = wreckSmoulder = 0; boomScale = 1;
   teleportGrace = 0.6;     // (the car's just been moved by the game: not a crash)
 }
