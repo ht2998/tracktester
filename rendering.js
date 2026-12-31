@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 360;
+const BUILD = 362;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5183,9 +5183,10 @@ const ultraFx = GFX_ULTRA ? (() => {
 // PICTURE RESOLUTION: a tiny picker by the fps counter (4K, 1080p, 720p, 440p, or Auto: the quality's own); the
 // game drawn at about that many lines, whatever the window's size, and stretched to fill it
 const RES_KEY = 'tracktester-res', RES_OPTS = [['auto', 'Auto'], [2160, '4K'], [1080, '1080p'], [720, '720p'], [440, '440p']];
+const dynRes = { scale: 1, n: 0, wall: 0, busy: 0, last: 0, drawn: 0 };   // (see RESOLUTION THAT GIVES WAY)
 let resPick = (() => { try { return localStorage.getItem(RES_KEY) || 'auto'; } catch (e) { return 'auto'; } })();
 function applyRes() {
-  const h = Number(resPick), pr = h ? Math.max(0.2, Math.min(4, h / window.innerHeight)) : QUALITY.pixelRatio;
+  const h = Number(resPick), pr = h ? Math.max(0.2, Math.min(4, h / window.innerHeight)) : QUALITY.pixelRatio * dynRes.scale;
   renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight); ultraFx?.setSize(window.innerWidth, window.innerHeight);
 }
 { const sel = document.createElement('select'); sel.id = 'respick'; sel.title = 'Picture resolution';
@@ -7175,8 +7176,23 @@ function perfShow() {
   for (const k in a) a[k] = 0; perf.n = 0; perf.wall = 0;
 }
 setInterval(() => { if (perf.on) perfShow(); }, 500);
+// RESOLUTION THAT GIVES WAY (on Auto only): every 15 frames, if they averaged over 17.5 ms and the time went to
+// the graphics chip filling pixels (not to the game's own work, which fewer pixels wouldn't help), the picture
+// drops 5% in sharpness, down to 70% at most; back up 5% at a time once frames are quick again
+function dynResStep() {
+  const t = pt(); if (dynRes.last) dynRes.wall += Math.min(250, t - dynRes.last); dynRes.last = t;
+  if (++dynRes.n < 16) return;
+  const fr = dynRes.wall / 15, busy = dynRes.busy / 15, all = dynRes.drawn >= 15; dynRes.n = 1; dynRes.wall = 0; dynRes.busy = 0; dynRes.drawn = 0;
+  if (!all) return;   // (some frames not the track's: paused, the garage)
+  if (resPick !== 'auto' || document.hidden || fr > 200) return;
+  let s = dynRes.scale;
+  if (fr > 17.5 && fr - busy > 4) s = Math.max(0.7, s - 0.05);          // (waiting on the chip: fewer pixels helps)
+  else if (fr < 14.5 || (fr - busy < 2 && s < 1)) s = Math.min(1, s + 0.05);   // (quick again, or the chip's not the hold-up)
+  if (Math.abs(s - dynRes.scale) > 1e-3) { dynRes.scale = s; renderer.setPixelRatio(QUALITY.pixelRatio * s); renderer.setSize(window.innerWidth, window.innerHeight); }
+}
 renderer.setAnimationLoop(() => {
   { const t = pt(); if (perf.last) perf.wall = (perf.wall || 0) + Math.min(250, t - perf.last); perf.last = t; }
+  dynResStep();
   perf.t0 = pt();
   if (!effectsLayered) layerEffects();
   const dt = Math.min(clock.getDelta(), 0.05) * (sandbox ? Math.max(1e-4, sandbox.timeScale) : 1);   // avoid huge jumps after a pause (and the sandbox's slow motion)
@@ -7632,7 +7648,7 @@ renderer.setAnimationLoop(() => {
     shadowTick = (shadowTick + 1) % 2;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = jumped || shadowFt < 21 || shadowTick === 0; }
-  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); perf.acc.draw += pt() - t; perf.n++; }
+  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
   renderSightInset();
