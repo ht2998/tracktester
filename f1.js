@@ -34,7 +34,7 @@ import { seatedDriver, driverSex, harness } from './humans.js';
 // ---------------------------------------------------------------------
 export const ENGINES = {
   duratec: { engineInertia: 0.12, launchFloor: 0.77, launchPeak: 5600, launchRise: 430, name: '2.0 inline-4 (Caterham)',   // (the launch: the TTJ-90's sharp stab of revs, scaled to its 7,600 limit)
- cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 38, peakTorque: 203, massDelta: 0,
+    cylinders: 4, idleRpm: 900, redline: 7600, launchRpm: 4500, engineBraking: 38, peakTorque: 203, massDelta: 0,
     torqueCurve: CATERHAM.torqueCurve, turbo: null },
   // (the TTJ-85's 1.6 twin-cam four, as the real 1983-87 engine: 1,587 cc, 81 x 77 mm, 16 valves, about 130 PS at
   // 6,600 and 149 Nm at 5,800, the intake's second runners opening above about 4,350 rpm (a lift in the middle),
