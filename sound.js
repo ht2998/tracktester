@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 39;
+export const BUILD = 40;
 const DECODE = 'decodeAu' + 'dioData';
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
@@ -1890,8 +1890,10 @@ export class EngineSound {
   playStart(level = 0.55, until = null) {
     if (!this.ctx) return;
     const go = (buf) => { if (!buf || !this.ctx) return; try { this.startSrc?.stop(); } catch (e) { /* already done */ }
-      const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = this.muted ? 0 : level;
-      src.connect(g).connect(this.carBus || this.out); const t0 = this.ctx.currentTime; src.start(t0);
+      // (softened: quieter, and the harsh top taken off it)
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), lp = this.ctx.createBiquadFilter(); src.buffer = buf; g.gain.value = this.muted ? 0 : level;
+      lp.type = 'lowpass'; lp.frequency.value = 6000; lp.Q.value = 0.5;
+      src.connect(lp).connect(g).connect(this.carBus || this.out); const t0 = this.ctx.currentTime; src.start(t0);
       if (until) { g.gain.setValueAtTime(this.muted ? 0 : level, t0 + Math.max(0, until - 0.06)); g.gain.linearRampToValueAtTime(0, t0 + until + 0.03); src.stop(t0 + until + 0.05); }
       this.startSrc = src; };
     this.loadStart().then(go);
@@ -1930,7 +1932,9 @@ export class EngineSound {
     const rpm = num(car.rpm, 800);
     const rev = clamp(rpm / s.redline, 0, 1);
     // Throttle matters even before the engine is fully loaded, so blend both
-    const load = clamp(Math.max(num(car.engineLoad, 0), num(car.throttleAmount, 0) * 0.6), 0, 1);
+    // (the moment it catches: the revs flare up on a gulp of fuel, so it sounds driven, under load, not coasting down)
+    const flare = num(car.catchFlare, 0), flareLoad = flare > 0.8 ? 0.95 : flare * 1.1;
+    const load = clamp(Math.max(num(car.engineLoad, 0), num(car.throttleAmount, 0) * 0.6, flareLoad), 0, 1);
 
     // Ease into and out of throttle rather than switching instantly: getting
     // on the power swells in over ~0.15 s, lifting off fades over ~0.25 s
