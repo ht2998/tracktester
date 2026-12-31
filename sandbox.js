@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 52;
+export const BUILD = 53;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -39,7 +39,7 @@ const _st = new THREE.Vector3(), _st2 = new THREE.Vector3();
 const MOVE_GROUPS = [
   ['Walking and running', [['walkslow', 'Stroll'], ['walk', 'Walk'], ['jog', 'Jog'], ['sprint', 'Sprint'], ['crouchwalk', 'Crouch walk'], ['stairs', 'Stairs']]],
   ['Jumps and falls', [['jump', 'Jump'], ['runjump', 'Running jump'], ['mantle', 'Climb over'], ['crouch', 'Crouch'], ['stumble', 'Stumble'], ['knock', 'Knocked down + get up']]],
-  ['Standing about', [['IDLE_SHIFT', 'Weight on one leg'], ['IDLE_ARMS', 'Arms folded'], ['IDLE_POCKETS', 'Hands in pockets'], ['IDLE_BEHIND', 'Hands behind back'], ['IDLE_THUMBS', 'Thumbs in belt'], ['IDLE_HIPS', 'Hands on hips'], ['IDLE_HIP1', 'Hand on hip'], ['IDLE_ELBOW', 'Holding an elbow'], ['IDLE_TALK', 'Talking'], ['IDLE_PHONE', 'On the phone'], ['IDLE_NOD', 'Nodding'], ['IDLE_COUGH', 'Cough']]],
+  ['Standing about', [['IDLE_SHIFT', 'Weight on one leg'], ['IDLE_ARMS', 'Arms folded'], ['IDLE_POCKETS', 'Hands in pockets'], ['IDLE_BEHIND', 'Hands behind back'], ['IDLE_THUMBS', 'Thumbs in belt'], ['IDLE_HIPS', 'Hands on hips'], ['IDLE_HIP1', 'Hand on hip'], ['IDLE_ELBOW', 'Holding an elbow'], ['IDLE_TALK', 'Talking'], ['IDLE_PHONE', 'On the phone'], ['IDLE_NOD', 'Nodding'], ['IDLE_SCRATCH', 'Scratching head'], ['IDLE_WIPE', 'Wiping brow'], ['IDLE_NECKRUB', 'Rubbing neck'], ['IDLE_COUGH', 'Cough']]],
   ['Poses', [['SB_JPREP', 'Jump crouch'], ['SB_JLAND', 'Landing'], ['SB_JAIR', 'In the air'], ['SB_MANTLE', 'Over a wall'], ['SB_POSE_LEAN', 'Leaning back'], ['SB_POSE_SIT', 'Sitting']]],
 ];
 const MOVE_NAMES = Object.fromEntries(MOVE_GROUPS.flatMap(([, l]) => l));
@@ -897,7 +897,32 @@ export class Sandbox {
     this._px = p.x; this._pz = p.z;
     if (j.state !== 'climb' && !this.posing) this.walls(p, sup + j.y);     // (posing against the car: up against it on purpose)
     // standing on a car: carried along with it
-    if (this.onCar && j.state !== 'air' && j.state !== 'climb') { p.x += this.onCar[0] * dt; p.z += this.onCar[1] * dt; p.root.position.x = p.x; p.root.position.z = p.z; }
+    // RIDING ON A CAR: carried along and round with it, wherever on it he's walked to (kept where he is on the car,
+    // its turning turning him too). Crouched, he holds on, up to about 1.5 g of braking, cornering or speeding up;
+    // standing, about 0.6 g. More than that and he's thrown off, going the way the car was going; fast, he's thrown
+    // off his feet and tumbles
+    const P = this.onCarP;
+    if (this.onCar && P && j.state !== 'air' && j.state !== 'climb') {
+      const R = this.ride;
+      if (R && R.P === P && dt > 0) {
+        const sn0 = Math.sin(R.h), cs0 = Math.cos(R.h), dx = p.x - R.x, dz = p.z - R.z, la = dx * sn0 + dz * cs0, lb = dx * cs0 - dz * sn0;
+        const sn = Math.sin(P.heading), cs = Math.cos(P.heading);
+        p.x = P.x + la * sn + lb * cs; p.z = P.z + la * cs - lb * sn; p.face += P.heading - R.h;
+        p.root.position.x = p.x; p.root.position.z = p.z;
+        const vx = (P.x - R.x) / dt, vz = (P.z - R.z) / dt, ax = (vx - R.vx) / dt, az = (vz - R.vz) / dt;
+        R.a += (Math.hypot(ax, az) - R.a) * Math.min(1, dt * 8);         // (smoothed: a frame's jitter isn't a jolt)
+        const limit = (this.crouch ? 1.5 : 0.6) * 9.81;
+        if (R.a > limit && R.n > 10) {
+          const sp = Math.hypot(R.vx, R.vz);
+          this.ride = null; this.onCar = null; this.onCarP = null;
+          if (sp > 8) { p.knock(R.vx * 0.8, 2, R.vz * 0.8, true); return; }
+          j.state = 'air'; j.v = 1.2; j.vx = R.vx; j.vz = R.vz; j.y = Math.max(j.y, 0.05);
+          return;
+        }
+        R.x = P.x; R.z = P.z; R.h = P.heading; R.vx = vx; R.vz = vz; R.n++;
+      } else this.ride = { P, x: P.x, z: P.z, h: P.heading, vx: this.onCar[0], vz: this.onCar[1], a: 0, n: 0 };
+    } else if (this.onCar && j.state !== 'air' && j.state !== 'climb') { p.x += this.onCar[0] * dt; p.z += this.onCar[1] * dt; p.root.position.x = p.x; p.root.position.z = p.z; }
+    else if (j.state !== 'air') this.ride = null;
     if (j.state === 'prep') { j.t -= dt; if (j.t <= 0) { j.state = 'air'; j.v = this.crouch ? 3.2 : 4.2; } }
     else if (j.state === 'air') {
       j.v -= GRAV * dt; j.y += j.v * dt;
@@ -1115,7 +1140,7 @@ export class Sandbox {
     for (const s of this.solids(x, z)) {
       if (s.top <= best || s.top > feet + 0.3 || (s.base != null && s.base > feet + 1.85)) continue;
       const o = s.ob, la = (x - o.x) * o.ux + (z - o.z) * o.uz, lb = (x - o.x) * o.uz - (z - o.z) * o.ux;
-      if (Math.abs(la) < o.hl + 0.12 && Math.abs(lb) < o.hw + 0.12) { best = s.top; this.onCar = s.vel || null; }
+      if (Math.abs(la) < o.hl + 0.12 && Math.abs(lb) < o.hw + 0.12) { best = s.top; this.onCar = s.vel || null; this.onCarP = s.P || null; }
     }
     return best;
   }

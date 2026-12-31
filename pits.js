@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 63;
+export const BUILD = 64;
 
 import * as THREE from 'three';
 
@@ -99,20 +99,23 @@ export const POSES = {
   IDLE_SHIFT: { rate: 2, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, hipRoll: 0.06, shL: -0.05, shR: -0.15, outL: 0.08, outR: 0.06, elL: 0.5, elR: 0.7, head: 0.1 },
   IDLE_TALK: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, hipRoll: 0.05, shL: 0.36, outL: 0.08, elL: 1.6, shR: 0.34, outR: 0.2, elR: 1.42,
     osc: [['shL', 0.22, 0.55, 'sin'], ['elL', 0.18, 0.7, 'sin', 1], ['outL', 0.12, 0.45, 'sin', 2], ['shR', 0.08, 0.6, 'sin', 3], ['head', 0.05, 0.4, 'sin']] },
-  IDLE_PHONE: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, shR: 0.75, outR: 0.6, elR: 2.3, shL: 0.36, outL: 0.08, elL: 1.6, head: 0.05,
+  IDLE_PHONE: { touch: { R: [-0.13, 0.6, 0.05] }, rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, shR: 0.75, outR: 0.6, elR: 2.3, shL: 0.36, outL: 0.08, elL: 1.6, head: 0.05,
     osc: [['shL', 0.15, 0.5, 'sin'], ['elL', 0.12, 0.6, 'sin', 1]] },
   IDLE_NOD: { rate: 3, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15, shL: -0.05, shR: -0.15, elL: 0.5, elR: 0.7, osc: [['head', 0.16, 1.6, 'sin']] },
   // A COUGH (made by hand: the pack has none): a hand up to the mouth, the body jerking forward with each one
-  IDLE_COUGH: { rate: 6, thL: 0.2, knL: 0.25, shR: 1.35, outR: -0.35, elR: 2.25, shL: 0.1, elL: 0.4, lean: 0.12, head: 0.2,
+  IDLE_COUGH: { touch: { R: [-0.02, 0.6, 0.2] }, rate: 6, thL: 0.2, knL: 0.25, shR: 1.35, outR: -0.35, elR: 2.25, shL: 0.1, elL: 0.4, lean: 0.12, head: 0.2,
     osc: [['lean', 0.22, 2.4, 'pulse'], ['head', 0.18, 2.4, 'pulse'], ['shL', 0.08, 2.4, 'pulse']] },
   IDLE_BEHIND: { rate: 2.5, shL: -0.45, shR: -0.45, elL: 0.95, elR: 0.95, outL: -0.04, outR: -0.04, thL: 0.12, knL: 0.15 },
-  IDLE_THUMBS: { rate: 2.5, shL: -0.05, shR: -0.05, outL: 0.32, outR: 0.32, elL: 1.15, elR: 1.15, thR: 0.1, knR: 0.12 },
-  IDLE_HIP1: { rate: 2.5, shR: -0.1, outR: 0.6, elR: 1.65, shL: 0.05, elL: 0.3, thL: 0.28, knL: 0.38, thR: -0.08, knR: 0.05, hipRoll: -0.1 },
+  IDLE_THUMBS: { touch: { L: [0.12, 0.13, 0.115], R: [-0.12, 0.13, 0.115] }, rate: 2.5, shL: -0.05, shR: -0.05, outL: 0.32, outR: 0.32, elL: 1.15, elR: 1.15, thR: 0.1, knR: 0.12 },
+  IDLE_HIP1: { touch: { R: [-0.215, 0.09, 0.0] }, rate: 2.5, shR: -0.1, outR: 0.6, elR: 1.65, shL: 0.05, elL: 0.3, thL: 0.28, knL: 0.38, thR: -0.08, knR: 0.05, hipRoll: -0.1 },
   IDLE_ELBOW: { rate: 2.5, shL: 0.35, elL: 1.75, outL: -0.32, shR: 0.2, elR: 1.25, outR: -0.15, thR: 0.22, knR: 0.3, hipRoll: 0.05 },
   IDLE_ARMS: { rate: 3, shL: 0.75, shR: 0.7, elL: 1.78, elR: 1.78, outL: -0.45, outR: -0.4, thL: 0.38, knL: 0.42, thR: -0.15, knR: 0.15 },
-  IDLE_HIPS: { rate: 3, shL: -0.1, shR: -0.1, outL: 0.55, outR: 0.55, elL: 1.6, elR: 1.6 },
+  IDLE_HIPS: { touch: { L: [0.215, 0.09, 0.0], R: [-0.215, 0.09, 0.0] }, rate: 3, shL: -0.1, shR: -0.1, outL: 0.55, outR: 0.55, elL: 1.6, elR: 1.6 },
   IDLE_WATCH: { rate: 4, shL: 0.9, elL: 1.9, outL: -0.2, head: 0.35 },
-  IDLE_SCRATCH: { rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
+  IDLE_SCRATCH: { touch: { R: [-0.09, 0.79, -0.03] }, rub: [0.015, 0.01, 0.02, 3], rate: 4, shR: 2.4, elR: 2.2, outR: 0.3, head: 0.15 },
+  // (a forearm across the forehead, wiping it, then flicking the wrist; a hand rubbing the back of his neck)
+  IDLE_WIPE: { touch: { R: [-0.01, 0.73, 0.17] }, rub: [0.07, 0.005, 0, 1.1], rate: 4, shR: 1.6, elR: 2.0, outR: -0.2, head: -0.1 },
+  IDLE_NECKRUB: { touch: { R: [-0.04, 0.55, -0.13] }, rub: [0.01, 0.025, 0, 1.8], rate: 3.5, shR: 2.0, elR: 2.3, outR: 0.5, head: 0.25, thL: 0.25, knL: 0.3 },
   IDLE_STRETCH: { rate: 2.5, shL: 2.9, shR: 2.9, elL: 0.2, elR: 0.2, lean: -0.1, head: -0.2 },
 };
 // GETTING INTO AND OUT OF A CAR, through its door (the door on his right: the outer hand is his right; his left
@@ -174,8 +177,8 @@ const COMMON = [['IDLE_ARMS', 5, 10], ['IDLE_HIPS', 4, 8], ['IDLE_WATCH', 1.5, 2
   ['IDLE_POCKETS', 5, 10], ['IDLE_NECK', 2, 3], ['IDLE_FOOT', 2, 4], ['IDLE_HANDS', 1.5, 3], ['IDLE_BROW', 1.2, 2]];
 const IDLE = COMMON;
 // (who stands how: everyone, then the men's and the women's own; each held for 6 to 10 seconds)
-const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10], ['IDLE_TALK', 5, 8], ['IDLE_PHONE', 6, 10], ['IDLE_NOD', 2, 3]];   // (the cough is for coming out of smoke: see coughT)
-const STAND_BY_SEX = { m: [['IDLE_BEHIND', 6, 10], ['IDLE_THUMBS', 6, 10], ['IDLE_HIPS', 6, 9]], f: [['IDLE_HIP1', 6, 10], ['IDLE_ELBOW', 6, 10], ['IDLE_SHIFT', 6, 10]] };
+const STAND_ALL = [['IDLE_SHIFT', 6, 10], ['IDLE_ARMS', 6, 10], ['IDLE_POCKETS', 6, 10], ['IDLE_TALK', 5, 8], ['IDLE_PHONE', 6, 10], ['IDLE_NOD', 2, 3], ['IDLE_SCRATCH', 1.8, 2.6], ['IDLE_WIPE', 1.8, 2.4]];   // (the cough is for coming out of smoke: see coughT)
+const STAND_BY_SEX = { m: [['IDLE_BEHIND', 6, 10], ['IDLE_THUMBS', 6, 10], ['IDLE_HIPS', 6, 9], ['IDLE_NECKRUB', 2.5, 4]], f: [['IDLE_HIP1', 6, 10], ['IDLE_ELBOW', 6, 10], ['IDLE_SHIFT', 6, 10]] };
 const IDLE_BY = {
   marshal: [...COMMON, ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_TALK', 3, 6], ['MAR_RADIO_FIDDLE', 2, 4], ['MAR_SHADE', 2, 4]],
   crew: [...COMMON, ['CREW_KNEES', 4, 8], ['CREW_GLOVES', 2, 3], ['CREW_STRAP', 1.5, 2.5]],
@@ -303,6 +306,26 @@ const G = (k, make) => geoCache[k] || (geoCache[k] = make());
 // thighs forward are negative, knees bent positive, the torso leaning forward positive, arms forward negative)
 const GETUP_SIT = { torso: 0.7, head: -0.15, thL: -1.95, knL: 2.3, thR: -1.6, knR: 2.05, shL: -0.55, elL: -0.25, shR: -0.35, elR: -0.3 };
 const GETUP_CROUCH = { torso: 0.45, head: -0.1, thL: -1.25, knL: 1.65, thR: -1.0, knR: 1.5, shL: -0.3, elL: -0.4, shR: -0.25, elR: -0.4 };
+// (an arm worked out to put its wrist at t, given in the torso's own terms: the two bones' lengths, the reach kept
+// under full stretch, the elbow folding out and down; k: how far from the pose it had towards this)
+const _tv = new THREE.Vector3(), _ta = new THREE.Vector3(), _tu = new THREE.Vector3(), _th = new THREE.Vector3(), _tf = new THREE.Vector3();
+function reachArm(p, side, t, k) {
+  const sh = p['sh' + side], el = p['el' + side]; if (!sh || !el) return;
+  _ta.copy(t).sub(sh.position);
+  const L1 = 0.29, L2 = 0.29, d = Math.min((L1 + L2) * 0.98, Math.max(0.08, _ta.length()));
+  const vh = _ta.normalize(), a = Math.acos(Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+  const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+  _tu.copy(vh); let rx = 0, rz = 0;
+  for (let it = 0; it < 4; it++) {
+    rz = Math.asin(Math.max(-1, Math.min(1, _tu.x))); rx = Math.atan2(-_tu.z, -_tu.y);
+    _th.set(Math.cos(rz), Math.sin(rz) * Math.cos(rx), Math.sin(rz) * Math.sin(rx));
+    _tf.crossVectors(_tu, _th).normalize(); _tf.addScaledVector(vh, -_tf.dot(vh)); if (_tf.lengthSq() < 1e-6) break; _tf.normalize();
+    _tu.copy(vh).multiplyScalar(Math.cos(a)).addScaledVector(_tf, -Math.sin(a)).normalize();
+  }
+  rz = Math.asin(Math.max(-1, Math.min(1, _tu.x))); rx = Math.atan2(-_tu.z, -_tu.y);
+  sh.rotation.x += (rx - sh.rotation.x) * k; sh.rotation.y += (0 - sh.rotation.y) * k; sh.rotation.z += (rz - sh.rotation.z) * k;
+  el.rotation.x += (-bend - el.rotation.x) * k;
+}
 const _gq1 = new THREE.Quaternion(), _gq2 = new THREE.Quaternion(), _ge = new THREE.Euler();
 export class Person {
   // mats: { suits[], helmet, visor, glove, boot, skin?, cap?, look? }
@@ -970,7 +993,8 @@ export class Person {
     // (coming out of thick smoke he's been in a while: a fit of coughing, whatever else he's at)
     if (this.coughT > 0) this.coughT -= dt;
     const coughing = this.coughT > 0 && !this.rag && !this.dead && !this.seated && !this.keyed;
-    const P = POSES[flinchPose || (coughing ? 'IDLE_COUGH' : idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND, k = Math.min(1, dt * (P.rate || 9));
+    const P = POSES[flinchPose || (coughing ? 'IDLE_COUGH' : idle && this.idleAct ? this.idleAct : this.want)] || POSES.STAND; this._touchP = P;
+    const k = Math.min(1, dt * (P.rate || 9));
     // (a pose that moves while it's held: talking with the hands, a nod, a cough. Its `osc` list: [joint, how far,
     // how fast (Hz), shape]: 'sin' swinging, 'pulse' a sharp jerk each beat; added to the target, so it stays smooth)
     const osc = P.osc, ot = this.t;
@@ -1112,6 +1136,23 @@ export class Person {
     if (this.idleAct === 'IDLE_NECK') { const tt = this.t * 1.4; this._neckZ = Math.sin(tt) * 0.28; this._neckX = Math.cos(tt) * 0.12; this.shL.rotation.z += Math.max(0, Math.sin(tt * 0.5)) * 0.15; this.shR.rotation.z -= Math.max(0, Math.sin(tt * 0.5)) * 0.15; }
     else { this._neckZ = (this._neckZ || 0) * 0.9; this._neckX = (this._neckX || 0) * 0.9; }
     if (this.idleAct === 'IDLE_FOOT') { const tap = Math.max(0, Math.sin(this.t * 7)); this.knR.rotation.x += tap * 0.22; this.thR.rotation.x -= tap * 0.08; }
+    // HANDS ON HIMSELF, EXACTLY (on his hips, thumbs in his belt, scratching his head, the phone at his ear): each
+    // hand put where it goes by working the arm out from its own lengths (never quite at full stretch), the target
+    // being on him, so it stays there as he sways and shifts. Easing in and out (gathering, a quick reach that slows
+    // as it arrives, the hold, a settling return), with a little working to and fro while it's there
+    { const T = !this.rag && !this.keyed && !this.held.length && this._touchP?.touch;
+      if (T) { this._touchT = T; this._rub = this._touchP.rub; }
+      this.touchW = Math.max(0, Math.min(1, (this.touchW || 0) + (T ? 1 : -1) * dt * 2.2));
+      if (this.touchW > 0 && this._touchT) {
+        const w = this.touchW, k = w * w * (3 - 2 * w), R = this._rub;
+        for (const side of ['L', 'R']) { const t = this._touchT[side]; if (!t) continue;
+          _tv.set(t[0], t[1], t[2]);
+          if (R) { const ph = this.t * R[3] * Math.PI * 2; _tv.x += Math.sin(ph) * R[0]; _tv.y += Math.sin(ph * 2) * R[1]; _tv.z += Math.cos(ph) * R[2]; }
+          reachArm(this, side, _tv, k);
+          this.torso.rotation.y += (side === 'L' ? 1 : -1) * 0.04 * k;      // (the body turning a touch with the arm)
+        }
+      }
+    }
     // HURT: how an injury shows as he moves. limp: the bad leg kept stiff
     // and the body dipping and rolling onto it each time it takes his
     // weight; arm: held across his chest by the other hand; neck: a hand

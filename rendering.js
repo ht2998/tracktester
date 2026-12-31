@@ -1902,8 +1902,8 @@ function openSandbox(quiet = false) {
         if (!P || Math.hypot(P.x - x, P.z - z) > 8) return;
         const h = P.heading, sn = Math.sin(h), cs = Math.cos(h), g = groundAt(P.x, P.z), F = footprint(obj);
         const vel = [sn * P.vx + cs * P.vy, cs * P.vx - sn * P.vy];
-        if (heavy || !F) { out.push({ kind: 'car', top: g + (heavy ? 2.3 : 0.85), vel, ob: { x: P.x, z: P.z, ux: sn, uz: cs, hl: heavy ? 2.2 : 1.5, hw: heavy ? 1.1 : 0.8 } }); return; }
-        const seg = (z0, z1, hw, top) => { const m = (z0 + z1) / 2; out.push({ kind: 'car', top: g + top, vel, ob: { x: P.x + sn * m, z: P.z + cs * m, ux: sn, uz: cs, hl: (z1 - z0) / 2, hw } }); };
+        if (heavy || !F) { out.push({ kind: 'car', P, top: g + (heavy ? 2.3 : 0.85), vel, ob: { x: P.x, z: P.z, ux: sn, uz: cs, hl: heavy ? 2.2 : 1.5, hw: heavy ? 1.1 : 0.8 } }); return; }
+        const seg = (z0, z1, hw, top) => { const m = (z0 + z1) / 2; out.push({ kind: 'car', P, top: g + top, vel, ob: { x: P.x + sn * m, z: P.z + cs * m, ux: sn, uz: cs, hl: (z1 - z0) / 2, hw } }); };
         const L = F.front - F.rear, a = F.rear + L * 0.22, b = F.rear + L * 0.72;
         seg(F.rear, a, F.hw * 0.7, Math.min(0.85, F.top));            // (the tail: gearbox, crash structure, the wing over it)
         seg(a, b, F.hw, Math.min(0.85, F.top));                       // (the middle: wheels, sidepods, cockpit)
