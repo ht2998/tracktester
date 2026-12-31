@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 49;
+export const BUILD = 50;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -1152,6 +1152,8 @@ export class Sandbox {
     // other; still, he just hangs where he is)
     { const P1 = this.ctx.POSES.SB_CLIMB1, P2 = this.ctx.POSES.SB_CLIMB2, b = 0.5 - 0.5 * Math.cos(c.ph * Math.PI);
       p.keyed = true; for (const k of CLIMB_KEYS) p.p[k] = (P1[k] || 0) + ((P2[k] || 0) - (P1[k] || 0)) * b; }
+    // (a wall no higher than his chest: straight up onto it)
+    if (c.kind === 'concrete' && c.max <= 0.05 && W.fwd > 0.2) { c.mantle = 0; c.moved = 0; return; }
     if (j.y <= 0) { j.y = 0; j.state = null; this.climb = null; p.keyed = false; return; }
     if (j.y >= c.max) {
       j.y = c.max;
