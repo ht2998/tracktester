@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 58;
+export const BUILD = 59;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -449,7 +449,7 @@ export class Sandbox {
   ray(sx, sy) {
     const el = this.ctx.renderer.domElement, r = el.getBoundingClientRect();
     _ndc.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
-    _ray.setFromCamera(_ndc, this.ctx.camera);
+    _ray.setFromCamera(_ndc, this.ctx.camera); _ray.layers.enable(31);   // (31: the car's parts drawn in one piece)
     return _ray;
   }
   // everything that can be picked: [object, entity]
@@ -1063,7 +1063,7 @@ export class Sandbox {
     const inv = obj.matrixWorld.clone().invert(), box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4();
     obj.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || !isFinite(g.boundingBox.min.x)) return;
       b.copy(g.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); if (b.max.y - b.min.y < 4) box.union(b); });
-    const ray = new THREE.Raycaster(), meshes = []; obj.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
+    const ray = new THREE.Raycaster(), meshes = []; ray.layers.enable(31); obj.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
     const topAt = (x, z) => { const o = obj.localToWorld(new THREE.Vector3(x, box.max.y + 1, z)), d = new THREE.Vector3(0, -1, 0);
       ray.set(o, d); const h = ray.intersectObjects(meshes, false)[0]; return h ? obj.worldToLocal(h.point.clone()).y : box.min.y + 0.4; };
     const hl = Math.max(box.max.z, -box.min.z), hw = Math.max(box.max.x, -box.min.x);

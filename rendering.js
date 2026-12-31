@@ -29,6 +29,7 @@ window.__ttPhoto = togglePhoto;
 import { GrassPatch, GrassField, StoneField, fernTexture, grassCull } from './grass.js';
 import { SkySystem, TIME_SPEEDS } from './sky.js';
 import { EngineDebris } from './debris.js';
+import { CarBatch, HIDDEN_LAYER, unbatchCopy, BUILD as CARBATCH_BUILD } from './carbatch.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { startUpdates, BUILD as UPDATES_BUILD } from './updates.js';
 import { GodRays, BUILD as GODRAYS_BUILD } from './godrays.js';
@@ -101,11 +102,11 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 364;
+const BUILD = 365;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
-  'rendering.js': BUILD, 'updates.js': UPDATES_BUILD, 'godrays.js': GODRAYS_BUILD,
+  'rendering.js': BUILD, 'carbatch.js': CARBATCH_BUILD, 'updates.js': UPDATES_BUILD, 'godrays.js': GODRAYS_BUILD,
   'input.js': inputFile.BUILD, 'physics.js': physicsFile.BUILD, 'sound.js': soundFile.BUILD,
   'smoke.js': smokeFile.BUILD, 'hud.js': hudFile.BUILD, 'oil.js': oilFile.BUILD,
   'skids.js': skidsFile.BUILD, 'scenery.js': sceneryFile.BUILD, 'grass.js': grassFile.BUILD,
@@ -5664,6 +5665,7 @@ let fireTime = 0, fireWarned = false, exploded = false;
 let boom = null;                      // the fireball, while it lasts
 let boomScale = 1;
 let wreckBurn = 0, wreckSmoulder = 0;
+const carBatch = new CarBatch();
 const charredMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, metalness: 0.15 });
 // NO FREEZE WHEN IT GOES UP: the fireball's light is in the scene from the start (dark until needed). Adding a light
 // mid-game made the graphics card rebuild the shading of everything lit (a freeze of seconds on the spot, and again
@@ -6232,7 +6234,7 @@ const craneBars = (() => {
 })();
 // how high the top of the car is at a point on it (local x, z), above the road under it
 function carTopAt(lx, lz, fallback) {
-  const ray = new THREE.Raycaster(), from = carModel.car.localToWorld(new THREE.Vector3(lx, 3, lz));
+  const ray = new THREE.Raycaster(), from = carModel.car.localToWorld(new THREE.Vector3(lx, 3, lz)); ray.layers.enable(HIDDEN_LAYER);
   ray.set(from, new THREE.Vector3(0, -1, 0));
   const hits = ray.intersectObject(carModel.car, true).filter((h) => h.object.visible && h.object.isMesh);
   return hits.length ? hits[0].point.y - groundAt(from.x, from.z) : fallback;
@@ -6377,7 +6379,7 @@ function craneStage() {
     if (C.follow) { C.follow(cam); return; }
     cam.position.set(camAt[0], groundAt(camAt[0], camAt[1]) + 1.25, camAt[1]); cam.lookAt(aim[0], groundAt(aim[0], aim[1]) + 0.95, aim[1]); };
   // THE RUNNER-UP: a second car (his own car's shape in another team's red) rolling in after him, stopping behind
-  { const g = carModel.car.clone(true); const red = new Map();
+  { const g = carModel.car.clone(true); unbatchCopy(g); const red = new Map();
     g.traverse((o) => { if (o.isSkinnedMesh || o.isLight) o.visible = false; });   // (not his gloves, bound to his own bones; no second set of lamps)
     g.traverse((o) => { if (o.isMesh && o.material?.userData?.shell && o.material.color) { if (!red.has(o.material)) { const m = o.material.clone(); m.color.set(0xc4161c); red.set(o.material, m); } o.material = red.get(o.material); } });
     g.userData.from = W(-7 - 40, 0); g.userData.to = W(-7, 0); g.rotation.set(0, h, 0); g.visible = false; scene.add(g); C.second = g; }
@@ -6763,7 +6765,7 @@ const scratchTex = (() => {
 const scratchMat = new THREE.MeshStandardMaterial({ map: scratchTex, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 const scratchGeo = new THREE.PlaneGeometry(1, 0.28);
 const scratchDecals = [];
-const scratchRay = new THREE.Raycaster();
+const scratchRay = new THREE.Raycaster(); scratchRay.layers.enable(HIDDEN_LAYER);   // (the car's parts drawn in one piece are on that layer)
 const scrA = new THREE.Vector3(), scrN = new THREE.Vector3(), scrO = new THREE.Vector3();
 // at: a world point on (or near) the body; nx, nz: the way the wall pushed (world)
 function addPaintScratch(at, nx, nz, size = 1) {
@@ -7652,6 +7654,7 @@ renderer.setAnimationLoop(() => {
   // SHADOWS EVERY FRAME, always: the player's car and driver never lag their own shadow (they were drawn every
   // other frame when the game was struggling)
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  carBatch.update(sandbox?.open && sandbox.noBatch ? null : carModel.car);   // (THE CAR IN FEWER PIECES: see carbatch.js)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
@@ -7940,7 +7943,7 @@ function updateMirrors() {
         const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.06, 8), dk); stem.position.copy(at).addScaledVector(n, -0.02).add(new THREE.Vector3(0, f.h / 2 + 0.03, 0)); carModel.car.add(stem);
       }
       const cam = new THREE.PerspectiveCamera(30, f.w / f.h, 0.05, 400);
-      cam.layers.enableAll(); if (f.rear) cam.layers.disable(2);   // (the rear-view mirror sees through the cabin, the seats and him, out of the back)
+      cam.layers.enableAll(); cam.layers.disable(HIDDEN_LAYER); if (f.rear) cam.layers.disable(2);   // (the rear-view mirror sees through the cabin, the seats and him, out of the back)
       return { f, rt, face, n, at, cam };
     });
     b.mirrorTurn = 0;
