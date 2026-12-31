@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 354;
+const BUILD = 355;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -289,7 +289,12 @@ function placeShadows() {
 function liftOntoGround(objects) {
   const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), inv = new THREE.Matrix4();
   const shared = new Map();
-  const count = (o) => o.traverse((c) => { if (c.isMesh && c.geometry) shared.set(c.geometry, (shared.get(c.geometry) || 0) + 1); });
+  const count = (o) => o.traverse((c) => { if (c.isMesh && c.geometry) shared.set(c.geometry, (shared.get(c.geometry) || 0) + 1);
+    const pa = c.geometry?.attributes?.position; if (c.isMesh && !c.isInstancedMesh && pa) attrUsers.set(pa, (attrUsers.get(pa) || 0) + 1); });
+  // (pieces drawn from one shared set of points, as the Armco's 120 m pieces are: the points raised once, the pieces
+  // left where they are. Each piece raised them again, or was lifted whole by the ground's height at the middle of the
+  // map, and the rails floated off above their posts)
+  const attrUsers = new Map(), attrDone = new Set();
   objects.forEach(count);
   const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   const refresh = (o) => { if (o.updateWorldMatrix) o.updateWorldMatrix(true, false); else o.updateMatrixWorld(true); };
@@ -319,6 +324,15 @@ function liftOntoGround(objects) {
       }
       o.instanceMatrix.needsUpdate = true;
       o.computeBoundingSphere?.();
+      return;
+    }
+    if (o.isMesh && o.geometry?.attributes?.position && attrUsers.get(o.geometry.attributes.position) > 1) {
+      const p = o.geometry.attributes.position;
+      if (!attrDone.has(p)) {
+        attrDone.add(p); refresh(o); inv.copy(o.matrixWorld).invert();
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); v.y += groundAt(v.x, v.z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+        p.needsUpdate = true;
+      }
       return;
     }
     if (o.isMesh && o.geometry?.attributes?.position) {
