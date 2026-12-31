@@ -21,7 +21,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 3;
+export const BUILD = 4;
 
 const ALL = new Set();
 let detail = 1;                 // 1 normal; lower brings the simpler shapes in sooner
@@ -135,6 +135,12 @@ export class LodInstances extends THREE.Object3D {
   update(cam, fx, fz, halfView, scale, dt) {
     if (!this.visible) return;
     if (!this.cells) this._makeCells();
+    // (the camera hardly moved or turned since the last look, nothing fading, nothing changed: the same answer as
+    // last time, so no need to go through every square again; it was 3 ms a frame standing still)
+    const lk = this._look ??= { x: 1e9, y: 0, z: 0, fx: 0, fz: 0, h: 0, s: 0, blends: 0 };
+    if (!this.dirty && !lk.blends && Math.abs(cam.x - lk.x) < 0.5 && Math.abs(cam.z - lk.z) < 0.5 && Math.abs(cam.y - lk.y) < 0.5
+      && fx * lk.fx + fz * lk.fz > 0.9998 && halfView === lk.h && scale === lk.s) return;
+    lk.x = cam.x; lk.y = cam.y; lk.z = cam.z; lk.fx = fx; lk.fz = fz; lk.h = halfView; lk.s = scale; lk.blends = 0;
     let changed = this.dirty, levelChanged = this.dirty;
     this.dirty = false;
     const L = this.levels;
@@ -159,7 +165,7 @@ export class LodInstances extends THREE.Object3D {
         changed = true;
       }
       c.inView = inView;
-      if (c.t < 1) { c.t = Math.min(1, c.t + dt / this.fadeTime); changed = true; if (c.t >= 1) levelChanged = true; }   // (a blend ending: always written)
+      if (c.t < 1) { c.t = Math.min(1, c.t + dt / this.fadeTime); changed = true; if (c.t >= 1) levelChanged = true; else lk.blends++; }   // (a blend ending: always written)
     }
     if (!changed) return;
     // (only blends going on: rewritten every third frame, not every frame; every copy's numbers were being copied
