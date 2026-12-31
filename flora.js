@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 33;
+export const BUILD = 34;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -171,6 +171,20 @@ function leafTexture(needles) {
   if (needles) NEEDLE_TEX = t; else LEAF_TEX = t;
   return t;
 }
+// a conifer's branch ring, as one picture wrapped round its shell: a solid mass of needles from the trunk outwards,
+// breaking up into ragged sprays of needle tips along its outer edge (v = 1), so the shell's rim isn't a clean line
+let CONE_TEX = null;
+function coneTexture() {
+  if (typeof document === 'undefined') return null;
+  if (CONE_TEX) return CONE_TEX;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); const rand = seeded(91);
+  g.fillStyle = 'rgb(190,200,180)'; g.fillRect(0, 0, 256, 84);
+  for (let n = 0; n < 900; n++) { const x = rand() * 256, y = rand() * 128 * (0.55 + rand() * 0.45), l = 6 + rand() * 12, a = Math.PI / 2 + (rand() - 0.5) * 0.9, v = 150 + rand() * 100;
+    g.strokeStyle = `rgb(${v * 0.85 | 0},${v | 0},${v * 0.8 | 0})`; g.lineWidth = 1.6;
+    for (const ox of [-256, 0, 256]) { g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.flipY = false;
+  return (CONE_TEX = t);
+}
 // a tapered tube along a list of points (each with its radius)
 function tube(B, pts, sides, colour) {
   const g = new THREE.BufferGeometry(), pos = [], idx = [], up = new THREE.Vector3(0, 1, 0);
@@ -291,6 +305,42 @@ function growTree(rand, kind, { lite = false } = {}) {
     far.add(blob, M(c.x, c.y, c.z, spread, spread * 0.75, spread, 0.3, spin + k * 2.4, 0.2), crown);
   });
   return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build(), bark: TREE_BARK[kind] || 'barkoak' };
+}
+
+// CONIFERS, as they grow on the hills round Suzuka: Japanese cedar (sugi: tall and narrow, a spire) and hinoki
+// cypress (a broader, denser cone). One straight trunk all the way up, and the foliage as a stack of shells, each a
+// ring of branches: a wide, shallow, drooping cone like a lampshade, its edge ragged with needles (the needle picture
+// cuts it out), each turned and tilted a little its own way, smaller towards the top; darker in by the trunk, lighter
+// at the tips. A few hundred triangles a tree
+function growConifer(rand, kind, { lite = false } = {}) {
+  const cedar = kind === 'cedar';
+  const H = (cedar ? 16 : 12) + rand() * (cedar ? 8 : 6), R = H * (cedar ? 0.15 : 0.22) * (0.85 + rand() * 0.3);
+  const base = H * (cedar ? 0.3 : 0.2), r0 = H * (cedar ? 0.02 : 0.022);
+  const trunkB = new Builder(), leafB = new Builder(), midB = new Builder(), far = new Builder();
+  const bark = col(cedar ? 0x7a4c34 : 0x6b4c38), tone = col(cedar ? 0x2d4a29 : 0x34552f), deep = col(cedar ? 0x142212 : 0x182915);
+  const lean = [(rand() - 0.5) * 0.03, (rand() - 0.5) * 0.03], trunk = [];
+  for (let i = 0; i <= (lite ? 3 : 6); i++) { const t = i / (lite ? 3 : 6), y = H * 0.98 * t; trunk.push({ x: lean[0] * y, y, z: lean[1] * y, r: r0 * (i === 0 ? 1.4 : 1 - t * 0.85) }); }
+  tube(trunkB, trunk, lite ? 5 : 7, (x, y) => shade(bark, y, 0, H, 0.7));
+  const N = lite ? 6 : cedar ? 12 : 9, S = lite ? 7 : 10;
+  // (one shell: rings from the trunk out to the drooping tips, needles round its edge)
+  const shellGeo = (Rk, h, segs) => {
+    const rings = [[0.1, h * 0.85], [0.62, h * 0.32], [1, -h * 0.12]], pos = [], uv = [], idx = [];
+    rings.forEach(([f, y], ri) => { for (let j = 0; j <= segs; j++) { const a = j / segs * Math.PI * 2, wob = 1 + 0.12 * Math.sin(a * 3 + Rk * 7); pos.push(Math.cos(a) * Rk * f * (ri === 2 ? wob : 1), y, Math.sin(a) * Rk * f * (ri === 2 ? wob : 1)); uv.push(j / segs * Math.max(2, Math.round(Rk)), ri / 2); } });
+    for (let ri = 0; ri < 2; ri++) for (let j = 0; j < segs; j++) { const a = ri * (segs + 1) + j, b = a + segs + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  for (let k = 0; k < N; k++) {
+    const t = k / (N - 1), y = base + (H * 0.95 - base) * t;
+    const Rk = R * Math.pow(1 - t * 0.92, cedar ? 1.05 : 0.8) * (0.85 + rand() * 0.3) + 0.3, h = (H - base) / N * 1.7;
+    const mtx = M(lean[0] * y, y, lean[1] * y, 1, 1, 1, (rand() - 0.5) * 0.18, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
+    const colour = (x, yy, z) => { const r = Math.min(1, Math.hypot(x - lean[0] * y, z - lean[1] * y) / Rk); return deep.clone().lerp(tone, 0.25 + 0.75 * r).multiplyScalar(0.8 + 0.25 * t); };
+    leafB.add(shellGeo(Rk, h, S), mtx, colour);
+    if (k % 2 === 0) midB.add(shellGeo(Rk * 1.08, h * 1.6, 6), mtx, colour);
+  }
+  // (far off: the trunk and one cone over it, in its colours)
+  far.add(new THREE.CylinderGeometry(r0 * 0.6, r0 * 1.2, base + 1, 5, 1), M(0, (base + 1) / 2, 0), () => bark);
+  far.add(new THREE.ConeGeometry(R * 1.05, H - base + 0.6, 7, 1), M(0, base + (H - base) / 2, 0), (x, y) => shade(tone, y, base, H, 0.6));
+  return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: true, cone: true, height: H, simple: far.build(), bark: cedar ? 'barkcedar' : 'barkpine' };
 }
 
 // Conifer: a straight trunk under stacked cones
@@ -604,6 +654,7 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     leaves: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide }),
     cards: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.006, side: THREE.DoubleSide, map: leafTexture(false), lod: L1 }),
     needles: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: leafTexture(true), lod: L1 }),
+    cone: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.003, side: THREE.DoubleSide, map: coneTexture(), lod: L1 }),
     fronds: swayMaterial(uniforms, { sway: 0.0005, flutter: 0.008, side: THREE.DoubleSide, map: frondTexture(), lod: L1 }),
     far: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.001, lod: 2 }),
   };
@@ -614,6 +665,7 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     trunk: swayMaterial(uniforms, { sway: 0.0002, flutter: 0.0005, roughness: 0.95 }),
     cards: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.006, side: THREE.DoubleSide, map: leafTexture(false) }),
     needles: swayMaterial(uniforms, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: leafTexture(true) }),
+    cone: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.003, side: THREE.DoubleSide, map: coneTexture() }),
     fronds: swayMaterial(uniforms, { sway: 0.0005, flutter: 0.008, side: THREE.DoubleSide, map: frondTexture() }),
     far: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.001 }),
   };
@@ -631,12 +683,14 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
   // (by the track half again as many trees as there were: TREES_NEAR; 3 was too slow)
   const TREES_NEAR = 1.5;
   // (one model per kind now, every tree of it an instance of that one: far fewer draw calls)
+  const growCone = (kind, count, opts) => addKind('tree', growConifer(rand, kind, { lite: forest }), count * (forest ? 1 : TREES_NEAR), opts);
   const grow = (kind, n, count, opts) => { n = 1; for (let k = 0; k < n; k++) addKind('tree', growTree(rand, kind, { lite: forest }), count / n * (forest ? 1 : TREES_NEAR), opts); };
   if (forest) {
     const tropical = style === 'tropical';
     if (tropical) addKind('palm', palm(rand, { height: 9.5, simple: true }), 2700, { gap: 6, clear: 0, trunkR: 0.3 });
     if (tropical) grow('rain', 4, 3300, { gap: 8, clear: 0, trunkR: 0.45 });
-    else { grow('oak', 2, 1300, { gap: 8, clear: 0, trunkR: 0.45 }); grow('beech', 2, 1200, { gap: 8, clear: 0, trunkR: 0.4 }); grow('pine', 2, 1100, { gap: 7, clear: 0, trunkR: 0.35 }); }
+    else { grow('oak', 2, 900, { gap: 8, clear: 0, trunkR: 0.45 }); grow('beech', 2, 700, { gap: 8, clear: 0, trunkR: 0.4 }); grow('pine', 2, 400, { gap: 7, clear: 0, trunkR: 0.35 });
+      growCone('cedar', 1200, { gap: 6, clear: 0, trunkR: 0.35 }); growCone('cypress', 500, { gap: 6, clear: 0, trunkR: 0.3 }); }
   } else if (style === 'tropical') {
     addKind('palm', palm(rand, { height: 8.5 }), 3 * 380 * TREES_NEAR, { gap: 7, clear: 16, trunkR: 0.3 });
     grow('rain', 4, 640, { gap: 10, clear: 18, trunkR: 0.45 });
@@ -650,7 +704,9 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     grow('beech', 2, 200, { gap: 9, clear: 0, trunkR: 0.4 });
     grow('birch', 2, 160, { gap: 6, clear: 0, trunkR: 0.25 });
     grow('poplar', 1, 90, { gap: 6, clear: 0, trunkR: 0.3 });
-    grow('pine', 2, 200, { gap: 8, clear: 0, trunkR: 0.35 });
+    grow('pine', 2, 120, { gap: 8, clear: 0, trunkR: 0.35 });
+    growCone('cedar', 220, { gap: 6, clear: 0, trunkR: 0.35 });
+    growCone('cypress', 120, { gap: 6, clear: 0, trunkR: 0.3 });
     // (kept back from the track like the tropical ones: they were growing right up the verges)
     addKind('shrub', shrub(rand, { size: 1.3 }), 700, { gap: 4, clear: 9 });
     addKind('grass', tallGrass(rand), 2500, { gap: 2, clear: 8 });
@@ -666,7 +722,7 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     const isTree = kind.name === 'palm' || kind.name === 'tree';
     if (isTree) { crownNormals(kind.model.leaves); crownNormals(kind.model.mid); }
     if (kind.model.bush && !kind.model.normalsDone) { crownNormals(kind.model.cards); kind.model.normalsDone = true; }
-    const leafMat = kind.model.frond ? treeMats.fronds : kind.model.needles ? treeMats.needles : kind.model.height ? treeMats.cards : treeMats.leaves;
+    const leafMat = kind.model.cone ? treeMats.cone : kind.model.frond ? treeMats.fronds : kind.model.needles ? treeMats.needles : kind.model.height ? treeMats.cards : treeMats.leaves;
     const grown = !!kind.model.height && !forest;
     const bk = kind.model.bark;
     const parts = isTree ? [[kind.model.trunk, bk ? trunkOf(bk, grown ? 'near' : 'far') : grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]
@@ -677,7 +733,7 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     // between them; none drawn out of view)
     const bubble = grown && kind.model.mid && kind.model.simple;
     if (bubble) {
-      const leafMatB = kind.model.frond ? bubbleMats.fronds : kind.model.needles ? bubbleMats.needles : bubbleMats.cards;
+      const leafMatB = kind.model.cone ? bubbleMats.cone : kind.model.frond ? bubbleMats.fronds : kind.model.needles ? bubbleMats.needles : bubbleMats.cards;
       const n = Math.max(1, kind.count), NEAR = 45, FAR = 150;
       parts.length = 0;
       parts.push(
@@ -778,10 +834,10 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
 // for something solid to hit
 const _soloU = { uWind: { value: new THREE.Vector2() }, uTime: { value: 0 } }, _soloMats = {};
 export function makeTree(kind = 'oak', seed = Math.random() * 1e9) {
-  const rand = seeded(seed >>> 0), model = growTree(rand, kind);
+  const rand = seeded(seed >>> 0), cone = kind === 'cedar' || kind === 'cypress', model = cone ? growConifer(rand, kind) : growTree(rand, kind);
   crownNormals(model.leaves);
-  const sp = SPECIES[kind] || SPECIES.oak;
-  const leaf = _soloMats['l' + !!sp.needles] ??= swayMaterial(_soloU, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: leafTexture(!!sp.needles) });
+  const sp = cone ? { needles: true, r0: 0.021 } : SPECIES[kind] || SPECIES.oak;
+  const leaf = _soloMats['l' + (cone ? 'c' : !!sp.needles)] ??= swayMaterial(_soloU, { sway: 0.0004, flutter: 0.004, side: THREE.DoubleSide, map: cone ? coneTexture() : leafTexture(!!sp.needles) });
   const trunk = _soloMats['t' + model.bark] ??= swayMaterial(_soloU, { sway: 0.0002, flutter: 0.0005, roughness: 0.95, bark: model.bark });
   const g = new THREE.Group();
   const t = new THREE.Mesh(model.trunk, trunk), l = new THREE.Mesh(model.leaves, leaf);

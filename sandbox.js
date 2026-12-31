@@ -28,7 +28,7 @@ function climbUpAt(f) {
   return { lean: L(1), thL: L(2), knL: L(3), thR: L(4), knR: L(5), shL: 1.2, shR: 1.2, elL: 0.3, elR: 0.3, outL: 0.25, outR: 0.25, head: 0.2 };
 }
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 57;
+export const BUILD = 58;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -187,7 +187,7 @@ export class Sandbox {
     for (const [id, t] of [['drag', 'Grab & drag'], ['fling', 'Fling'], ['none', 'Nothing'], ['hit', 'Hit'], ['blast', 'Blast'], ['fire', 'Set on fire'], ['spawn', 'Place'], ['control', 'Be them'], ['choose', 'Choose for moves'], ['delete', 'Delete']]) this.toolBtns.push(btn(tr, t, () => this.setTool(id), id));
     label('Place what (free camera: right-click places)');
     const sr = row(); this.spawnBtns = [];
-    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball'], ['tree:oak', 'Oak'], ['tree:beech', 'Beech'], ['tree:birch', 'Birch'], ['tree:pine', 'Pine']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
+    for (const [id, t] of [['marshal', 'Marshal'], ['crew', 'Pit crew'], ['medic', 'Medic'], ['cone', 'Cone'], ['tyre', 'Tyre'], ['barrel', 'Barrel'], ['crate', 'Crate'], ['ball', 'Ball'], ['tree:oak', 'Oak'], ['tree:beech', 'Beech'], ['tree:birch', 'Birch'], ['tree:pine', 'Pine'], ['tree:cedar', 'Cedar'], ['tree:cypress', 'Cypress']]) this.spawnBtns.push(btn(sr, t, () => { this.spawnKind = id; this.setTool('spawn'); this.paint(); }, id));
     label('Time');
     const tm = row(); this.timeBtns = [];
     for (const [s, t] of [[1, '1×'], [0.5, '½×'], [0.2, '⅕×'], [0, 'Stop']]) this.timeBtns.push(btn(tm, t, () => { this.timeScale = s; this.paint(); }, String(s)));
