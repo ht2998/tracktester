@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 355;
+const BUILD = 356;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -333,6 +333,10 @@ function liftOntoGround(objects) {
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); v.y += groundAt(v.x, v.z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
         p.needsUpdate = true;
       }
+      // (and each piece's own outline raised with it: left at the old height, the game thought the rails were
+      // underground and didn't draw them close up, only from far off)
+      const bs = o.geometry.boundingSphere;
+      if (bs && !bs.userData?.lifted) { bs.center.y += groundAt(bs.center.x, bs.center.z); bs.userData = { lifted: true }; }
       return;
     }
     if (o.isMesh && o.geometry?.attributes?.position) {
