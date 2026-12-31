@@ -73,7 +73,7 @@ import * as grassFile from './grass.js';
 import * as skyFile from './sky.js';
 import { setWakeCars, BUILD as WAKE_BUILD } from './wake.js';
 import { Sandbox, BUILD as SANDBOX_BUILD } from './sandbox.js';
-import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, driverSex as currentDriverSex, setCockpitView, BUILD as HUMANS_BUILD } from './humans.js';
+import { loadHumans, updateHumans, setRegion as setHumanRegion, setHumanWind, setDriverSex, driverSex as currentDriverSex, setCockpitView, BUILD as HUMANS_BUILD , setDriverColours } from './humans.js';
 import * as debrisFile from './debris.js';
 import * as touchFile from './touch.js';
 // (a safety net: if anything ever makes a mesh out of something that isn't a shape, three.js throws and the whole game
@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 323;
+const BUILD = 324;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1403,6 +1403,8 @@ const cockpit = new Cockpit(carModel.car, MAT, { isMobile: GFX_LOW, redline: CAT
 if (IS_F1) cockpit.group.visible = false;   // (the TT-88 has its own cockpit:)
 // THE TT-88's COCKPIT (f1.js): the wheel, the lever on the right, the
 // driver's arms fighting the car, his head thrown about
+// (the TTF-05's driver in his team's suit: azure blue, yellow graphics, dark blue gloves and boots)
+if (IS_F05) setDriverColours({ suit: 0x2f9be0, ink: 0xf2c200, trim: 0x14246a });
 const f1Cockpit = IS_F1 ? buildF1Cockpit(carModel.car, { hideWheel: IS_R90 || IS_R99, leverAt: IS_R90 ? new THREE.Vector3(0.358, 0.195, 0.4) : IS_R99 ? new THREE.Vector3(0.327, 0.2665, 0.4709) : IS_R91 ? new THREE.Vector3(0.36, 0.23, 0.54) : IS_R85 ? new THREE.Vector3(0.36, 0.18, 0.37) : null, knobH: IS_R90 ? 0.11 : IS_R99 ? 0.1 : 0.275, rimR: IS_R90 ? 0.15 : IS_R99 ? 0.175 : 0, handbrakeAt: IS_R90 ? new THREE.Vector3(0.312, 0.24, 0.035) : IS_R99 ? new THREE.Vector3(0.443, 0.3965, 0.341) : IS_R91 ? new THREE.Vector3(0.44, 0.27, 0.2) : IS_R85 ? new THREE.Vector3(0.36, 0.17, 0.31) : null, boot: IS_R91 || IS_R85, wheelModel: IS_R91 || IS_R85 ? 'r91wheel.bin' : null, buttons: IS_R91 ? { pop: new THREE.Vector3(-0.27, 0.465, 0.79), stalk: new THREE.Vector3(-0.19, 0.4, 0.47), key: new THREE.Vector3(0.17, 0.36, 0.5) } : IS_R85 ? { pop: new THREE.Vector3(-0.27, 0.49, 0.46), stalk: new THREE.Vector3(-0.19, 0.4, 0.3), key: new THREE.Vector3(0.17, 0.36, 0.33) } : null, ...(IS_R91 ? { wheelZ: 0.56, wheelY: 0.43, wheelTilt: 0.12 } : IS_R85 ? { wheelZ: 0.45, wheelY: 0.45, wheelTilt: 0.35 } : IS_R90 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.3 } : IS_R99 ? { wheelZ: 0.48, wheelY: 0.47, wheelTilt: 0.54 } : {})   /* (the TTJ-89's and TTJ-00's hidden wheel set where the car's own is, so his hands hold the one you see) */, gated: IS_F72 || IS_F76 || IS_ROAD, wheelStyle: IS_ROAD ? 'oem' : ['f05', 'f20', 'f04', 'e20'].includes(CAR_KIND) || IS_MOD ? 'screen' : CAR_KIND === 'f94' ? 'butterfly' : 'round', paddles: PADDLES, hPattern: CAR_KIND === 'f1' || IS_F72 || IS_F76 || IS_F91 || IS_ROAD, ...(IS_F05 || IS_MOD || IS_F20 ? { wheelTilt: 0 } : {}), ...(IS_F72 ? { torso: { z: 0.12, y: 0.06 } } : CAR_KIND === 'f1' ? { torso: { z: 0, y: -0.03 } } : {}), ...(DRIVER_SUITS[CAR_KIND] ? { suit: DRIVER_SUITS[CAR_KIND].suit } : {}) }) : null;
 // (the TTP-70's driver sits on the right, further back and a little higher)
 if (IS_ROAD && f1Cockpit) f1Cockpit.group.traverse((o) => o.layers.set(2));
