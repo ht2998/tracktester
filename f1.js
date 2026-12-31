@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 267;
+export const BUILD = 268;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4157,6 +4157,20 @@ export function buildR91Body(car, addPanel) {
     rain: new THREE.MeshStandardMaterial({ color: 0x9a0d10, emissive: 0xff1a10, emissiveIntensity: 0, roughness: 0.2, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
     dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8, side: THREE.DoubleSide }),
   };
+  // THE TAIL-LIGHT BAR, as the real one: one red bar across the back, but only its two outer ends are the lamps that
+  // light (with the side lights, brighter braking); near the middle, either side of the badge panel, the two small
+  // square amber turn signals; the badge panel itself dark. (The bar is one mesh: told apart by how far out each
+  // point is, in the car's own frame, where it runs from -0.73 to 0.73)
+  MAT.rain.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTx = abs(position.x);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTx;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float amber = step(0.155, vTx) * step(vTx, 0.245), badge = step(vTx, 0.135);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.42, 0.06), amber * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.02, 0.02), badge);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= smoothstep(0.43, 0.47, vTx);');
+  };
+  MAT.rain.customProgramCacheKey = () => 'tt-r91-tail';
   const byKind = {
     paint: MAT.blue, trim: MAT.carbon, metal: MAT.steel, glass: MAT.glass, tail: MAT.rain, lamp: MAT.lamp,
     lens: new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.05, metalness: 0.2, emissive: 0xfff3d0, emissiveIntensity: 0.2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
