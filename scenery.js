@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 36;
+export const BUILD = 37;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -483,8 +483,8 @@ function buildConcreteWalls(scene, runs) {
     const t = (i + 0.5) / arr.length;
     return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, angle: p.angle, len: p.len, i };
   }));
-  // (photographed weathered concrete, from the race-fence model: CC-BY, see CREDITS.md)
-  const concrete = typeof document !== 'undefined' ? new THREE.TextureLoader().load('concrete.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : canvasTexture(128, 64, (g, w, h) => {
+  // (photographed cast concrete, Poly Haven's CC0 Concrete Wall 009, with all four of its maps: see CREDITS.md)
+  const concrete = typeof document !== 'undefined' ? new THREE.TextureLoader().load('concwall.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : canvasTexture(128, 64, (g, w, h) => {
     g.fillStyle = '#b8b5ae';
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 600; i++) {               // speckle
@@ -502,9 +502,10 @@ function buildConcreteWalls(scene, runs) {
   };
   const half = T / 2, prof = [[-0.33, 0], [0.33, 0], [0.33, 0.07], [half, 0.42], [half, H - 0.05], [half - 0.04, H], [-half + 0.04, H], [-half, H - 0.05], [-half, 0.42], [-0.33, 0.07]];
   concrete.wrapS = concrete.wrapT = THREE.RepeatWrapping; concrete.repeat?.set(1 / STEP, 1 / H);
+  const cMaps = typeof document !== 'undefined' ? ['concwallnrm.jpg', 'concwallrough.jpg', 'concwallao.jpg'].map((f) => { const t = new THREE.TextureLoader().load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / STEP, 1 / H); return t; }) : [null, null, null];
   // (in the detail bubble: the cast shape close by, a plain box far off, none out of sight; each block
   // leaning with the slope along it, so the wall follows the hills: see liftOntoGround)
-  const walls = new LodInstances(new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.9 }), pieces.length, [
+  const walls = new LodInstances(new THREE.MeshStandardMaterial({ map: concrete, normalMap: cMaps[0], normalScale: new THREE.Vector2(0.7, 0.7), roughness: cMaps[1] ? 1 : 0.9, roughnessMap: cMaps[1], aoMap: cMaps[2], aoMapIntensity: 1 }), pieces.length, [
     { geo: block(prof), far: 90, shadow: true },
     { geo: new THREE.BoxGeometry(T, H, STEP - 0.02), far: 400 },
   ]);

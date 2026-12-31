@@ -13,6 +13,7 @@ cropped, resized and in places recoloured for the game.
 - **TecPro barriers** (their shape and colours, modelled after): "TECPRO Barriers" by Dylan Jade
   https://sketchfab.com/3d-models/tecpro-barriers-03701e54c27b418e9e1dfda73d69dc76
 
+- Concrete barriers (concwall.jpg, concwallnrm.jpg, concwallrough.jpg, concwallao.jpg): "Concrete Wall 009" from Poly Haven (polyhaven.com), CC0. Shrunk to 1K; bump, roughness and shading maps made from its height map.
 - Road surface (asphalt.jpg, asphaltnrm.jpg, asphrough.jpg, asphao.jpg): "Asphalt Pit Lane" from Poly Haven (polyhaven.com), CC0. Shrunk to 1K, toned to a neutral grey; bump, roughness and shading maps made from its height map.
 - Guardrail steel (armco.jpg): from "Road Traffic Barrier" by MarkoJ, CC-BY-4.0.
 - Grandstand construction studied from "Race Track/ Stadium Viewing Stand and Seating" by William Prosser, CC-BY-4.0 (rebuilt in code, the model itself isn't used).
