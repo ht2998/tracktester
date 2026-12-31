@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 357;
+const BUILD = 358;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3977,8 +3977,18 @@ let smokeTick = 0.5, peopleTick = 0;
 // PEOPLE FAR OFF NOT DRAWN: each person is nearly a hundred little pieces, each its own draw; marshals and crews a
 // kilometre away were being drawn, tiny, hundreds of draws. Past 170 m (a couple of pixels high) they're hidden, and
 // shown again as you come near. Anyone the game hid for its own reasons stays hidden
+// (and the same for the service vehicles parked round the track (ambulances, cranes, safety cars): each nearly a
+// hundred pieces too; past 350 m, not drawn)
+let bigGroups = null;
 function cullPeople() {
   const cam = camera.position;
+  if (!bigGroups) { bigGroups = []; for (const c of scene.children) { if (c.type !== 'Group' || c === carModel.car) continue; let n = 0; c.traverse((o) => { if (o.isMesh) n++; }); if (n > 20) bigGroups.push(c); } }
+  for (const g of bigGroups) {
+    if (g === carModel.car || !g.parent) continue;
+    const far = Math.hypot(g.position.x - cam.x, g.position.z - cam.z) > 350;
+    if (far && g.visible) { g.visible = false; g.userData.farHidden = true; }
+    else if (!far && g.userData.farHidden) { g.visible = true; g.userData.farHidden = false; }
+  }
   for (const p of PersonFigure.all) {
     const r = p.root; if (!r?.parent) continue;
     const far = Math.abs(r.position.x - cam.x) > 170 || Math.abs(r.position.z - cam.z) > 170 || Math.hypot(r.position.x - cam.x, r.position.z - cam.z) > 170;
