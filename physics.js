@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 39;
+export const BUILD = 40;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -1581,10 +1581,13 @@ export class CarPhysics {
       if (this.stallTimer > 0.35) { this.stalled = true; this.stallTimer = 0; this.events.push({ type: 'stall' }); }
     } else this.stallTimer = 0;
     // the starter: turns it over at a few hundred rpm, then it catches
+    // (the starter spins it up from rest to a few hundred, the revs pulsing as each cylinder comes up on compression;
+    // as it catches the revs flare up, well past idle, for a moment, then settle back down to it)
     if (this.cranking > 0) {
-      this.cranking -= h;
-      this.rpm += (260 - this.rpm) * Math.min(1, 12 * h);
-      if (this.cranking <= 0) { this.cranking = 0; this.stalled = false; this.keyOff = false; this.rpm = s.idleRpm * 1.4; this.events.push({ type: 'started' }); }
+      this.cranking -= h; this.crankT = (this.crankT || 0) + h;
+      const spin = 280 * Math.min(1, this.crankT / 0.35);
+      this.rpm += (spin * (1 + 0.18 * Math.sin(this.crankT * 2 * Math.PI * 9)) - this.rpm) * Math.min(1, 14 * h);
+      if (this.cranking <= 0) { this.cranking = 0; this.crankT = 0; this.stalled = false; this.keyOff = false; this.catchFlare = 1; this.events.push({ type: 'started' }); }
     }
     // Lugging: flat out at very low revs in a high gear, the clutch fully in
     // (the engine shudders and knocks, and it hurts the bearings)
@@ -1623,7 +1626,11 @@ export class CarPhysics {
     if (atLimit) targetRpm = this.limiterCut ? s.redline - 220 : s.redline;
     targetRpm = Math.min(targetRpm, s.redline + 1900);
     const stab = s.launchPeak && this.launchTime >= 0 && this.launchTime < 0.35;
-    if (!(this.cranking > 0)) this.rpm += (targetRpm - this.rpm) * Math.min(1, (atLimit ? 45 : stab ? 32 : 18) * h);
+    // (the flare as it catches: up to about two and a half times idle in a fifth of a second, back down over a second)
+    let flareK = 0;
+    if (this.catchFlare > 0) { this.catchFlare = Math.max(0, this.catchFlare - h / 1.1); const age = 1 - this.catchFlare;
+      flareK = age < 0.18 ? 1 : Math.pow(this.catchFlare / 0.82, 1.6); if (!dead && !clutchIn) targetRpm = Math.max(targetRpm, s.idleRpm * (1 + 1.5 * flareK)); }
+    if (!(this.cranking > 0)) this.rpm += (targetRpm - this.rpm) * Math.min(1, (atLimit ? 45 : stab ? 32 : flareK > 0.9 ? 26 : 18) * h);
     // Shown in red on the dash: on the limiter, or over-revved by a bad downshift
     this.limiter = atLimit || this.rpm > s.redline + 50;
 

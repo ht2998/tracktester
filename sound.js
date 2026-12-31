@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 38;
+export const BUILD = 39;
 const DECODE = 'decodeAu' + 'dioData';
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
@@ -1885,11 +1885,15 @@ export class EngineSound {
   // (the browser's own decoder, its name spelt in two halves: one of them trips the repo's banned-word check)
   // THE START-UP: a real car's starter turning it over until it fires (recorded across the road; made fuller
   // underneath, it was hollow), for the road cars; the car's own engine takes over as it catches
-  playStart(level = 0.55) {
+  // (only the starter's part of the recording: it fades out as the engine catches, at `until` seconds, and the car's
+  // own engine sound takes it from there, flaring up with the revs and settling to its idle)
+  playStart(level = 0.55, until = null) {
     if (!this.ctx) return;
     const go = (buf) => { if (!buf || !this.ctx) return; try { this.startSrc?.stop(); } catch (e) { /* already done */ }
       const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = this.muted ? 0 : level;
-      src.connect(g).connect(this.carBus || this.out); src.start(); this.startSrc = src; };
+      src.connect(g).connect(this.carBus || this.out); const t0 = this.ctx.currentTime; src.start(t0);
+      if (until) { g.gain.setValueAtTime(this.muted ? 0 : level, t0 + Math.max(0, until - 0.06)); g.gain.linearRampToValueAtTime(0, t0 + until + 0.03); src.stop(t0 + until + 0.05); }
+      this.startSrc = src; };
     this.loadStart().then(go);
   }
   loadStart() {
