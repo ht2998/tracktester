@@ -101,7 +101,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 358;
+const BUILD = 359;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3982,7 +3982,7 @@ let smokeTick = 0.5, peopleTick = 0;
 let bigGroups = null;
 function cullPeople() {
   const cam = camera.position;
-  if (!bigGroups) { bigGroups = []; for (const c of scene.children) { if (c.type !== 'Group' || c === carModel.car) continue; let n = 0; c.traverse((o) => { if (o.isMesh) n++; }); if (n > 20) bigGroups.push(c); } }
+  if (!bigGroups) { bigGroups = []; for (const c of scene.children) { if (c.type !== 'Group' || c === carModel.car) continue; let n = 0; c.traverse((o) => { if (o.isMesh) n++; }); if (n > 20 && n < 200 && new THREE.Box3().setFromObject(c).getSize(new THREE.Vector3()).length() < 14) bigGroups.push(c); } }   // (small things only: a person, a van; never a building or a whole layer of scenery)
   for (const g of bigGroups) {
     if (g === carModel.car || !g.parent) continue;
     const far = Math.hypot(g.position.x - cam.x, g.position.z - cam.z) > 350;
