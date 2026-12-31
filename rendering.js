@@ -44,7 +44,7 @@ import * as racingLineFile from './racingline.js';
 import * as floraFile from './flora.js';
 import { Cockpit, EYE } from './cockpit.js';
 import { TyreLooks } from './tyres.js';
-import { setGround, groundAt, lieOnGround } from './ground.js';
+import { setGround, groundAt, lieOnGround, setGroundHint } from './ground.js';
 import * as packFile from './assets.js';
 import { AIField, BUILD as AI_BUILD } from './ai.js';
 import { Garage, BUILD as GARAGE_BUILD } from './garage.js';
@@ -89,7 +89,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 325;
+const BUILD = 326;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -1893,7 +1893,7 @@ function openSandbox(quiet = false) {
       for (const c of collidersNear(x, z)) {
         if (c.maxX < x - 3 || c.minX > x + 3 || c.maxZ < z - 3 || c.minZ > z + 3 || c.broken || c.gone) continue;
         const base = c.y0 ?? groundAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2);
-        out.push({ kind: c.kind, top: base + (c.top ?? BARRIER_TOP[c.kind] ?? 3),
+        out.push({ kind: c.kind, base, top: base + (c.top ?? BARRIER_TOP[c.kind] ?? 3),
           ob: c.ob || { x: (c.minX + c.maxX) / 2, z: (c.minZ + c.maxZ) / 2, ux: 1, uz: 0, hl: (c.maxX - c.minX) / 2, hw: (c.maxZ - c.minZ) / 2 } });
       }
       const car = (P, heavy) => {
@@ -3491,6 +3491,8 @@ function findContact() {
     if (bottom > -Infinity && bottom > (c.y0 ?? groundAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2)) + (BARRIER_TOP[c.kind] ?? 50)) continue;   // (a bridge's parapet measured from its deck, not the road below it)
     // (up on a bridge: its parapets only stop a car that's up there too, not one on the road below)
     if (c.y0 !== undefined && (physics.air ? physics.pose.y : physics.ground.y) < c.y0 - 1.5) continue;
+    // (and up on a bridge: nothing on the ground below it stops the car, the road's barriers and fences under the deck)
+    if (!physics.air && c.y0 === undefined && physics.ground.y > groundAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2, -1e9) + Math.min(BARRIER_TOP[c.kind] ?? 50, 5) + 0.3) continue;
     // A turned box (a wall or barrier at an angle): tested in its own frame,
     // so it's hit exactly where it stands
     if (c.ob) {
@@ -7153,6 +7155,7 @@ renderer.setAnimationLoop(() => {
   // (the detail bubble: tyre walls and TecPro drawn simpler further from the camera, not at all out of view)
   { camera.getWorldDirection(viewDir); camera.getWorldPosition(viewAt);
     updateWake(viewAt); focusAt(viewAt);
+    setGroundHint(physics.air ? physics.pose.y : physics.ground.y);     // (which level things land on: the car's, on the bridge or under it)
     if ((cullTick -= 1) <= 0) { cullTick = 6; cullScenery(camera.position); }   // (far scenery hidden, shadows only near: a few times a second)
     sandbox?.update(dt);
     const t = pt(); updateLods(viewAt, viewDir, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), dt); perf.acc.grass += pt() - t; }

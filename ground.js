@@ -7,7 +7,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 2;
+export const BUILD = 3;
 
 import * as THREE from 'three';
 
@@ -30,9 +30,17 @@ let deckAt = null;
 // below drives underneath on the ground. Without y: the ground (under the bridge)
 export function groundAt(x, z, y) {
   const g = heightFn(x, z);
-  if (deckAt && y !== undefined) { const d = deckAt(x, z); if (d !== null && y > d - 2.2) return d; }
+  if (deckAt) {
+    // (without y: whichever level the car's on, as nearly everything asking (oil, bits broken off, sparks, the
+    // driver getting out) is where the car is; so on the bridge they land on the deck, not the road below it)
+    const yy = y !== undefined ? y : hintY;
+    if (yy !== null && yy !== undefined) { const d = deckAt(x, z); if (d !== null && yy > d - 2.2) return d; }
+  }
   return g;
 }
+// (the height of the level things are happening on: the player's car, set each frame by the renderer)
+let hintY = null;
+export function setGroundHint(y) { hintY = y; }
 
 // A flat thing lying on the ground at (x, z) (a puddle, a mark), turned
 // by `yaw` round the upright: tilted to lie along the slope there.

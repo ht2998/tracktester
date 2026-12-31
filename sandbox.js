@@ -19,7 +19,7 @@ import { stairsAt, STAIRS } from './scenery.js';
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
 const CLIMB_KEYS = ['drop', 'lean', 'shL', 'shR', 'elL', 'elR', 'outL', 'outR', 'thL', 'thR', 'knL', 'knR', 'head'];
-export const BUILD = 44;
+export const BUILD = 45;
 
 // the fastest anything the sandbox moves may go, in any direction: the land speed record, 1,228 km/h (in m/s)
 const LAND_RECORD = 341;
@@ -1049,12 +1049,12 @@ export class Sandbox {
   // the ground under you: the real ground, or the top of something you're up on (anything whose top is no
   // higher than a step above your feet, and whose footprint you're over)
   supportAt(x, z) {
-    const g = this.ctx.groundAt(x, z), p = this.me;
+    const p = this.me, g0 = this.ctx.groundAt(x, z, p ? (this.lastSup ?? p.root.position.y) + 0.5 : undefined), g = g0;
     if (!p) return g;
     const feet = (this.lastSup ?? g) + (this.jump.state === 'climb' ? 0 : this.jump.y);
     let best = g; this.onCar = null;
     for (const s of this.solids(x, z)) {
-      if (s.top <= best || s.top > feet + 0.3) continue;
+      if (s.top <= best || s.top > feet + 0.3 || (s.base != null && s.base > feet + 1.85)) continue;
       const o = s.ob, la = (x - o.x) * o.ux + (z - o.z) * o.uz, lb = (x - o.x) * o.uz - (z - o.z) * o.ux;
       if (Math.abs(la) < o.hl + 0.12 && Math.abs(lb) < o.hw + 0.12) { best = s.top; this.onCar = s.vel || null; }
     }
@@ -1067,6 +1067,7 @@ export class Sandbox {
     const mx = fx * W.fwd + rx * W.side, mz = fz * W.fwd + rz * W.side;
     for (const s of this.solids(p.x, p.z)) {
       if (s.top <= feet + 0.3) continue;                     // (low enough to be on, or step up on)
+      if (s.base != null && s.base > feet + 1.85) continue;   // (above his head: a bridge's parapet, seen from the road under it)
       const o = s.ob, bx = o.uz, bz = -o.ux;
       const la = (p.x - o.x) * o.ux + (p.z - o.z) * o.uz, lb = (p.x - o.x) * bx + (p.z - o.z) * bz;
       const ca = Math.max(-o.hl, Math.min(o.hl, la)), cb = Math.max(-o.hw, Math.min(o.hw, lb));

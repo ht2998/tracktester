@@ -26,7 +26,7 @@
 // a smashed radiator): the team retire the car. DNF on the standings, and
 // they push it back into the garage.
 // =====================================================================
-export const BUILD = 58;
+export const BUILD = 59;
 
 import * as THREE from 'three';
 
@@ -1048,7 +1048,8 @@ export class Person {
     } else this.hips.rotation.y = 0;
     // A STROLL: the hips turning a little with each step, the shoulders the other way, the head steady over them
     if (this.moving > 0.01 && !this.keyed) { const w = this.moving * (1 - (this.runK || 0)); this.hips.rotation.y += Math.sin(this.phase) * 0.08 * w; this._strollT = -Math.sin(this.phase) * 0.06 * w; } else this._strollT = 0;
-    this.root.position.set(this.x, groundAt(this.x, this.z) + lift + p.lift, this.z);
+    // (their own height as the hint: up on a bridge they stay on its deck, under it they stay on the road below)
+    this.root.position.set(this.x, groundAt(this.x, this.z, this.root.position.y + 0.5) + lift + p.lift, this.z);
     this.root.rotation.set(p.tilt, this.face, p.roll + (this.stagger ? Math.sin(this.t * 2.3) * 0.12 : 0), 'YXZ');
     // (in a panic: hunched, the body twisting with each stride, looking about)
     this.torso.rotation.y = this._strollT || 0;
