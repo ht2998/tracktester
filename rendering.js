@@ -835,7 +835,7 @@ const flora = (() => {
       });
       if (film.idx.length) {
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const g = cv.getContext('2d');
-        const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+        const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.45, '#d8d8d8'); gr.addColorStop(1, '#fff');   // (an alpha map reads brightness: black see-through at the top, white solid at the foot)
         g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(film.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(film.uv, 2)); geo.setIndex(film.idx);
