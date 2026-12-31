@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 35;
+export const BUILD = 36;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -1389,7 +1389,7 @@ function buildStairs(scene, x0, z0, { width = 2.4, n = 12, riser = 0.17, tread =
   const H = n * riser, mat = new THREE.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
   const nose = new THREE.MeshStandardMaterial({ color: 0xd8b13a, roughness: 0.7 });
   const rail = new THREE.MeshStandardMaterial({ color: 0x8b9196, roughness: 0.4, metalness: 0.6 });
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; addC(o); return o; };
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
   const cx = x0 + width / 2;
   for (let i = 1; i <= n; i++) {
     const za = z0 + (i - 1) * tread, top = i * riser;
