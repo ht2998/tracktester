@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 31;
+export const BUILD = 32;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -175,16 +175,23 @@ function leafTexture(needles) {
 function tube(B, pts, sides, colour) {
   const g = new THREE.BufferGeometry(), pos = [], idx = [], up = new THREE.Vector3(0, 1, 0);
   const t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  // (with its picture wrapped round it: a bark tile about every half metre round and 70 cm up, the seam's
+  // column doubled so the picture doesn't smear across the last face)
+  const uv = [], U = Math.max(1, Math.round(Math.PI * 2 * (pts[0]?.r || 0.2) / 0.5));
+  let along = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i], q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+    if (i > 0) along += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y, p.z - pts[i - 1].z);
     t.set(q.x - o.x, q.y - o.y, q.z - o.z).normalize();
     a.copy(Math.abs(t.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).cross(t).normalize(); b.copy(t).cross(a);
-    for (let k = 0; k < sides; k++) { const ang = k / sides * Math.PI * 2, c = Math.cos(ang) * p.r, s = Math.sin(ang) * p.r; pos.push(p.x + a.x * c + b.x * s, p.y + a.y * c + b.y * s, p.z + a.z * c + b.z * s); }
+    for (let k = 0; k <= sides; k++) { const ang = k / sides * Math.PI * 2, c = Math.cos(ang) * p.r, s = Math.sin(ang) * p.r; pos.push(p.x + a.x * c + b.x * s, p.y + a.y * c + b.y * s, p.z + a.z * c + b.z * s); uv.push(k / sides * U, along / 0.7); }
   }
-  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < sides; k++) { const p0 = i * sides + k, p1 = i * sides + (k + 1) % sides, q0 = p0 + sides, q1 = p1 + sides; idx.push(p0, q0, p1, p1, q0, q1); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const C = sides + 1;
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < sides; k++) { const p0 = i * C + k, p1 = i * C + k + 1, q0 = p0 + C, q1 = p1 + C; idx.push(p0, q0, p1, p1, q0, q1); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   B.add(g, new THREE.Matrix4(), colour);
 }
+const TREE_BARK = { oak: 'barkoak', beech: 'barkoak', poplar: 'barkoak', plane: 'barkeuc', birch: 'barkeuc', rain: 'barkeuc', pine: 'barkpine', cedar: 'barkcedar' };
 function growTree(rand, kind, { lite = false } = {}) {
   const sp = SPECIES[kind], trunkB = new Builder(), leafB = new Builder();
   const H = sp.h[0] + rand() * (sp.h[1] - sp.h[0]) - 0.5, R = H * sp.wide * (0.85 + rand() * 0.3);
@@ -283,7 +290,7 @@ function growTree(rand, kind, { lite = false } = {}) {
     const spread = (Math.max(...b.map((p) => Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z))) + sp.card * 0.9) * 1.4;   // (as far as its leaves reach, cards and all)
     far.add(blob, M(c.x, c.y, c.z, spread, spread * 0.75, spread, 0.3, spin + k * 2.4, 0.2), crown);
   });
-  return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build() };
+  return { trunk: trunkB.build(), leaves: leafB.build(), mid: midB.build(), needles: !!sp.needles, height: H, simple: far.build(), bark: TREE_BARK[kind] || 'barkoak' };
 }
 
 // Conifer: a straight trunk under stacked cones
@@ -530,10 +537,20 @@ function crownNormals(g) {
   }
   N.needsUpdate = true; return g;
 }
-function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughness = 0.85, map = null, lod = 0 }) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side, ...(map ? { map, alphaTest: 0.5 } : {}) });
+// BARK (Poly Haven's CC0 bark photos: oak, pine, Japanese cedar, eucalyptus): each a grey picture of its grain over
+// the trunk's own colour, and its bumps. Loaded once, shared
+const BARK = {};
+function barkMaps(name) {
+  if (!name || typeof document === 'undefined') return null;
+  if (BARK[name]) return BARK[name];
+  const L = new THREE.TextureLoader(), mk = (f, srgb) => { const t = L.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return (BARK[name] = { map: mk(name + '.jpg', true), normalMap: mk(name + 'nrm.jpg', false) });
+}
+function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughness = 0.85, map = null, lod = 0, bark = null }) {
+  const bm = barkMaps(bark);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side, ...(map ? { map, alphaTest: 0.5 } : {}), ...(bm ? { map: bm.map, normalMap: bm.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) } : {}) });
   const leafy = roughness < 0.9;      // (everything but the bark)
-  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-${side}-m3`;
+  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-${side}-${!!bm}-m3`;
   mat.onBeforeCompile = (shader) => {
     // LEAVES: real foliage greens (deep and a little olive, not bright), and lit as a crown: every leaf facing out
     // from the middle of the tree whichever way its card happens to lie, both sides alike (no black leaves among
@@ -600,6 +617,9 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     fronds: swayMaterial(uniforms, { sway: 0.0005, flutter: 0.008, side: THREE.DoubleSide, map: frondTexture() }),
     far: swayMaterial(uniforms, { sway: 0.0003, flutter: 0.001 }),
   };
+  // (a trunk material for each bark, made as needed: far, near (with the near/far swap), and in the detail bubble)
+  const trunkMats = {};
+  const trunkOf = (bark, which) => (trunkMats[which + bark] ??= swayMaterial(uniforms, { sway: 0.0002, flutter: 0.0005, roughness: 0.95, bark, lod: which === 'near' ? L1 : 0 }));
   const shrubMat = swayMaterial(uniforms, { sway: 0.02, flutter: 0.01 });
   const shrubCards = swayMaterial(uniforms, { sway: 0.02, flutter: 0.012, side: THREE.DoubleSide, map: leafTexture(false) });
   const grassMat = swayMaterial(uniforms, { sway: 0.08, flutter: 0.03, side: THREE.DoubleSide, roughness: 0.9 });
@@ -648,7 +668,8 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
     if (kind.model.bush && !kind.model.normalsDone) { crownNormals(kind.model.cards); kind.model.normalsDone = true; }
     const leafMat = kind.model.frond ? treeMats.fronds : kind.model.needles ? treeMats.needles : kind.model.height ? treeMats.cards : treeMats.leaves;
     const grown = !!kind.model.height && !forest;
-    const parts = isTree ? [[kind.model.trunk, grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]
+    const bk = kind.model.bark;
+    const parts = isTree ? [[kind.model.trunk, bk ? trunkOf(bk, grown ? 'near' : 'far') : grown ? treeMats.trunkNear : treeMats.trunk], [kind.model.leaves, leafMat], ...(grown && kind.model.simple ? [[kind.model.simple, treeMats.far]] : [])]
       : kind.model.bush ? [[kind.model.core, shrubMat], [kind.model.cards, shrubCards]]
       : [[kind.model, kind.name === 'grass' ? grassMat : shrubMat]];
     // (trees by the track: in the detail bubble. Full leaves close by, a third as many bigger
@@ -660,10 +681,10 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
       const n = Math.max(1, kind.count), NEAR = 45, FAR = 150;
       parts.length = 0;
       parts.push(
-        [new LodInstances(bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
+        [new LodInstances(bk ? trunkOf(bk, 'bubble') : bubbleMats.trunk, n, [{ geo: kind.model.trunk, far: FAR, shadow: true }], { cell: 40 }), 'trunk'],
         [new LodInstances(leafMatB, n, [{ geo: kind.model.leaves, far: NEAR }, { geo: kind.model.mid, far: FAR }], { cell: 40 })],
         // (far off: a picture of the tree itself, from the side you see it from, instead of the blob)
-        renderer ? (() => { const imp = impostorFor(renderer, kind.model, leafMatB, bubbleMats.trunk, isMobile);
+        renderer ? (() => { const imp = impostorFor(renderer, kind.model, leafMatB, bk ? trunkOf(bk, 'bubble') : bubbleMats.trunk, isMobile);
           return [new LodInstances(imp.mat, n, [{ geo: null, far: FAR }, { geo: imp.geo, far: 5000 }], { cell: 40 })]; })()
           : [new LodInstances(bubbleMats.far, n, [{ geo: null, far: FAR }, { geo: kind.model.simple, far: 5000 }], { cell: 40 })]);
       // THE TREES' SHADOWS: each crown's simple solid shape, drawn only into the shadow (never seen), within 150 m.
@@ -676,10 +697,10 @@ export function buildFlora(scene, { renderer = null, flatAt = 150, isMobile = fa
       // middle; long grass out to 90 m), fading out rather than popping
       const n = Math.max(1, kind.count);
       if (isTree && forest) {
-        const leafMatF = parts[1][1], imp = renderer ? impostorFor(renderer, kind.model, leafMatF, treeMats.trunk, isMobile) : null;
+        const leafMatF = parts[1][1], imp = renderer ? impostorFor(renderer, kind.model, leafMatF, bk ? trunkOf(bk, 'far') : treeMats.trunk, isMobile) : null;
         const FLAT = imp ? flatAt : 6000;       // (3D out to here, flat beyond, blending between the two)
         parts.length = 0;
-        parts.push([new LodInstances(treeMats.trunk, n, [{ geo: kind.model.trunk, far: Math.min(350, FLAT), shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
+        parts.push([new LodInstances(bk ? trunkOf(bk, 'far') : treeMats.trunk, n, [{ geo: kind.model.trunk, far: Math.min(350, FLAT), shadow: true }], { cell: 60, behind: 90 }), 'trunk'],
           [new LodInstances(leafMatF, n, [{ geo: kind.model.leaves, far: FLAT }], { cell: 60, behind: 90 })]);
         if (imp) { parts.push([new LodInstances(imp.mat, n, [{ geo: null, far: FLAT }, { geo: imp.geo, far: 6000 }], { cell: 60, behind: 90 })]); imps.push(imp); }
       } else if (!isTree && kind.model.bush) {

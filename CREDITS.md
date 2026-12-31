@@ -13,6 +13,7 @@ cropped, resized and in places recoloured for the game.
 - **TecPro barriers** (their shape and colours, modelled after): "TECPRO Barriers" by Dylan Jade
   https://sketchfab.com/3d-models/tecpro-barriers-03701e54c27b418e9e1dfda73d69dc76
 
+- Tree bark (barkoak, barkpine, barkcedar, barkeuc .jpg and their nrm maps): "Jolcham Oak Bark 01", "Pine Bark", "Japanese Cedar Bark" and "Eucalyptus Bark" from Poly Haven (polyhaven.com), CC0. Turned to grey grain over each tree's own colour, 512 px; bump maps from their height maps.
 - Corrugated iron, clean and worn (iron*.jpg, ironworn*.jpg; for the marshal posts and sheds): "Corrugated Iron" and "Worn Corrugated Iron" from Poly Haven (polyhaven.com), CC0. Bump map from their height maps; roughness and metal maps worked out from the colour (rust rough and not metal).
 - Worn concrete for the ramps and steps (concworn.jpg, concwornnrm.jpg, concwornrough.jpg, concwornao.jpg): "Concrete Layers 02" from Poly Haven (polyhaven.com), CC0. Shrunk to 1K; bump, roughness and shading maps made from its height map.
 - Concrete barriers (concwall.jpg, concwallnrm.jpg, concwallrough.jpg, concwallao.jpg): "Concrete Wall 009" from Poly Haven (polyhaven.com), CC0. Shrunk to 1K; bump, roughness and shading maps made from its height map.
