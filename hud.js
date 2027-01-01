@@ -1075,7 +1075,7 @@ export class Hud {
     const assistCard = document.createElement('div');
     assistCard.style.cssText = `width:min(440px,92vw);max-height:86vh;overflow:auto;padding:18px 20px;border-radius:16px;background:#1a1d22;border:1px solid rgba(255,255,255,0.12);color:${COLORS.ink};font:600 15px system-ui,sans-serif`;
     const assistTop = document.createElement('div'); assistTop.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px';
-    assistTop.innerHTML = '<div style="font-size:20px">Assists</div><button type="button" class="gb-option" style="padding:6px 14px">Done</button>';
+    assistTop.innerHTML = '<div style="font-size:20px">Assists</div><button type="button" style="font:inherit;padding:7px 18px;border-radius:9px;border:0;background:#e5b53d;color:#15171a;cursor:pointer">Done</button>';
     const closeAssists = () => { assistPage.style.display = 'none'; };
     assistTop.querySelector('button').addEventListener('click', closeAssists);
     assistPage.addEventListener('pointerdown', (e) => { if (e.target === assistPage) closeAssists(); e.stopPropagation(); });
