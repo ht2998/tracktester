@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 384;
+const BUILD = 385;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -2995,7 +2995,7 @@ physics.groundHeight = groundAt;
 physics.roadHeight = (x, z) => {
   const surface = surfaceAt(x, z);
   const bump = ROAD_BUMP(x, z);
-  if (surface === 'kerb') return 0.025 + 0.006 * Math.sin((x + z) * 6) + bump + (sausageCells.size ? sausageHeight(x, z) : 0);
+  if (surface === 'kerb') return 0.032 + 0.006 * Math.sin((x + z) * 6) + bump + (sausageCells.size ? sausageHeight(x, z) : 0);
   if (surface === 'grass') return (SEPANG ? sepang.groundY : 0) + 4 * bump + 0.006 * Math.sin(x * 5.3) * Math.sin(z * 4.9) + (sausageCells.size ? sausageHeight(x, z) : 0);
   if (surface === 'gravel') return 3 * bump + 0.008 * Math.sin(x * 7.1 + z * 2) * Math.sin(z * 6.7);
   return bump + (sausageCells.size ? sausageHeight(x, z) : 0);

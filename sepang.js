@@ -59,7 +59,7 @@ import { buildTrackside } from './trackside.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 60;
+export const BUILD = 62;
 
 // [x, z] in metres, in driving order (clockwise from the start/finish line)
 const SEPANG_OUTLINE = [[0.0,0.0],[-1.1,-301.1],[1.1,-314.8],[8.2,-326.7],[17.8,-334.5],[30.3,-338.2],[44.0,-337.7],[57.9,-331.6],[67.8,-319.1],[71.6,-303.0],[66.5,-284.9],[51.7,-251.7],[52.7,-240.1],[61.4,-229.8],[72.7,-225.7],[88.2,-227.7],[104.4,-236.7],[134.6,-257.7],[152.7,-266.2],[173.7,-271.1],[194.5,-272.6],[217.9,-270.7],[275.0,-260.6],[301.3,-249.4],[327.7,-232.9],[344.4,-217.1],[362.6,-193.4],[376.0,-169.0],[383.0,-143.9],[416.7,-3.4],[448.9,102.3],[473.0,173.2],[489.5,219.0],[494.5,234.8],[493.2,246.2],[486.2,255.5],[473.6,258.1],[366.4,268.9],[311.1,276.3],[243.7,287.6],[217.3,297.6],[198.1,309.6],[178.0,331.2],[164.1,353.1],[156.7,375.4],[154.0,397.6],[155.8,423.3],[163.8,450.0],[175.5,469.4],[211.0,508.3],[220.2,526.8],[227.5,555.2],[226.4,578.9],[221.5,601.9],[212.3,620.2],[197.7,636.0],[-46.0,819.4],[-57.2,819.6],[-69.5,814.0],[-143.2,773.8],[-149.6,762.9],[-151.5,750.5],[-147.8,566.0],[-154.4,391.9],[-162.4,296.1],[-169.0,286.6],[-180.8,282.8],[-194.9,289.7],[-237.2,354.2],[-253.1,367.8],[-275.7,376.4],[-298.8,379.9],[-331.2,376.5],[-358.1,370.0],[-384.2,361.8],[-416.9,343.1],[-449.7,316.3],[-456.9,302.5],[-458.0,289.7],[-454.3,275.6],[-446.0,264.8],[-257.0,67.5],[-250.5,53.2],[-247.9,34.3],[-251.5,13.2],[-284.6,-66.7],[-289.4,-87.7],[-290.8,-112.4],[-288.9,-133.7],[-278.6,-173.1],[-265.4,-199.4],[-250.1,-215.9],[-217.4,-237.1],[-193.6,-243.6],[-179.4,-243.8],[-164.3,-232.6],[-157.2,-210.8],[-69.8,636.8],[-60.2,649.6],[-40.9,660.0],[-23.8,656.8],[-6.9,642.9],[-1.1,618.2]];
@@ -173,7 +173,7 @@ function findCorners(line) {
 // (the ground being built on, for strips laid on a bridge's deck: held at the deck's height)
 let TERRAIN = null;
 export const DEBUG_TRACK = {};   // (the last circuit's line and ground, for the checks run on it outside the game)
-function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1) {
+function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1, prof = null) {   // (prof: a shape across it, [share of the way across, height] pairs: the kerbs)
   const m = line.length;
   const at = (i) => line[((i % m) + m) % m];
   const offs = (p) => [typeof o0 === 'function' ? o0(p) : o0, typeof o1 === 'function' ? o1(p) : o1];
@@ -182,7 +182,7 @@ function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1) {
   // cutting straight across it (and letting the grass show through)
   let widest = 0;
   for (let i = i0; i <= i1; i++) { const [a, b] = offs(at(i)); widest = Math.max(widest, Math.abs(b - a)); }
-  const n = Math.max(1, Math.ceil(widest / 2.5));
+  const n = prof ? prof.length - 1 : Math.max(1, Math.ceil(widest / 2.5));
   const pos = [], uv = [], index = [];
   let k = 0;
   for (let i = i0; i <= i1; i++, k++) {
@@ -190,11 +190,11 @@ function strip(line, i0, i1, o0, o1, y, uvAlong = 1, uvAcross = 1) {
     const [a, b] = offs(p);
     const along = (i - i0) * STEP / uvAlong;
     for (let j = 0; j <= n; j++) {
-      const o = a + (b - a) * (j / n);
+      const f = prof ? prof[j][0] : j / n, o = a + (b - a) * f, lift = prof ? prof[j][1] : 0;
       const vx = p.x + p.lx * o, vz = p.z + p.lz * o;
       const eE = p.endEase ?? 1, gE = Math.min(1, eE / 0.25), gsE = gE * gE * (3 - 2 * gE);
-      pos.push(vx, y + (p.deck && TERRAIN ? (p.y + (o * (p.endSlope ?? 0) + (p.endOff ?? 0)) * (1 - eE) - TERRAIN.heightAt(vx, vz)) * gsE : 0), vz);   // (eased on at the deck's ends, as the physics is)
-      uv.push(along, (Math.abs(b - a) * (j / n)) / uvAcross);
+      pos.push(vx, y + lift + (p.deck && TERRAIN ? (p.y + (o * (p.endSlope ?? 0) + (p.endOff ?? 0)) * (1 - eE) - TERRAIN.heightAt(vx, vz)) * gsE : 0), vz);   // (eased on at the deck's ends, as the physics is)
+      uv.push(along, (Math.abs(b - a) * f) / uvAcross);
     }
     if (i < i1) {
       for (let j = 0; j < n; j++) {
@@ -228,11 +228,23 @@ function asphaltTexture() {
   });
 }
 function kerbTexture() {
-  // red and white blocks, 2 m each, with a shaded raised edge
-  return canvasTexture(128, 32, (g, w, h) => {
-    g.fillStyle = '#d42a24'; g.fillRect(0, 0, w / 2, h);
-    g.fillStyle = '#f2f0ea'; g.fillRect(w / 2, 0, w / 2, h);
-    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h - 4, w, 4);
+  // PAINTED CONCRETE, used: red and white blocks, 2 m each, a joint every metre, the paint worn through to grey
+  // concrete along the track edge where tyres clip it, black rubber scuffed across it at an angle, dust
+  return canvasTexture(512, 64, (g, w, h) => {
+    g.fillStyle = '#c8322b'; g.fillRect(0, 0, w / 2, h);
+    g.fillStyle = '#ece9e1'; g.fillRect(w / 2, 0, w / 2, h);
+    // (the paint's own unevenness)
+    for (let i = 0; i < 2500; i++) { const v = Math.random(); g.fillStyle = `rgba(${v < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    // (joints, every metre)
+    g.fillStyle = 'rgba(40,36,32,0.55)'; for (let k = 0; k < 4; k++) g.fillRect(k * w / 4, 0, 2, h);
+    // (worn to concrete along the track edge: the top of the picture is the track side)
+    for (let i = 0; i < 160; i++) { const x = Math.random() * w, y = Math.random() * h * 0.35 * Math.random(), r = 1 + Math.random() * 5;
+      g.fillStyle = `rgba(120,118,114,${0.5 + Math.random() * 0.4})`; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2); g.fill(); }
+    // (rubber scuffs, at an angle, where cars run over it)
+    g.strokeStyle = 'rgba(18,18,18,0.35)'; g.lineCap = 'round';
+    for (let i = 0; i < 18; i++) { const x = Math.random() * w; g.lineWidth = 2 + Math.random() * 5; g.beginPath(); g.moveTo(x, h * (0.1 + Math.random() * 0.2)); g.lineTo(x + 40 + Math.random() * 60, h * (0.6 + Math.random() * 0.4)); g.stroke(); }
+    // (dust thrown over the back edge from the verge)
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(110,96,70,${0.08 + Math.random() * 0.12})`; g.fillRect(Math.random() * w, h * (0.75 + Math.random() * 0.25), 2, 2); }
   });
 }
 function gravelTexture() {
@@ -269,15 +281,22 @@ function grassTexture() {
   });
 }
 function netTexture() {
-  // green plastic grass-protection mesh: a grid of thin green strands
-  return canvasTexture(64, 64, (g, w, h) => {
+  // grass-protection mesh, as it really looks: dull olive-charcoal plastic (not bright green), sunk down among the grass
+  // so the blades poke up through its open cells, and muddied in patches
+  return canvasTexture(128, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(40,150,70,0.9)';
-    g.lineWidth = 3;
+    g.lineWidth = 2.5;
     for (let k = 0; k <= w; k += 16) {
-      g.beginPath(); g.moveTo(k, 0); g.lineTo(k, h); g.stroke();
-      g.beginPath(); g.moveTo(0, k); g.lineTo(w, k); g.stroke();
+      for (const [st, off] of [['rgba(12,16,10,0.55)', 1], ['rgba(34,45,27,0.95)', 0]]) {
+        g.strokeStyle = st;
+        g.beginPath(); g.moveTo(k + off, 0); g.lineTo(k + off, h); g.stroke();
+        g.beginPath(); g.moveTo(0, k + off); g.lineTo(w, k + off); g.stroke();
+      }
     }
+    // (mud and soil over about a third of it)
+    for (let i = 0; i < 60; i++) { const x = Math.random() * w, y = Math.random() * h, r = 3 + Math.random() * 9;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(74,58,38,0.8)'); gr.addColorStop(1, 'rgba(74,58,38,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
   });
 }
 function runoffTexture() {
@@ -552,14 +571,17 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
   // pushed back by the graphics card instead, which at a distance pushed
   // them right under the grass so they only showed up close by)
   const wedgeMat = trackMat;
-  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTexture(), roughness: 0.6 });
+  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTexture(), roughness: 0.55 });
+  kerbMat.map.flipY = false; kerbMat.map.needsUpdate = true;   // (the picture's top edge along the track's edge)
+  // (the concrete walls' photographed bumps under the paint, at twice their size: no new picture to load)
+  if (typeof document !== 'undefined') { const nm = new THREE.TextureLoader().load('concwallnrm.jpg'); nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.repeat.set(2, 2); kerbMat.normalMap = nm; kerbMat.normalScale.set(0.6, 0.6); }
   // (the game hands over the test area's gravel look: stones with a bumpy
   // normal map, a tile every 3.5 m)
   const gravelMat = gravelMaps
     ? new THREE.MeshStandardMaterial({ map: gravelMaps.colourMap, normalMap: gravelMaps.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, roughnessMap: gravelMaps.roughnessMap || null, aoMap: gravelMaps.aoMap || null, aoMapIntensity: 1 })
     : new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1 });
   const runoffMat = new THREE.MeshStandardMaterial({ map: runoffTexture(), roughness: 0.85 });
-  const netMat = new THREE.MeshStandardMaterial({ map: netTexture(), transparent: true, alphaTest: 0.3, roughness: 0.8 });
+  const netMat = new THREE.MeshStandardMaterial({ map: netTexture(), transparent: true, alphaTest: 0.3, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -1 });   // (slightly glossy plastic)
   const add = (geo, mat, receive = true) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = receive;
@@ -668,7 +690,10 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     const inside = c.side;                                     // + = left
     // kerbs: from the track edge out, on both sides (only at a real corner, not a long sweep or a straight)
     if (c.radius < 250) for (const side of [1, -1]) {
-      add(strip(line, c.a, c.b, (p) => side * half(p), (p) => side * (half(p) + KERB), 0.001, 4, 4), kerbMat);
+      // (RAISED, as real kerbs are: flush with the track at its edge, sloping up over the first 20 cm to a flat top
+      // 3.5 cm high, a short drop at the back edge into the grass)
+      add(strip(line, c.a, c.b, (p) => side * half(p), (p) => side * (half(p) + KERB + 0.06), 0.001, 4, KERB + 0.06,
+        [[0, 0], [0.04, 0.012], [0.15, 0.03], [0.5, 0.035], [0.955, 0.035], [1, 0]]), kerbMat);
       paintBand(c.a, c.b, (p) => side * half(p), (p) => side * (half(p) + KERB), 2);
     }
     // grass-protection mesh on the inside, beyond the kerb

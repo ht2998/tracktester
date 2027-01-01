@@ -8,7 +8,7 @@
     "debris.js": 9,
     "effects.js": 7,
     "sky.js": 12,
-    "rendering.js": 384,
+    "rendering.js": 385,
     "rain.js": 5,
     "hud.js": 33,
     "physics.js": 45,
@@ -21,7 +21,7 @@
     "skids.js": 7,
     "tyres.js": 5,
     "suzuka.js": 9,
-    "sepang.js": 60,
+    "sepang.js": 62,
     "flora.js": 39,
     "racingline.js": 14,
     "ground.js": 3,
@@ -41,5 +41,5 @@
     "humans.js": 72,
     "carbatch.js": 2
   },
-  "updated": "01 Jan 23:40"
+  "updated": "01 Jan 23:42"
 }
