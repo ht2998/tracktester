@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 382;
+const BUILD = 383;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -333,10 +333,16 @@ function bakeShadows(dt) {
   for (const p of PersonFigure.all) still(p.root);
   if (bigGroups) for (const g of bigGroups) still(g);
   for (const c of raceControl?.ai?.cars || []) still(c.model?.car);
-  sun.shadow.needsUpdate = true;
-  try { renderer.shadowMap.render([sun], scene, camera); } catch (e) { sun.shadow.autoUpdate = true; }
-  for (const o of off) o.castShadow = true;
+  // (done in this frame's own drawing: the moving things left out of it, and the car's map kept from last frame
+  // for this one frame, so the car's shadow never blinks; all put back straight after: bakeDone)
+  sun.shadow.needsUpdate = true; carSun.shadow.autoUpdate = false;
+  bake.off = off;
   bake.at.copy(shadowCentre); bake.dir.copy(sky.lightDir); bake.t = 0;
+}
+function bakeDone() {
+  if (!bake.off) return;
+  for (const o of bake.off) o.castShadow = true;
+  bake.off = null; carSun.shadow.autoUpdate = true;
 }
 
 // ---------------------------------------------------------------------
@@ -7820,7 +7826,7 @@ renderer.setAnimationLoop(() => {
   // other frame when the game was struggling)
   renderer.shadowMap.autoUpdate = true; bakeShadows(dt);   // (the still world's shadows now and then; the car's every frame)
   carBatch.update(sandbox?.open && sandbox.noBatch ? null : carModel.car);   // (THE CAR IN FEWER PIECES: see carbatch.js)
-  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; loadShot(); dynRes.busy += e - perf.t0; dynRes.drawn++; }
+  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; bakeDone(); loadShot(); dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
   renderSightInset();
