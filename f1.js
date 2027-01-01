@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 271;
+export const BUILD = 272;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4358,6 +4358,20 @@ export function buildR91Body(car, addPanel) {
   const wings = { fl: new THREE.Group(), fr: new THREE.Group(), rear: new THREE.Group() };
   for (const g of Object.values(wings)) car.add(g);
   const engine = new THREE.Group(); car.add(engine);
+  // THE NOSE BADGE: a small emblem of our own on the front panel between the pop-ups, in the spirit of the era's
+  // mid-engined runabouts' badges: a chrome-edged shield, a swept arrow and "TTJ" across it (no real make's mark)
+  if (typeof document !== 'undefined') {
+    const W = 256, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    const shield = () => { g.beginPath(); g.moveTo(18, 14); g.lineTo(W - 18, 14); g.quadraticCurveTo(W - 6, 64, W / 2, H - 8); g.quadraticCurveTo(6, 64, 18, 14); g.closePath(); };
+    shield(); const chrome = g.createLinearGradient(0, 0, 0, H); chrome.addColorStop(0, '#f4f6f8'); chrome.addColorStop(0.5, '#8d939a'); chrome.addColorStop(1, '#dfe3e7'); g.fillStyle = chrome; g.fill();
+    g.save(); g.translate(W / 2, H / 2); g.scale(0.86, 0.8); g.translate(-W / 2, -H / 2); shield(); g.fillStyle = '#121418'; g.fill(); g.restore();
+    g.fillStyle = '#c8202a'; g.beginPath(); g.moveTo(54, 74); g.lineTo(W / 2 + 40, 40); g.lineTo(W / 2 + 22, 56); g.lineTo(W - 54, 52); g.lineTo(W / 2 - 6, 82); g.lineTo(W / 2 + 10, 66); g.closePath(); g.fill();
+    g.font = 'bold 34px Arial, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#e9ecef'; g.fillText('TTJ', W / 2, 82);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.5, roughness: 0.25, metalness: 0.6, clearcoat: 1 }));
+    badge.position.set(0, 0.503, 2.078); badge.rotation.x = -0.35;   // (tipped back with the nose)
+    car.add(badge);
+  }
   for (const k of ['blue', 'yellow', 'carbon', 'dark', 'glass']) if (MAT[k]) MAT[k].userData.shell = true;
   return { helmet: [helmet, visor, hstripe], rainMat: MAT.rain, exhaustMat: MAT.exhaust, mats: MAT, wings, mirrors, driver, lampMat: MAT.lamp, lampAt: [0, 0.62, 1.9], lampX: 0.6, engine, lamps, popups,
     // (the mirrors: its two door mirrors' glass, and a rear-view mirror built at the top of the screen, angled to him)
