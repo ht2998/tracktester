@@ -26,8 +26,8 @@
     "racingline.js": 14,
     "ground.js": 3,
     "ai.js": 23,
-    "f1.js": 273,
-    "garage.js": 75,
+    "f1.js": 274,
+    "garage.js": 76,
     "pits.js": 64,
     "trackside.js": 21,
     "assets.js": 1,
@@ -41,5 +41,5 @@
     "humans.js": 71,
     "carbatch.js": 2
   },
-  "updated": "01 Jan 23:05"
+  "updated": "01 Jan 23:06"
 }

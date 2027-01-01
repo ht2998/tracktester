@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 273;
+export const BUILD = 274;
 
 import * as THREE from 'three';
 import { CATERHAM } from './physics.js';
@@ -4370,19 +4370,20 @@ export function buildR91Body(car, addPanel) {
     for (const [w, st, off] of [[24, 'rgba(0,0,0,0.55)', 3], [18, chrome(), 0]]) {
       g.lineWidth = w; g.strokeStyle = st; g.save(); g.translate(off, off);
       T(24); g.stroke(); T(128); g.stroke();
-      g.beginPath(); g.moveTo(236, 98); g.lineTo(262, 98); g.stroke();   // (the little bar)
+      g.beginPath(); g.moveTo(244, 98); g.lineTo(290, 98); g.stroke();   // (the little bar)
       g.restore();
     }
     // the J: a swoop from the top right, down and sweeping back under the letters, thinning to its tip
     const swoop = (off, col, scale) => { g.save(); g.translate(off, off); g.strokeStyle = col;
       for (let i = 0; i < 40; i++) { const t0 = i / 40, t1 = (i + 1) / 40;
-        const P = (t) => { const x = (1 - t) ** 3 * 470 + 3 * (1 - t) ** 2 * t * 330 + 3 * (1 - t) * t * t * 300 + t ** 3 * 250,
-                                 y = (1 - t) ** 3 * 50 + 3 * (1 - t) ** 2 * t * 70 + 3 * (1 - t) * t * t * 190 + t ** 3 * 170; return [x, y]; };
-        const [ax, ay] = P(t0), [bx, by] = P(t1); g.lineWidth = scale * (20 - 15 * t0); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
+        // (down from the top like a J's stem, then hooking round and sweeping a long thinning tail back under the TT)
+        const P = (t) => { const x = (1 - t) ** 3 * 330 + 3 * (1 - t) ** 2 * t * 345 + 3 * (1 - t) * t * t * 300 + t ** 3 * 40,
+                                 y = (1 - t) ** 3 * 58 + 3 * (1 - t) ** 2 * t * 190 + 3 * (1 - t) * t * t * 165 + t ** 3 * 160; return [x, y]; };
+        const [ax, ay] = P(t0), [bx, by] = P(t1); g.lineWidth = scale * (19 - 16 * t0 * t0); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
       g.restore(); };
     swoop(3, 'rgba(0,0,0,0.55)', 1.15); swoop(0, chrome(), 1);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.041), new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.4, roughness: 0.18, metalness: 0.85, clearcoat: 1 }));
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.041), new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.4, roughness: 0.2, metalness: 0.35, clearcoat: 1 }));
     badge.position.set(0, 0.503, 2.078); badge.rotation.x = -0.35;   // (tipped back with the nose)
     car.add(badge);
   }
