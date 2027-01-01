@@ -496,7 +496,7 @@ if (sepang) {
   // see much further: it's a big place
   scene.fog.near = sepang.view.fogNear;
   scene.fog.far = sepang.view.fogFar;
-  scene.fog.userData.base = { near: scene.fog.near, far: scene.fog.far };   // (the warm haze closes in from these with a low sun: sky.js)
+  scene.fog.base = { near: scene.fog.near, far: scene.fog.far };   // (the warm haze closes in from these with a low sun: sky.js)
   camera.far = sepang.view.far;
   camera.updateProjectionMatrix();
 }

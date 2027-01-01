@@ -640,7 +640,7 @@ export class SkySystem {
       HAZE.warm.x = this.sun.color.r * k; HAZE.warm.y = this.sun.color.g * k * 0.82; HAZE.warm.z = this.sun.color.b * k * 0.5;
       HAZE.thick = low * up * (0.4 + 0.6 * clearK);
       // (thicker with a low sun, but never so thick you can't see: at most the haze closes in by a third)
-      const f = this.scene.fog, base = f?.userData?.base;
+      const f = this.scene.fog, base = f?.base;
       if (base) { f.near = base.near * (1 - 0.3 * HAZE.thick); f.far = base.far * (1 - 0.33 * HAZE.thick); } }
     if (this.scene.fog) this.scene.fog.color.copy(this.horizon);
 
