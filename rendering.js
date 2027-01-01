@@ -27,7 +27,7 @@ function togglePhoto(on = !document.body.classList.contains('tt-photo')) { docum
 { let lastTap = 0; window.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('tt-photo') || e.pointerType === 'mouse') return; const t = performance.now(); if (t - lastTap < 320) togglePhoto(false); lastTap = t; }); }
 window.__ttPhoto = togglePhoto;
 import { GrassPatch, GrassField, StoneField, fernTexture, grassCull } from './grass.js';
-import { SkySystem, TIME_SPEEDS } from './sky.js';
+import { SkySystem, TIME_SPEEDS, HAZE } from './sky.js';
 import { EngineDebris } from './debris.js';
 import { CarBatch, HIDDEN_LAYER, unbatchCopy, BUILD as CARBATCH_BUILD } from './carbatch.js';
 import { TouchControls, isTouchDevice } from './touch.js';
@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 370;
+const BUILD = 371;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -179,9 +179,9 @@ scene.fog = new THREE.Fog(0x9ec9ef, 40, 160);   // distant things fade into the 
 // HAZE: the distance fades into the horizon's colour (see the sky dome in sky.js) the way air does:
 // building quickly through the middle distance, then slowly; thicker for things below the camera
 // (valleys, the far side of a dip) than above it (hilltops stand out against the sky)
-THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying float vFogY;\n#endif';
-THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogY = (inverse(viewMatrix) * mvPosition).y;\n#endif';
-THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying float vFogY;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying float vFogY; varying vec3 vFogDir;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; { vec3 fw = (inverse(viewMatrix) * mvPosition).xyz; vFogY = fw.y; vFogDir = fw - cameraPosition; }\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; uniform vec3 uHazeSun; uniform vec3 uHazeWarm; varying float vFogDepth; varying float vFogY; varying vec3 vFogDir;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   #ifdef FOG_EXP2
     float fogFactor = 1.0 - exp(- fogDensity * fogDensity * vFogDepth * vFogDepth);
@@ -190,8 +190,13 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     float fogFactor = (1.0 - exp(-1.2 * fogT)) / (1.0 - exp(-1.2));
   #endif
   fogFactor = min(1.0, fogFactor * clamp(1.0 - (vFogY - cameraPosition.y) / 80.0, 0.5, 1.25));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  // (WARM HAZE: looking towards the sun the haze glows warm, gold at sunset; away from it, its plain colour)
+  float hazeSun = pow(max(dot(normalize(vFogDir), uHazeSun), 0.0), 3.0);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + uHazeWarm * hazeSun, fogFactor);
 #endif`;
+
+{ const share = { uHazeSun: { value: HAZE.sun }, uHazeWarm: { value: HAZE.warm } };
+  for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && 'fogColor' in u) Object.assign(u, share); } }
 
 // WHICH PLACE TO DRIVE: the test area (gravel trap, grass, slalom, cones,
 // garages and barriers) or Sepang (a flat mock-up of the real circuit).
@@ -491,6 +496,7 @@ if (sepang) {
   // see much further: it's a big place
   scene.fog.near = sepang.view.fogNear;
   scene.fog.far = sepang.view.fogFar;
+  scene.fog.userData.base = { near: scene.fog.near, far: scene.fog.far };   // (the warm haze closes in from these with a low sun: sky.js)
   camera.far = sepang.view.far;
   camera.updateProjectionMatrix();
 }

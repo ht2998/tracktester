@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 10;
+export const BUILD = 11;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -48,6 +48,10 @@ export const WEATHER = {
 };
 
 // Time speeds offered in the side panel (game seconds per real second)
+// WARM HAZE, shared with every surface's distance haze (see rendering.js): the sun's direction, and the warm glow
+// the haze takes on looking towards it (gold, thicker and warmer the lower the sun); plain objects so every
+// material shares the one copy
+export const HAZE = { sun: { x: 0, y: 1, z: 0 }, warm: { x: 0, y: 0, z: 0 }, thick: 0 };
 export const TIME_SPEEDS = [1, 10, 30, 60, 120, 300, 600];
 export const DEFAULT_SPEED = 60;
 
@@ -628,6 +632,16 @@ export class SkySystem {
     this.dome.material.uniforms.uSunCol.value.copy(this.sun.color).multiplyScalar(smooth(-0.05, 0.1, el) * (1 - 0.8 * cloud));
     if (camera) { camera.getWorldPosition(this.dome.position); this.dome.scale.setScalar(camera.far * 0.9); }
     else { this.dome.position.set(centre.x, centre.y ?? 0, centre.z); this.dome.scale.setScalar(900); }
+    // (warm haze: low sun, clear sky: the horizon itself goes a little golden, and looking towards the sun it glows)
+    { const low = 1 - smooth(0.04, 0.5, el), clearK = (1 - cloud) * (1 - this.gloom), up = smooth(-0.06, 0.06, el);
+      this._c.copy(this.sun.color); this.horizon.lerp(this._c.multiplyScalar(0.9), 0.22 * low * clearK * up);
+      const k = (0.18 + 0.62 * low) * clearK * up;
+      HAZE.sun.x = this.sunDir.x; HAZE.sun.y = this.sunDir.y; HAZE.sun.z = this.sunDir.z;
+      HAZE.warm.x = this.sun.color.r * k; HAZE.warm.y = this.sun.color.g * k * 0.82; HAZE.warm.z = this.sun.color.b * k * 0.5;
+      HAZE.thick = low * up * (0.4 + 0.6 * clearK);
+      // (thicker with a low sun, but never so thick you can't see: at most the haze closes in by a third)
+      const f = this.scene.fog, base = f?.userData?.base;
+      if (base) { f.near = base.near * (1 - 0.3 * HAZE.thick); f.far = base.far * (1 - 0.33 * HAZE.thick); } }
     if (this.scene.fog) this.scene.fog.color.copy(this.horizon);
 
     // --- Reflections: the paint and metal reflect a bright studio, which
