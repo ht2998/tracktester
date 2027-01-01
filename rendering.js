@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 373;
+const BUILD = 374;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -5268,6 +5268,17 @@ const ultraFx = GFX_ULTRA ? (() => {
 // PICTURE RESOLUTION: a tiny picker by the fps counter (4K, 1080p, 720p, 440p, or Auto: the quality's own); the
 // game drawn at about that many lines, whatever the window's size, and stretched to fill it
 const RES_KEY = 'tracktester-res', RES_OPTS = [['auto', 'Auto'], [2160, '4K'], [1080, '1080p'], [720, '720p'], [440, '440p']];
+// THE LOADING SCREEN'S PICTURE: a shot of your drive, taken 25 s in and every 5 minutes after, kept for the next
+// load's screen (small: 640 across). Never of anything hidden: only your car, on the track, not in the sandbox
+let shotNext = 25;
+function loadShot() {
+  if (perf.wallT === undefined) perf.wallT = 0;
+  perf.wallT += fixedDt || 0.016; if (perf.wallT < shotNext) return;
+  shotNext = perf.wallT + 300;
+  if (heavyMode || sandbox || gamePaused || document.hidden || garage?.isOpen) return;
+  try { const src = renderer.domElement, w = 640, h = Math.round(640 * src.height / src.width), c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h); localStorage.setItem('tracktester-loadshot', c.toDataURL('image/jpeg', 0.62)); } catch (e) { /* storage full or blocked: no picture next time */ }
+}
 const dynRes = { scale: 1, n: 0, wall: 0, busy: 0, last: 0, drawn: 0 };   // (see RESOLUTION THAT GIVES WAY)
 let resPick = (() => { try { return localStorage.getItem(RES_KEY) || 'auto'; } catch (e) { return 'auto'; } })();
 function applyRes() {
@@ -7296,6 +7307,8 @@ renderer.setAnimationLoop(() => {
   // (THE LOADING SCREEN: lifted once a few frames are drawn and the car's body has arrived, or after 15 s at most)
   { const L = (window.__ld ??= { n: 0, t: performance.now(), el: document.getElementById('loading') }); if (L.el) { L.n++;
       const body = carModel.car.userData.bodyLoading, ready = !body || carModel.car.userData.bodyShown2 || carModel.car.userData.bodyShown;
+      window.__ldStage?.(Math.min(0.99, 0.8 + 0.02 * L.n - (ready ? 0 : 0.08)), ready ? 'Getting ready…' : 'Loading the car…');
+      if ((L.n > 8 && ready) || performance.now() - L.t > 15000) window.__ldStage?.(1);
       if ((L.n > 8 && ready) || performance.now() - L.t > 15000) { const el = L.el; L.el = null; el.style.opacity = '0'; setTimeout(() => el.remove(), 600); } } }
   fixedDt = dt;
   // paused (a menu open on a phone): nothing moves; the last picture stays
@@ -7741,7 +7754,7 @@ renderer.setAnimationLoop(() => {
   // other frame when the game was struggling)
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   carBatch.update(sandbox?.open && sandbox.noBatch ? null : carModel.car);   // (THE CAR IN FEWER PIECES: see carbatch.js)
-  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; dynRes.busy += e - perf.t0; dynRes.drawn++; }
+  { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; loadShot(); dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
   godRays.render(sky.rays);
   renderSightInset();

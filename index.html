@@ -158,12 +158,25 @@
   </script>
 </head>
 <body>
-  <div id="loading" style="position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0e1013;color:#e8e4da;font:600 15px system-ui,sans-serif;transition:opacity .5s">
-    <div style="font-size:26px;letter-spacing:.06em;margin-bottom:18px">TRACK TESTER</div>
-    <div style="width:220px;height:4px;background:#2a2d33;border-radius:2px;overflow:hidden"><div id="loadbar" style="width:30%;height:100%;background:#e5b53d;border-radius:2px;animation:ldmove 1.1s ease-in-out infinite alternate"></div></div>
-    <div id="loadtext" style="margin-top:12px;font-weight:400;font-size:12px;opacity:.7">Loading the car and the track…</div>
-    <style>@keyframes ldmove{from{transform:translateX(-30%)}to{transform:translateX(260%)}}</style>
+  <div id="loading" style="position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0e1013 center/cover no-repeat;color:#e8e4da;font:600 15px system-ui,sans-serif;transition:opacity .5s">
+    <div id="loadshade" style="position:absolute;inset:0;background:linear-gradient(rgba(14,16,19,.55),rgba(14,16,19,.85))"></div>
+    <div style="position:relative;font-size:26px;letter-spacing:.06em;margin-bottom:18px;text-shadow:0 2px 8px #000">TRACK TESTER</div>
+    <div style="position:relative;width:240px;height:6px;background:#2a2d33;border-radius:3px;overflow:hidden"><div id="loadbar" style="width:0%;height:100%;background:#e5b53d;border-radius:3px;transition:width .25s ease-out"></div></div>
+    <div style="position:relative;margin-top:10px;display:flex;gap:10px;align-items:baseline"><span id="loadpct" style="font-size:14px">0%</span><span id="loadtext" style="font-weight:400;font-size:12px;opacity:.75">Loading the car and the track…</span></div>
   </div>
+  <script>
+    // THE LOADING BAR: fills as the game's files arrive (counted against how many came last time), then as the track
+    // is built and the first pictures drawn (the game calls __ldStage); never goes back. Behind it, a picture from
+    // your last drive
+    (function () {
+      var bar = document.getElementById('loadbar'), pct = document.getElementById('loadpct'), shown = 0, stage = 0, files = 0, want = 120;
+      try { want = +localStorage.getItem('tracktester-loadfiles') || 120; } catch (e) {}
+      try { var shot = localStorage.getItem('tracktester-loadshot'); if (shot) document.getElementById('loading').style.backgroundImage = 'url(' + shot + ')'; } catch (e) {}
+      function draw() { var p = Math.max(stage, Math.min(0.7, 0.7 * files / want)); if (p > shown) { shown = p; bar.style.width = (p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(p * 100) + '%'; } }
+      try { new PerformanceObserver(function (l) { files += l.getEntries().length; draw(); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+      window.__ldStage = function (p, text) { stage = Math.max(stage, p); draw(); if (text) document.getElementById('loadtext').textContent = text; if (p >= 1) try { localStorage.setItem('tracktester-loadfiles', String(Math.max(40, files))); } catch (e) {} };
+    })();
+  </script>
   <div id="game"></div>
   <div id="info">
     <b>Track Tester</b><br>
