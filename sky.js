@@ -28,7 +28,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 11;
+export const BUILD = 12;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (a, b, x) => {
@@ -342,7 +342,7 @@ export class SkySystem {
     // over a flatter base. Sizes range from small wisps to big piled-up
     // clumps, scattered with gaps of sky between. All the puffs are drawn
     // in one go ---
-    const clusterCount = isMobile ? 34 : 58;
+    const clusterCount = isMobile ? 22 : 34;   // (back to the amount before: the extra ones made it busy and unreal)
     this.clouds = [];
     const puffs = [];
     for (let i = 0; i < clusterCount; i++) {
@@ -672,7 +672,7 @@ export class SkySystem {
     this.cloudMat.uniforms.shadow.value.copy(cloudLight).multiplyScalar(grey * (0.55 + 0.15 * day)).lerp(this.skyColour, 0.25).convertLinearToSRGB();
     this.drift.x += this.wind.x * dt;
     this.drift.y += this.wind.y * dt;
-    const shown = 0.55 + 0.45 * cloud;      // share of clouds out (plenty even on clear days)
+    const shown = 0.4 + 0.6 * cloud;        // share of clouds out (plenty even on clear days)
     const cen = this.puffCentre.array, alp = this.puffAlpha.array;
     for (const c of this.clouds) {
       c.x += this.wind.x * dt;
@@ -698,7 +698,7 @@ export class SkySystem {
     this.sheetTex.offset.set((centre.x - this.drift.x) / 500, -(centre.z - this.drift.y) / 500);
     // (the high wisps: drifting slower than the low clouds, tinted by the light, gone under a grey sky and at night)
     this.wisps.position.set(centre.x, 520, centre.z);
-    this.wisps.material.opacity = 0.75 * (1 - smooth(0.3, 0.7, cloud)) * smooth(-0.15, 0.1, el);
+    this.wisps.material.opacity = 0;   // (the high wisps taken out: they didn't look real)
     this.wisps.visible = this.wisps.material.opacity > 0.01;
     this.wisps.material.color.copy(cloudLight);
     this.wispTex.offset.set((centre.x - this.drift.x * 0.6) / 1200, -(centre.z - this.drift.y * 0.6) / 1200);
