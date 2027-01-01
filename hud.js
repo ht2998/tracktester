@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 29;
+export const BUILD = 31;
 
 const COLORS = {
   face: '#15181c',
@@ -245,7 +245,7 @@ const STYLE = `
 #sidepanel.open { --sp-shift: 0px; }
 @media (prefers-reduced-motion: reduce) { #sidepanel { transition: none; } }
 
-#sidepanel .sp-handle {
+#sidepanel .sp-handle, #assist-page .sp-handle {
   width: 26px;
   height: 64px;
   padding: 0;
@@ -257,9 +257,9 @@ const STYLE = `
   display: grid;
   place-items: center;
 }
-#sidepanel .sp-handle svg { transition: transform 220ms ease; }
+#sidepanel .sp-handle svg, #assist-page .sp-handle svg { transition: transform 220ms ease; }
 #sidepanel.open .sp-handle .sp-arrow { transform: rotate(180deg); }
-#sidepanel .sp-handle .sp-gear { display: none; }
+#sidepanel .sp-handle .sp-gear, #assist-page .sp-handle .sp-gear { display: none; }
 /* Phones and tablets: a bigger tab with a settings cog and a label, so
    it's easy to spot and to hit with a thumb */
 #sidepanel.compact { --sp-shift: calc(100% - 34px); }
@@ -281,7 +281,7 @@ const STYLE = `
 }
 #sidepanel.hint:not(.open) .sp-handle { animation: sp-hint 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { #sidepanel.hint:not(.open) .sp-handle { animation: none; } }
-#sidepanel .sp-panel {
+#sidepanel .sp-panel, #assist-page .sp-panel {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -291,14 +291,14 @@ const STYLE = `
   max-height: 86vh;
   overflow-y: auto;
 }
-#sidepanel .sp-heading {
+#sidepanel .sp-heading, #assist-page .sp-heading {
   margin: 4px 2px 2px;
   color: ${COLORS.inkSoft};
   font-size: 15px;
   font-weight: 600;
 }
-#sidepanel .sp-heading:not(:first-child) { margin-top: 12px; }
-#sidepanel .gb-option {
+#sidepanel .sp-heading:not(:first-child), #assist-page .sp-heading:not(:first-child) { margin-top: 12px; }
+#sidepanel .gb-option, #assist-page .gb-option {
   display: grid;
   grid-template-columns: 6px 1fr;
   column-gap: 10px;
@@ -313,7 +313,7 @@ const STYLE = `
   cursor: pointer;
   font-family: ${FONT};
 }
-#sidepanel .gb-option::before {
+#sidepanel .gb-option::before, #assist-page .gb-option::before {
   content: '';
   grid-row: span 2;
   width: 6px;
@@ -321,14 +321,14 @@ const STYLE = `
   border-radius: 3px;
   background: #2c3139;
 }
-#sidepanel .gb-option.active { border-color: ${COLORS.needle}; }
-#sidepanel .gb-option.active::before { background: ${COLORS.needle}; }
-#sidepanel .gb-name { font-size: 18px; font-weight: 600; line-height: 1.1; }
-#sidepanel .gb-note { font-size: 14px; font-weight: 500; color: ${COLORS.inkSoft}; }
-#sidepanel .gb-option:hover { background: rgba(242, 239, 230, 0.05); }
+#sidepanel .gb-option.active, #assist-page .gb-option.active { border-color: ${COLORS.needle}; }
+#sidepanel .gb-option.active::before, #assist-page .gb-option.active::before { background: ${COLORS.needle}; }
+#sidepanel .gb-name, #assist-page .gb-name { font-size: 18px; font-weight: 600; line-height: 1.1; }
+#sidepanel .gb-note, #assist-page .gb-note { font-size: 14px; font-weight: 500; color: ${COLORS.inkSoft}; }
+#sidepanel .gb-option:hover, #assist-page .gb-option:hover { background: rgba(242, 239, 230, 0.05); }
 
 /* Level sliders for the driver aids: 0 = off, 5 = strongest */
-#sidepanel .tyre-box {
+#sidepanel .tyre-box, #assist-page .tyre-box {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -337,7 +337,7 @@ const STYLE = `
   border: 1px solid #2c3139;
   border-radius: 8px;
 }
-#sidepanel select {
+#sidepanel select, #assist-page select {
   width: 100%;
   padding: 7px 8px;
   border: 1px solid #3a404a;
@@ -347,8 +347,8 @@ const STYLE = `
   font: 600 16px ${FONT};
   cursor: pointer;
 }
-#sidepanel select:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 2px; }
-#sidepanel .tyre-fresh {
+#sidepanel select:focus-visible, #assist-page select:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 2px; }
+#sidepanel .tyre-fresh, #assist-page .tyre-fresh {
   align-self: flex-start;
   padding: 5px 10px;
   border: 1px solid #3a404a;
@@ -358,8 +358,8 @@ const STYLE = `
   font: 600 14px ${FONT};
   cursor: pointer;
 }
-#sidepanel .tyre-fresh:hover { background: rgba(242, 239, 230, 0.05); }
-#sidepanel .assist {
+#sidepanel .tyre-fresh:hover, #assist-page .tyre-fresh:hover { background: rgba(242, 239, 230, 0.05); }
+#sidepanel .assist, #assist-page .assist {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: baseline;
@@ -371,24 +371,24 @@ const STYLE = `
   color: ${COLORS.ink};
   font-family: ${FONT};
 }
-#sidepanel .assist .gb-note { grid-column: 1 / -1; }
-#sidepanel .assist-level { font-size: 16px; font-weight: 600; color: ${COLORS.needle}; }
-#sidepanel .assist-level.off { color: ${COLORS.inkSoft}; }
-#sidepanel .assist input[type=range] {
+#sidepanel .assist .gb-note, #assist-page .assist .gb-note { grid-column: 1 / -1; }
+#sidepanel .assist-level, #assist-page .assist-level { font-size: 16px; font-weight: 600; color: ${COLORS.needle}; }
+#sidepanel .assist-level.off, #assist-page .assist-level.off { color: ${COLORS.inkSoft}; }
+#sidepanel .assist input[type=range], #assist-page .assist input[type=range] {
   grid-column: 1 / -1;
   width: 100%;
   margin: 2px 0 0;
   accent-color: ${COLORS.needle};
   cursor: pointer;
 }
-#sidepanel .assist .scale {
+#sidepanel .assist .scale, #assist-page .assist .scale {
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   font-size: 12px;
   color: ${COLORS.inkSoft};
 }
-#sidepanel input[type=range]:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 3px; }
+#sidepanel input[type=range]:focus-visible, #assist-page input[type=range]:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 3px; }
 
 /* Time and weather */
 #fps { position: fixed; top: calc(9px + env(safe-area-inset-top)); padding: 1px 5px; border-radius: 5px; background: rgba(14, 16, 19, 0.45);
@@ -407,15 +407,15 @@ const STYLE = `
   pointer-events: none;
   white-space: nowrap;
 }
-#sidepanel .tw-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#sidepanel .tw-clock { font-size: 24px; font-weight: 600; color: ${COLORS.ink}; font-variant-numeric: tabular-nums; }
-#sidepanel .tw-lock[aria-pressed="true"] { border-color: ${COLORS.needle}; color: ${COLORS.needle}; }
-#sidepanel .tw-row { display: flex; justify-content: space-between; align-items: baseline; color: ${COLORS.ink}; font-size: 15px; font-weight: 600; margin-top: 4px; }
-#sidepanel .tw-value { color: ${COLORS.needle}; font-size: 15px; font-weight: 600; }
-#sidepanel .tyre-box input[type=range] { width: 100%; margin: 0; accent-color: ${COLORS.needle}; cursor: pointer; }
-#sidepanel .tw-check { display: flex; align-items: center; gap: 8px; color: ${COLORS.ink}; font-size: 15px; font-weight: 600; cursor: pointer; }
-#sidepanel .tw-check input { width: 18px; height: 18px; accent-color: ${COLORS.needle}; margin: 0; }
-#sidepanel button:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 2px; }
+#sidepanel .tw-top, #assist-page .tw-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#sidepanel .tw-clock, #assist-page .tw-clock { font-size: 24px; font-weight: 600; color: ${COLORS.ink}; font-variant-numeric: tabular-nums; }
+#sidepanel .tw-lock[aria-pressed="true"], #assist-page .tw-lock[aria-pressed="true"] { border-color: ${COLORS.needle}; color: ${COLORS.needle}; }
+#sidepanel .tw-row, #assist-page .tw-row { display: flex; justify-content: space-between; align-items: baseline; color: ${COLORS.ink}; font-size: 15px; font-weight: 600; margin-top: 4px; }
+#sidepanel .tw-value, #assist-page .tw-value { color: ${COLORS.needle}; font-size: 15px; font-weight: 600; }
+#sidepanel .tyre-box input[type=range], #assist-page .tyre-box input[type=range] { width: 100%; margin: 0; accent-color: ${COLORS.needle}; cursor: pointer; }
+#sidepanel .tw-check, #assist-page .tw-check { display: flex; align-items: center; gap: 8px; color: ${COLORS.ink}; font-size: 15px; font-weight: 600; cursor: pointer; }
+#sidepanel .tw-check input, #assist-page .tw-check input { width: 18px; height: 18px; accent-color: ${COLORS.needle}; margin: 0; }
+#sidepanel button:focus-visible, #assist-page button:focus-visible { outline: 2px solid ${COLORS.needle}; outline-offset: 2px; }
 `;
 
 const ASSISTS = [
@@ -423,6 +423,7 @@ const ASSISTS = [
   { id: 'tcs', name: 'TCS', note: 'Higher: less wheelspin and sliding. 0: raw power' },
   { id: 'asm', name: 'Stability', note: 'Higher: catches the rear stepping out sooner. 0: all yours' },
   { id: 'shift', name: 'Downshift guard', note: 'On: a change down that would over-rev waits until it can. 0: off' },
+  { id: 'steer', name: 'Steering help', note: 'Higher: the wheels turn only as far as the front tyres grip best, so a key press doesn\'t scrub them. 0: raw input' },
 ];
 
 const GEARBOXES = [
@@ -1067,7 +1068,23 @@ export class Hud {
     newsBtn.textContent = "What's new";
     newsBtn.addEventListener('click', () => { newsBtn.blur(); onWhatsNew?.(); });
 
-    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, ...assistButtons, damageBox, perfBtnBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
+    // THE ASSISTS PAGE: the sliders on a page of their own (like the garage), opened from one button here
+    const assistPage = document.createElement('div');
+    assistPage.id = 'assist-page';
+    assistPage.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(8,10,13,0.72)';
+    const assistCard = document.createElement('div');
+    assistCard.style.cssText = `width:min(440px,92vw);max-height:86vh;overflow:auto;padding:18px 20px;border-radius:16px;background:#1a1d22;border:1px solid rgba(255,255,255,0.12);color:${COLORS.ink};font:600 15px system-ui,sans-serif`;
+    const assistTop = document.createElement('div'); assistTop.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px';
+    assistTop.innerHTML = '<div style="font-size:20px">Assists</div><button type="button" class="gb-option" style="padding:6px 14px">Done</button>';
+    const closeAssists = () => { assistPage.style.display = 'none'; };
+    assistTop.querySelector('button').addEventListener('click', closeAssists);
+    assistPage.addEventListener('pointerdown', (e) => { if (e.target === assistPage) closeAssists(); e.stopPropagation(); });
+    assistCard.append(assistTop, ...assistButtons);
+    assistPage.appendChild(assistCard); document.body.appendChild(assistPage);
+    const assistOpen = document.createElement('div'); assistOpen.className = 'tyre-box';
+    assistOpen.innerHTML = '<button class="gb-option" type="button" style="width:100%">Assists…</button><span class="gb-note">ABS, traction, stability, downshift guard, steering help</span>';
+    assistOpen.querySelector('button').addEventListener('click', (e) => { e.currentTarget.blur(); assistPage.style.display = 'grid'; });
+    panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, assistOpen, damageBox, perfBtnBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
     this.side.append(handle, panel);
     document.body.appendChild(this.side);
 

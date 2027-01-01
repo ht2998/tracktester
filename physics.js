@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 43;
+export const BUILD = 44;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -264,7 +264,7 @@ export class CarPhysics {
     // Driver aids, switchable from the side panel. Both on by default.
     this.tyreCompound = 'SM';   // Sports Medium by default; survives a reset
     // Levels 0-5: 0 = off, 5 = strongest. Both start at 5.
-    this.assists = { abs: 5, tcs: 5, asm: 5, shift: 5 };   // (asm: stability control, catching a slide; shift: downshift protection)
+    this.assists = { abs: 5, tcs: 5, asm: 5, shift: 5, steer: 5 };   // (asm: stability control, catching a slide; shift: downshift protection)
     // How grippy the ground is at a point: 1 = normal tarmac. The game sets
     // this so that tyres rolling over oil (or later gravel, wet patches...)
     // lose grip.
@@ -1373,7 +1373,19 @@ export class CarPhysics {
     // (a bent front rim wobbles the steering once a turn)
     const W4a = this.w4?.angle;
     const wobble = W4a ? 0.012 * ((this.tyres[0].rimDent || 0) * Math.sin(W4a[0]) + (this.tyres[1].rimDent || 0) * Math.sin(W4a[1])) : 0;
-    const target = c.steer * steerLimit + pull + wobble + (frontRims ? (Math.random() - 0.5) * 0.02 * frontRims : 0);
+    // STEERING HELP (assist 'steer', on by default): a key press is all or nothing, full lock, which at speed turns
+    // the front tyres far past the angle they grip best at: they scrub and the car ploughs on (the "understeer"). With
+    // this on, the wheels are turned only as far as the front tyres' best grip (a little past it at higher levels'
+    // lower settings), as a good driver feeds the wheel. 0: the raw input
+    let ask = c.steer * steerLimit;
+    { const sl = this.assistLevel('steer');
+      if (sl > 0 && this.vx > 6 && !countersteering && c.steer !== 0) {
+        const shape = TYRE_SHAPE[TYRES[this.tyreCompound].kind] || TYRE_SHAPE.road;
+        const flow = Math.atan2(this.vy + this.yawRate * s.cgToFront, Math.max(1, this.vx));   // (where the front axle is actually going)
+        const best = flow + Math.sign(c.steer) * shape.alpha * (1.05 + 0.08 * (5 - sl));
+        if (Math.sign(best) === Math.sign(c.steer) && Math.abs(ask) > Math.abs(best)) ask = best;
+      } }
+    const target = ask + pull + wobble + (frontRims ? (Math.random() - 0.5) * 0.02 * frontRims : 0);
     const turningIn = !countersteering && Math.abs(target) > Math.abs(this.steer)
       && Math.sign(target) === Math.sign(this.steer || target);
     const rate = (turningIn ? s.steerSpeed / Math.pow(speedFactor, 1.5) : s.steerSpeed) * (1 - 0.35 * frontRims);

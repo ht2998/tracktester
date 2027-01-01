@@ -10,8 +10,8 @@
     "sky.js": 11,
     "rendering.js": 378,
     "rain.js": 5,
-    "hud.js": 29,
-    "physics.js": 43,
+    "hud.js": 31,
+    "physics.js": 44,
     "oil.js": 6,
     "sound.js": 41,
     "grass.js": 36,
@@ -26,8 +26,8 @@
     "racingline.js": 14,
     "ground.js": 3,
     "ai.js": 23,
-    "f1.js": 274,
-    "garage.js": 76,
+    "f1.js": 276,
+    "garage.js": 77,
     "pits.js": 64,
     "trackside.js": 21,
     "assets.js": 1,
@@ -41,5 +41,5 @@
     "humans.js": 72,
     "carbatch.js": 2
   },
-  "updated": "01 Jan 23:14"
+  "updated": "01 Jan 23:22"
 }
