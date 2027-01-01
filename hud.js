@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 32;
+export const BUILD = 33;
 
 const COLORS = {
   face: '#15181c',
@@ -1076,7 +1076,9 @@ export class Hud {
     assistCard.style.cssText = `width:min(440px,92vw);max-height:86vh;overflow:auto;padding:18px 20px;border-radius:16px;background:#1a1d22;border:1px solid rgba(255,255,255,0.12);color:${COLORS.ink};font:600 15px system-ui,sans-serif`;
     const assistTop = document.createElement('div'); assistTop.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px';
     assistTop.innerHTML = '<div style="font-size:20px">Assists</div><button type="button" style="font:inherit;padding:7px 18px;border-radius:9px;border:0;background:#e5b53d;color:#15171a;cursor:pointer">Done</button>';
-    const closeAssists = () => { assistPage.style.display = 'none'; };
+    // (opening it slides the side panel shut, the page alone in the middle; closing it slides the panel back out)
+    const sideEl = () => document.getElementById('sidepanel');
+    const closeAssists = () => { assistPage.style.display = 'none'; const sp = sideEl(); if (sp && !sp.classList.contains('open')) sp.querySelector('.sp-handle')?.click(); };
     assistTop.querySelector('button').addEventListener('click', closeAssists);
     assistPage.addEventListener('pointerdown', (e) => { if (e.target === assistPage) closeAssists(); e.stopPropagation(); });
     // (laid out the way GT7 does it: a preset at the top that sets them all, Custom once you change any one, then each
@@ -1118,7 +1120,7 @@ export class Hud {
     assistPage.appendChild(assistCard); document.body.appendChild(assistPage);
     const assistOpen = document.createElement('div'); assistOpen.className = 'tyre-box';
     assistOpen.innerHTML = '<button class="gb-option" type="button" style="width:100%">Assists…</button><span class="gb-note">A preset, or traction, ABS, stability, countersteering, steering help and downshift guard one by one</span>';
-    assistOpen.querySelector('button').addEventListener('click', (e) => { e.currentTarget.blur(); assistPage.style.display = 'grid'; });
+    assistOpen.querySelector('button').addEventListener('click', (e) => { e.currentTarget.blur(); assistPage.style.display = 'grid'; const sp = sideEl(); if (sp?.classList.contains('open')) sp.querySelector('.sp-handle')?.click(); });
     panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, assistOpen, damageBox, perfBtnBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
     this.side.append(handle, panel);
     document.body.appendChild(this.side);

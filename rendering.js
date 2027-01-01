@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 383;
+const BUILD = 384;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -7122,11 +7122,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && isM
     const sideOpen = !!side && side.classList.contains('open'), menuOpen = !!sheet && sheet.classList.contains('open');
     document.body.classList.toggle('ui-panel', sideOpen && isMobile);
     document.body.classList.toggle('ui-menu', menuOpen);
-    if (isMobile && (sideOpen || menuOpen)) { if (countdownT) { clearInterval(countdownT); countdownT = null; document.body.classList.remove('countdown'); } pauseGame(); }
+    // (the side panel open pauses the game on a computer too, as on a phone; the assists page counts as the panel)
+    const assistsUp = document.getElementById('assist-page')?.style.display === 'grid';
+    if (sideOpen || menuOpen || assistsUp) { if (countdownT) { clearInterval(countdownT); countdownT = null; document.body.classList.remove('countdown'); } pauseGame(); }
   };
   if (typeof MutationObserver !== 'undefined') {
     const mo = new MutationObserver(watch);
     for (const el of [document.getElementById('sidepanel'), document.querySelector('#touch .t-sheet')]) if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+    const ap = document.getElementById('assist-page'); if (ap) mo.observe(ap, { attributes: true, attributeFilter: ['style'] });
   }
   // (something picked from the phone menu: carry on and do it)
   // (picking from the phone menu does it and leaves the menu open, the game still paused: the
