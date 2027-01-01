@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 368;
+const BUILD = 369;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4058,7 +4058,7 @@ function cullPeople() {   // (never the player's own driver)
   // (and every other small fixed thing standing alone, a sign, a post, a cone: hidden once it's only a few pixels
   // across, the smaller the sooner; 600 of them were being drawn a few hundred metres off)
   if (!smallThings) { smallThings = []; const box = new THREE.Box3(), v = new THREE.Vector3(), c = new THREE.Vector3();
-    for (const o of scene.children) { if (o === carModel.car || o.isLight || o.isCamera || bigGroups.includes(o)) continue; let n = 0, other = false; o.traverse((k) => { if (k.isMesh) n++; if (k.isLight || k.isInstancedMesh || k.isSkinnedMesh) other = true; }); if (!n || other || n > 12) continue;
+    for (const o of scene.children) { if (o === carModel.car || o.isLight || o.isCamera || bigGroups.includes(o)) continue; let n = 0, other = false; o.traverse((k) => { if (k.isMesh) n++; if (k.isLight || k.isInstancedMesh || k.isSkinnedMesh || k.frustumCulled === false || (k.geometry && k.geometry.instanceCount !== undefined && k.geometry.instanceCount !== Infinity)) other = true; }); if (!n || other || n > 12) continue;   // (never what's drawn round the camera wherever it is, like the grass, the sky or the rain: those sit at the map's middle, and were being hidden once you drove 250 m from it)
       box.setFromObject(o); if (box.isEmpty()) continue; const sz = box.getSize(v).length(); if (sz > 10) continue; box.getCenter(c);
       smallThings.push({ o, cut: (sz * 150 + 100) ** 2, dx: c.x - o.position.x, dz: c.z - o.position.z }); } }
   for (const t of smallThings) {
