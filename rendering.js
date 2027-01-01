@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 371;
+const BUILD = 372;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3544,10 +3544,11 @@ function updateSmoke(dt) {
   puddleUnder = 0;
   mudUnder = 0;
   let gravelWheels = 0;
-  let grassWheels = 0;
+  let grassWheels = 0, kerbWheels = 0;
   for (const p of SMOKE_POINTS) {
     smokeWorld.copy(p.local);
     carModel.car.localToWorld(smokeWorld);
+    if (SEPANG && !physics.air && sepang.surfaceAt(smokeWorld.x, smokeWorld.z) === 'kerb') kerbWheels++;
     p.onGravel = inGravel(smokeWorld.x, smokeWorld.z);
     p.onGrass = grass.contains(smokeWorld.x, smokeWorld.z);
     if (p.onGravel) gravelWheels++;
@@ -3616,6 +3617,7 @@ function updateSmoke(dt) {
   const rubber = (a, b) => [a, b].filter((i) => !physics.tyres[i].blown).length / 2;
   engineSound.setSqueal(heavyMode ? 0 : Math.max(rearSkid * rubber(2, 3), frontSkid * rubber(0, 1)) * onTarmac * (1 - 0.75 * rain.wetness), speed);
   engineSound.setGravel(gravelWheels / 4, speed, Math.max(rearSkid, frontSkid));
+  engineSound.setKerb?.(heavyMode ? 0 : kerbWheels / 4, speed);   // (the kerb rumble: thumps once a metre, deeper rumble under them)
   engineSound.setGrass(grassWheels / 4, speed, Math.max(rearSkid, frontSkid));
   // the heavy leaves track marks, not tyre marks
   if (heavyMode) layTrackMarks(speed);

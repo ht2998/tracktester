@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 40;
+export const BUILD = 41;
 const DECODE = 'decodeAu' + 'dioData';
 
 // THE VOICED ENGINES (the V10's sound, made for each): bangs a turn, revs,
@@ -2047,6 +2047,45 @@ export class EngineSound {
 
   // Gravel, called every frame. share: how many tyres are in it (0-1),
   // speed: m/s, slide: how hard the tyres are sliding (0-1)
+  // KERB RUMBLE (the approved preview): running over the kerb's ridges, a deep thump each metre from each wheel on
+  // it (front, then the rear over the same ridge), closer together the faster, over a low rough rumble; by
+  // racing speeds one growl. share: how much of the car is on it (0-1), speed: m/s. Called every frame
+  setKerb(share, speed) {
+    const ctx = this.ctx; if (!ctx) return;
+    if (!this.kerb) {
+      const SR = ctx.sampleRate, mk = (seed) => {
+        let sd = seed; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        const n = Math.floor(0.2 * SR), b = ctx.createBuffer(1, n, SR), d = b.getChannelData(0);
+        const f1 = 34 + 5 * r(), f2 = 68 + 6 * r(), f3 = 95 + 15 * r();
+        for (let i = 0; i < n; i++) { const t = i / SR, att = Math.min(1, t / 0.009);
+          d[i] = att * (Math.sin(6.2832 * f1 * t) * Math.exp(-t / 0.11) + 0.5 * Math.sin(6.2832 * f2 * t) * Math.exp(-t / 0.04) + 0.35 * Math.sin(6.2832 * f3 * t) * Math.exp(-t / 0.02) + 0.1 * (r() * 2 - 1) * Math.exp(-t / 0.005)); }
+        return b; };
+      const bufs = [mk(11), mk(23), mk(37)];
+      const bus = ctx.createGain(); bus.gain.value = 0.55; bus.connect(this.out);
+      // (the rumble bed: noise, low-passed deep)
+      const nb = ctx.createBuffer(1, 2 * ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = nb; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 150; lp.Q.value = 0.9;
+      const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 150;
+      const bed = ctx.createGain(); bed.gain.value = 0;
+      src.connect(lp).connect(lp2).connect(bed).connect(bus); src.start();
+      this.kerb = { bufs, bus, bed, next: 0 };
+    }
+    const K = this.kerb, t = ctx.currentTime, rolling = Math.min(1, speed / 2);
+    K.bed.gain.setTargetAtTime(share * rolling * (0.5 + 0.5 * Math.min(1, speed / 30)) * 1.6, t, 0.05);
+    if (share <= 0 || speed < 1) { K.next = 0; return; }
+    const period = 1.0 / speed, lag = 3.0 / speed;
+    if (K.next < t) K.next = t + 0.01;
+    while (K.next < t + 0.12) {
+      for (const [off, a] of [[0, 1], [lag, 0.8]]) {
+        const s = ctx.createBufferSource(); s.buffer = K.bufs[Math.floor(Math.random() * 3)];
+        const g = ctx.createGain(); g.gain.value = a * share * (0.85 + 0.3 * Math.random()) * Math.min(1, 0.4 + speed / 20);
+        s.connect(g).connect(K.bus); s.start(K.next + off);
+      }
+      K.next += period * (0.97 + 0.06 * Math.random());
+    }
+  }
+
   setGravel(share, speed, slide) {
     if (!this.ctx || !this.gravelGain) return;
     const t = this.ctx.currentTime;
