@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 42;
+export const BUILD = 43;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -2049,8 +2049,10 @@ export class CarPhysics {
         + 1.2 * Math.sqrt(Math.max(loadShare, 0)) * slip                   // sliding or spinning
         + 0.04 * speed;                                                    // just rolling
       const heatUp = compound.kind === 'slick' ? 1.6 : 1;   // sticky slick rubber heats up more as it works
-      const cooling = (0.03 + 0.005 * speed) * (1 + 3 * this.trackWetness);
-      t.temp += (work * heatUp - cooling * (t.temp - AMBIENT_TEMP)) * 0.25 * h;
+      const cooling = (0.03 + 0.0036 * speed) * (1 + 3 * this.trackWetness);
+      // (the whole tyre warms and cools slowly: a lap or so of hard driving to come up to its window, not seconds,
+      // and it no longer swings 40 degrees between a straight and a corner)
+      t.temp += (work * heatUp - cooling * (t.temp - AMBIENT_TEMP)) * 0.07 * h;
       const win = TEMP_WINDOW[compound.kind] || TEMP_WINDOW.road;
       const overheat = t.temp > win.hi ? Math.min(1.8, 1 + (t.temp - win.hi) / 40) : 1;   // too hot: wears faster
 

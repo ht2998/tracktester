@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 374;
+const BUILD = 375;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -3745,7 +3745,7 @@ const HIT = {
   building: { bounce: 0.15, grip: 0.5 },
   concrete: { bounce: 0.2, grip: 0.45 },
   armco: { bounce: 0.15, grip: 0.25 },      // you slide along it
-  tyres: { bounce: 0.4, grip: 0.7 },        // springy, and grabby
+  tyres: { bounce: 0.12, grip: 0.7 },       // they soak it up (and grab)
   fence: { bounce: 0.05, grip: 0.6 },       // catches you
   tree: { bounce: 0.2, grip: 0.55 },        // a solid trunk
 };
@@ -4368,7 +4368,7 @@ function collide(now) {
     if (k.c.hit && -vn > 1.5 && now - (lastHit.get(k.c) ?? -9) > 0.25) {
       lastHit.set(k.c, now);
       // (the washing machine leaves no marks: it bounces off without denting anything)
-      const res = WASHER ? { absorb: 0.35 } : k.c.hit({ x: k.px, z: k.pz }, { x: k.nx, z: k.nz }, -vn);
+      const res = WASHER ? { absorb: 0.35 } : k.c.hit({ x: k.px, z: k.pz }, { x: k.nx, z: k.nz }, -vn, { x: carVelocity.x, z: carVelocity.z });   // (and which way the car was going: tyres shoved and thrown that way)
       if (res?.fling) flingAway(res.fling, -k.nx, -k.nz, -vn * 0.5);
       // (a barrier badly hit: race control sends a repair crew, and a safety car or a red flag)
       if (!WASHER && -vn > 18 && teleportGrace <= 0 && (k.c.kind === 'armco' || k.c.kind === 'tyres' || k.c.kind === 'fence')) raceControl?.barrierHit?.({ x: k.px, z: k.pz }, -vn, k.c.kind);

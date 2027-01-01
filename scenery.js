@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 43;
+export const BUILD = 45;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -592,7 +592,7 @@ const gauss = (d, sigma) => Math.exp(-(d * d) / (2 * sigma * sigma));
 // smooth curve exactly where (and as wide as) the car struck, deepest at
 // the bottom rail (the height a car hits). Posts lean over only as far as
 // the rail is pushed at that post.
-function buildArmco(scene, runs) {
+function buildArmco(scene, runs, { back = 0 } = {}) {   // (back: which side, across the runs, is away from the track: the posts stand there, behind the rails)
   const SP = 0.25, POST_EVERY = 8;                     // posts every 2 m
   // (three rails stacked, as the circuits run it: painted white)
   const RAILS = [{ y: 0.5, give: 1 }, { y: 0.8, give: 0.75 }, { y: 1.1, give: 0.5 }];
@@ -683,7 +683,7 @@ function buildArmco(scene, runs) {
       const lean = Math.min(0.9, Math.abs(d) * 1.1) * Math.sign(d);
       tilt.setFromAxisAngle(axis, -lean);
       turn.setFromAxisAngle(UP, r.angle).premultiply(tilt);
-      const px = r.ax + r.u.x * r.s[p.i] + r.a.x * d * 0.5, pz = r.az + r.u.z * r.s[p.i] + r.a.z * d * 0.5;
+      const px = r.ax + r.u.x * r.s[p.i] + r.a.x * (d * 0.5 + back * 0.1), pz = r.az + r.u.z * r.s[p.i] + r.a.z * (d * 0.5 + back * 0.1);   // (behind the rails, bolted to their backs)
       postMesh.setMatrixAt(p.k, m4.compose(pos.set(px, groundAt(px, pz) + 0.6 - Math.abs(d) * 0.05, pz), turn, scl.set(1, 1, 1)));
     }
     // Hit boxes: a 1 m piece every 4 stations, where the bottom rail now is
@@ -872,10 +872,12 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     const mid = (near + far) / 2;
     c.collider.ob = { x: c.x + a.x * mid, z: c.z + a.z * mid, ux: Math.sin(c.angle), uz: Math.cos(c.angle), hl: R, hw: (far - near) / 2 };
   };
-  for (const c of columns) { c.collider = addCollider(0, 0, 0, 0, 'tyres', { hit: (pt, n, v) => squashAt(pt, n, v), repair: (pt, k) => restackAt(pt, k), part: columns }); colBox(c); }
-  const squashAt = (point, normal, speed) => {
+  for (const c of columns) { c.collider = addCollider(0, 0, 0, 0, 'tyres', { hit: (pt, n, v, vel) => squashAt(pt, n, v, vel), repair: (pt, k) => restackAt(pt, k), part: columns }); colBox(c); }
+  const squashAt = (point, normal, speed, vel = null) => {
     if (speed < 1.5) return null;
     const hit = [];
+    // (the way the car was going, flat: the tyres are shoved and thrown that way, not just straight back)
+    const vl = vel ? Math.hypot(vel.x, vel.z) : 0, dx = vl > 0.5 ? vel.x / vl : -normal.x, dz = vl > 0.5 ? vel.z / vl : -normal.z;
     for (const c of columns) {
       const d = alongDist(point, c.x, c.z, c.angle);
       if (d > 1.6) continue;
@@ -892,22 +894,23 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
         if (t.fly || t.down || t.level < HIGH - 1 - Math.floor((speed - 9) / 8)) continue;
         if (Math.random() > 0.35 + 0.04 * (speed - 9)) continue;
         const k = speed * (0.25 + 0.35 * Math.random()) * fall, up = 2 + Math.random() * 3 + speed * 0.08;
-        const sx = normal.x * -away, sz = normal.z * -away;   // (out of the wall, back the way the car came)
-        t.fly = { x: t.x, y: (t.gy ??= groundAt(t.x, t.z)) + t.y, z: t.z, vx: -sx * k * 0.5 + (Math.random() - 0.5) * 3, vy: up, vz: -sz * k * 0.5 + (Math.random() - 0.5) * 3,
+        t.fly = { x: t.x, y: (t.gy ??= groundAt(t.x, t.z)) + t.y, z: t.z, vx: dx * k * 0.6 + (Math.random() - 0.5) * 3, vy: up, vz: dz * k * 0.6 + (Math.random() - 0.5) * 3,
           rx: Math.random() * 6, rz: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wz: (Math.random() - 0.5) * 14 };
         flying.add(t);
       }
       if (flying.size && !flyLoop) { flyLast = performance.now(); flyLoop = requestAnimationFrame(flyStep); }
       for (const t of c.tyres) {
         const loose = 0.5 + t.level * 0.35;                          // higher tyres get knocked about more
-        t.jx += (Math.random() - 0.5) * 0.1 * amount * loose;
-        t.jz += (Math.random() - 0.5) * 0.1 * amount * loose;
+        const shove = Math.min(0.6, 0.012 * speed * fall) * loose;   // (carried along the way the car was going)
+        t.jx += dx * shove + (Math.random() - 0.5) * 0.1 * amount * loose;
+        t.jz += dz * shove + (Math.random() - 0.5) * 0.1 * amount * loose;
+        t.jx = Math.max(-0.9, Math.min(0.9, t.jx)); t.jz = Math.max(-0.9, Math.min(0.9, t.jz));
         t.tilt = Math.min(0.5, t.tilt + Math.random() * 0.3 * amount * loose);
       }
       colBox(c);
     }
     redrawTyres(hit);
-    return { absorb: 0.7 };
+    return { absorb: 0.88 };   // (they soak up most of it: far less bounce back)
   };
   // (the flung tyres' flight: gravity, bounces that soak up most of it, rolling and sliding to a stop on their side)
   const flying = new Set(); let flyLoop = 0, flyLast = 0; const fq = new THREE.Quaternion(), fe = new THREE.Euler();
