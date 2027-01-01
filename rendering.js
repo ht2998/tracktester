@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 372;
+const BUILD = 373;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -4496,11 +4496,12 @@ const hud = new Hud({
   timeSpeeds: TIME_SPEEDS,
   onWhatsNew: () => updateScreen.openAll(),
   onSky: {
-    time: (h) => sky.setTime(h),
-    speed: (x) => sky.setSpeed(x),
-    lock: (on) => sky.setLocked(on),
-    weather: (w) => sky.setWeather(w),
-    changing: (on) => sky.setChanging(on),
+    // (paused, a phone's menu open: the sky and the clock redrawn at once for the change, not only on carrying on)
+    time: (h) => { sky.setTime(h); skyWhilePaused(); },
+    speed: (x) => { sky.setSpeed(x); skyWhilePaused(); },
+    lock: (on) => { sky.setLocked(on); skyWhilePaused(); },
+    weather: (w) => { sky.setWeather(w); skyWhilePaused(); },
+    changing: (on) => { sky.setChanging(on); skyWhilePaused(); },
   },
 });
 hookDials();
@@ -6943,6 +6944,11 @@ let gamePaused = false, pauseDraw = false, lastHudArgs = null;
 const CAMERA_NAMES = { chase: 'Chase', close: 'Close chase', bonnet: 'Bonnet', turret: 'Turret', cockpit: 'Cockpit', tcam: 'T-cam', showroom: 'Showroom', spectator: 'Spectator' };
 // While paused: what's changed in the menus takes effect and shows straight away (camera,
 // sound, lights, racing line, gearbox and the rest), and every press counts, not just the last
+function skyWhilePaused() {
+  if (!gamePaused) return;
+  try { sky.update(0, carSpot, camera); } catch (e) { /* drawn on carrying on */ }
+  pauseDraw = true;
+}
 function pausedMenus() {
   let changed = false;
   while (wasTapped('reset')) { repairAll(); raceControl?.allHome?.(); placeAtStart(); pits?.reset(); if (heavyMode) heavyPhys.place(physics.x, physics.z, physics.heading); pauseDraw = true; }   // (as when running: fixed and back at the start, still paused)
@@ -6956,7 +6962,7 @@ function pausedMenus() {
   while (wasTapped('popups')) { if (carModel.car.userData.f1?.popups) { popsRaised = !popsRaised; changed = true; workSwitch('pop'); } }
   while (wasTapped('racingLine')) { if (racing) { racingLineOn = !racingLineOn; racing.setVisible(racingLineOn); try { localStorage.setItem('tracktester-racingline', racingLineOn ? 'on' : 'off'); } catch (e) { /* storage blocked */ } changed = true; } }
   while (wasTapped('transmission')) { if (!heavyMode) { physics.setTransmission(TRANSMISSIONS[(TRANSMISSIONS.indexOf(physics.transmission) + 1) % TRANSMISSIONS.length]); changed = true; } }
-  if (lastHudArgs) hud.update({ ...lastHudArgs, transmission: physics.transmission, assists: physics.assists, gearLabel: heavyMode ? heavyPhys.gearLabel : physics.gearLabel, lights: lightsMode, lightsAuto: lightsSetting === 1 });
+  if (lastHudArgs) hud.update({ ...lastHudArgs, sky: { clock: sky.clock, hours: sky.hours, speed: sky.speed, locked: sky.locked, weather: sky.weather, changing: sky.changing, now: sky.weatherNow }, transmission: physics.transmission, assists: physics.assists, gearLabel: heavyMode ? heavyPhys.gearLabel : physics.gearLabel, lights: lightsMode, lightsAuto: lightsSetting === 1 });
   touchUI?.update({ transmission: physics.transmission, gearLabel: physics.gearLabel, muted: engineSound.muted, lights: lightsSetting, racingLine: racing ? racingLineOn : null, camera: CAMERA_NAMES[cameraMode] || cameraMode });
   if (changed) { updateCamera(0.016); pauseDraw = true; }
 }
