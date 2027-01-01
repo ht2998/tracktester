@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 375;
+const BUILD = 378;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -122,10 +122,12 @@ const isMobile = window.matchMedia('(pointer: coarse)').matches;
 // GRAPHICS DETAIL: Low, Medium or High, picked in the menus (Medium unless you've picked);
 // Low is what phones used to get, High what computers used to get, Medium between the two.
 // Changing it reloads the page (most of it is set as the track's built)
-const GFX = (() => { try { return localStorage.getItem('tracktester-gfx') || 'medium'; } catch (e) { return 'medium'; } })();
-const GFX_LOW = GFX === 'low', GFX_ULTRA = GFX === 'ultra';
+// (now just three: Low is new and lighter still, Medium is what Low was, High what Medium was; the old High and Super
+// high are gone, and anyone who'd picked them is on High)
+const GFX = (() => { let g = 'medium'; try { g = localStorage.getItem('tracktester-gfx') || 'medium'; } catch (e) { /* storage blocked */ } return g === 'high' || g === 'ultra' ? 'medium' : g; })();
+const GFX_MIN = GFX === 'min', GFX_LOW = GFX === 'low' || GFX_MIN, GFX_ULTRA = false;
 function Q(lo, hi) {
-  if (GFX === 'low') return lo; if (GFX === 'high' || GFX === 'ultra') return hi;
+  if (GFX === 'low' || GFX === 'min') return lo; if (GFX === 'high' || GFX === 'ultra') return hi;
   if (typeof lo === 'number' && typeof hi === 'number') { const m = (lo + hi) / 2; return Number.isInteger(lo) && Number.isInteger(hi) ? Math.round(m) : m; }
   return hi;
 }
@@ -145,13 +147,13 @@ function setGraphics(level) {
   box.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(box);
 }
-const GFX_NAMES = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Super high' };
+const GFX_NAMES = { min: 'Low', low: 'Medium', medium: 'High' };
 
 const QUALITY = {
-  pixelRatio: Math.min(window.devicePixelRatio, GFX_ULTRA ? 2.5 : Q(1.5, 2)),
-  shadowMapSize: GFX_ULTRA ? 4096 : Q(1024, 2048),
+  pixelRatio: Math.min(window.devicePixelRatio, GFX_MIN ? 1 : GFX_ULTRA ? 2.5 : Q(1.5, 2)),   // (Low: never sharper than the screen's own pixels)
+  shadowMapSize: GFX_MIN ? 512 : GFX_ULTRA ? 4096 : Q(1024, 2048),
   antialias: GFX === 'high' || GFX_ULTRA,
-  smokeParticles: Q(200, 400),
+  smokeParticles: GFX_MIN ? 120 : Q(200, 400),
   smokeRate: Q(18, 30),
 };
 
@@ -308,7 +310,7 @@ function liftOntoGround(objects) {
   const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), inv = new THREE.Matrix4();
   const shared = new Map();
   const count = (o) => o.traverse((c) => { if (c.isMesh && c.geometry) shared.set(c.geometry, (shared.get(c.geometry) || 0) + 1);
-    const pa = c.geometry?.attributes?.position; if (c.isMesh && !c.isInstancedMesh && pa) attrUsers.set(pa, (attrUsers.get(pa) || 0) + 1); });
+    const pa = c.geometry?.attributes?.position; if (c.isMesh && !c.isInstancedMesh && pa) { let st = attrUsers.get(pa); if (!st) attrUsers.set(pa, st = new Set()); st.add(c.geometry); } });
   // (pieces drawn from one shared set of points, as the Armco's 120 m pieces are: the points raised once, the pieces
   // left where they are. Each piece raised them again, or was lifted whole by the ground's height at the middle of the
   // map, and the rails floated off above their posts)
@@ -344,7 +346,10 @@ function liftOntoGround(objects) {
       o.computeBoundingSphere?.();
       return;
     }
-    if (o.isMesh && o.geometry?.attributes?.position && attrUsers.get(o.geometry.attributes.position) > 1) {
+    // (only points shared between DIFFERENT pieces of geometry, as the Armco's are: the same whole shape used for many
+    // things, as every brake board is, is lifted thing by thing below; lifting those points once had put every board
+    // at one height, floating or buried)
+    if (o.isMesh && o.geometry?.attributes?.position && (attrUsers.get(o.geometry.attributes.position)?.size || 0) > 1) {
       const p = o.geometry.attributes.position;
       if (!attrDone.has(p)) {
         attrDone.add(p); refresh(o); inv.copy(o.matrixWorld).invert();
@@ -5464,12 +5469,12 @@ let carPicker = null;
 }
 // GRAPHICS: Low / Medium / High, in the side panel and the phone menu (reloads to apply)
 {
-  const next = { low: 'medium', medium: 'high', high: 'ultra', ultra: 'low' };
+  const next = { min: 'low', low: 'medium', medium: 'min' };
   const panel = document.querySelector('#sidepanel .sp-panel');
   if (panel) {
     const heading = document.createElement('div'); heading.className = 'sp-heading'; heading.textContent = 'Graphics';
     const box = document.createElement('div'); box.className = 'tyre-box'; box.style.cssText = 'display:flex;gap:6px';
-    for (const lv of ['low', 'medium', 'high', 'ultra']) {
+    for (const lv of ['min', 'low', 'medium']) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = GFX_NAMES[lv];
       b.style.cssText = 'flex:1;padding:8px 0;border-radius:9px;border:1px solid rgba(255,255,255,0.16);font:inherit;font-weight:600;cursor:pointer;' + (lv === GFX ? 'background:#e5b53d;color:#15171a' : 'background:#1d2127;color:#fff');
       b.addEventListener('click', () => { if (lv !== GFX) setGraphics(lv); });
@@ -5883,7 +5888,7 @@ function updateExplosion(dt) {
       // (with its lamp down, the fog lamp below it in the bumper still lights the road: lower, dimmer)
       if (beam) beam.position.y = g.userData.up < 0.6 ? 0.32 : (carModel.car.userData.f1.lampAt?.[1] ?? 0.75);
       if (beam && lightsMode > 0) beam.intensity = beam.userData.dead || lamp?.userData.broken ? 0 : LIGHTS[lightsMode].intensity * (g.userData.up < 0.6 ? 0.3 : fl); }); }
-  if (helmetDetail) { const d = camera.position.distanceTo(helmetDetail.getWorldPosition(_hdP)); helmetDetail.material.visible = d < 2.2; }   // (the helmet's fine vents only up close: from further away they shimmered into fuzz)
+  if (helmetDetail) helmetDetail.material.visible = true;   // (YOUR helmet always in full, its fine detail and all, from any camera)
   updateWipers(dt);   // (the wipers, automatic)
   windscreenRain(dt);   // (rain on the windscreen itself, seen from anywhere)
   carRainShape();   // (the rain stops on the car, not through it)
@@ -7748,6 +7753,7 @@ renderer.setAnimationLoop(() => {
   placeGunRing();
   // the gun's blast shakes the camera
   if (shake > 0.005) camera.position.add(fxP.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
+  { const me = [driverOut?.person, sandbox?.me].filter(Boolean); for (const p of PersonFigure.all) p.isPlayer = me.includes(p); }   // (you: always in full, helmet and all)
   updateHumans(camera, PersonFigure, GFX_LOW ? 0.7 : 1); hideOldFigure(); bigSurfacesNoShadow(dt);
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
   // SHADOWS EVERY FRAME, always: the player's car and driver never lag their own shadow (they were drawn every

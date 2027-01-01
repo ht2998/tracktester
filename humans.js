@@ -18,7 +18,7 @@ const _air = new THREE.Vector3();
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 71;
+export const BUILD = 72;
 
 const DIR = new URL('./people/', import.meta.url).href;
 const DATA = {};         // the loaded files: body_m, body_f, hair_*
@@ -1128,7 +1128,8 @@ export function updateHumans(camera, Person, quality = 1) {
     _s.center.copy(_p).setY(_p.y + 0.9); _s.radius = 1.4;
     const inView = shown && _f.intersectsSphere(_s);
     let lod = !inView ? -1 : d < NEAR[0] * quality && full < FULL_MAX ? 0 : d < NEAR[1] * quality ? 1 : d < NEAR[2] * quality ? 2 : -1;
-    if (lod === 0) full++;
+    if (p.isPlayer && inView) lod = 0;   // (the player: always in full, the full helmet too, however far the camera or however many others are close)
+    else if (lod === 0) full++;
     if (lod !== B.lod) {
       B.meshes.forEach((m, i) => { m.visible = i === lod; });
       B.rig.visible = lod >= 0;
