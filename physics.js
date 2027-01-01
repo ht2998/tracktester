@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 40;
+export const BUILD = 42;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -47,10 +47,13 @@ export const CATERHAM = {
   trackHalf: 0.68,        // metres from the centre line to each wheel
 
   // --- Tyres ---
-  tyreWearBase: 1 / 300000,  // wear per metre rolled in a straight line (Sports Medium)
-  tyreWearCorner: 0.00002,   // extra wear per metre at the grip limit, scaled by the tyre's load
-  tyreWearBrake: 0.000005,   // extra wear per metre braking at the limit, scaled by the tyre's load
-  tyreWearSkid: 0.0024,      // wear per metre of tyre actually sliding over the road
+  // (TYRES THAT LAST A RACE: all about a quarter of what they were, and sliding far less (only a real slide counts,
+  // past the first 1.5 m/s): a set of Racing Hards now lasts a long race driven hard (around 150-200 km), Softs
+  // about half that; they'd been worn out in a lap or two and then bursting)
+  tyreWearBase: 1 / 1200000, // wear per metre rolled in a straight line (Sports Medium)
+  tyreWearCorner: 0.000005,  // extra wear per metre at the grip limit, scaled by the tyre's load
+  tyreWearBrake: 0.0000012,  // extra wear per metre braking at the limit, scaled by the tyre's load
+  tyreWearSkid: 0.0004,      // wear per metre of tyre actually sliding over the road (past the first 1.5 m/s)
   tyreWearFlat: 0.00003,     // extra wear per metre driving on a deflated tyre
   flatSink: 0.085,           // metres a fully deflated tyre lets that corner drop
   rimSink: 0.11,             // metres that corner drops once the tyre is gone (on the bare rim)
@@ -261,7 +264,7 @@ export class CarPhysics {
     // Driver aids, switchable from the side panel. Both on by default.
     this.tyreCompound = 'SM';   // Sports Medium by default; survives a reset
     // Levels 0-5: 0 = off, 5 = strongest. Both start at 5.
-    this.assists = { abs: 5, tcs: 5 };
+    this.assists = { abs: 5, tcs: 5, asm: 5, shift: 5 };   // (asm: stability control, catching a slide; shift: downshift protection)
     // How grippy the ground is at a point: 1 = normal tarmac. The game sets
     // this so that tyres rolling over oil (or later gravel, wet patches...)
     // lose grip.
@@ -1142,8 +1145,12 @@ export class CarPhysics {
       else this.events.push({ type: 'grind' });
       return;
     }
-    // No protection: a downshift at too high a speed over-revs the engine
     const newRpm = this.wheelRpm() * s.gears[this.gear - 2] * s.finalDrive;
+    // DOWNSHIFT PROTECTION (assist 'shift', on unless set to 0): a change down that would over-rev the engine waits,
+    // and goes in by itself the moment the revs allow, as modern gearboxes do; braking hard for a corner and
+    // clicking down through the gears no longer locks the rear wheels and spins the car
+    if (this.assistLevel('shift') > 0 && newRpm > s.redline + 100) { this.downQueued = (this.downQueued || 0) + 1; this.downQueueT = 2.5; this.events.push({ type: 'shiftHeld' }); return; }
+    // No protection: a downshift at too high a speed over-revs the engine
     this.startShift(this.gear - 1, 'down');
     if (newRpm > s.redline + 300) {
       // The sudden engine braking briefly locks the rear wheels
@@ -1731,6 +1738,12 @@ export class CarPhysics {
     // hot discs fade: the pads grip them less
     for (let i = 0; i < 4; i++) brakeTorque[i] *= this.brakeFade(i);
     // A bad downshift briefly locks the rear wheels with engine braking
+    // (a held downshift goes in once the revs allow)
+    if (this.downQueued > 0) {
+      this.downQueueT -= h;
+      if (this.downQueueT <= 0 || this.gear <= 1 || this.transmission !== 'manual') this.downQueued = 0;
+      else if (!this.shiftTimer && this.wheelRpm() * s.gears[this.gear - 2] * s.finalDrive < s.redline - 150) { this.downQueued--; this.shiftDown(); }
+    }
     if (this.overRevLock > 0) {
       this.overRevLock -= h;
       brakeTorque[2] += this.overRevSeverity * 700;
@@ -1928,6 +1941,20 @@ export class CarPhysics {
       this.vx += (ax + slopePullF + this.vy * this.yawRate) * h2;   // (gravity on a slope moves the car, but isn't felt as weight shifting)
       this.vy += (ay + slopePullL - this.vx * this.yawRate) * h2;
       this.yawRate += ((Mz + flatPull) / s.inertia - s.yawDamping * 0.15 * this.yawRate) * h2;
+      // STABILITY CONTROL (assist 'asm', levels 1-5): when the car starts turning faster than the way it's going
+      // (the rear stepping out) and is sliding past what the level allows, it's pulled back into line as a real
+      // system does by braking the outer front: the spin checked, the car slowed a touch. 0: off, all yours
+      { const L = this.assistLevel('asm'); this.asmActive = false;
+        if (L > 0 && this.vx > 6) {
+          const pathRate = ay / this.vx, beta = Math.atan2(this.vy, this.vx), allow = 0.06 + 0.035 * (5 - L);
+          const over = Math.abs(this.yawRate) - Math.abs(pathRate) - 0.05;
+          if (Math.abs(beta) > allow && over > 0) {
+            const k = Math.min(1, (Math.abs(beta) - allow) * 6) * (0.4 + 0.12 * L);
+            this.yawRate -= (this.yawRate - pathRate) * Math.min(1, 7 * k * h2);
+            this.vy *= 1 - Math.min(0.5, 1.5 * k * h2);
+            this.vx -= Math.min(this.vx, 1.2 * k * h2);
+            this.asmActive = true;
+          } } }
       axSum += ax; aySum += ay;
       W4.ax += (ax - W4.ax) * Math.min(1, 30 * h2);
       W4.ay += (ay - W4.ay) * Math.min(1, 30 * h2);
@@ -2025,12 +2052,12 @@ export class CarPhysics {
       const cooling = (0.03 + 0.005 * speed) * (1 + 3 * this.trackWetness);
       t.temp += (work * heatUp - cooling * (t.temp - AMBIENT_TEMP)) * 0.25 * h;
       const win = TEMP_WINDOW[compound.kind] || TEMP_WINDOW.road;
-      const overheat = t.temp > win.hi ? Math.min(2.5, 1 + (t.temp - win.hi) / 25) : 1;   // too hot: wears faster
+      const overheat = t.temp > win.hi ? Math.min(1.8, 1 + (t.temp - win.hi) / 40) : 1;   // too hot: wears faster
 
       let wear = (s.tyreWearBase * dist                             // straight line: all equal
         + s.tyreWearCorner * loadShare * use * use * dist * (w.front ? 1.25 : 1)   // cornering: the loaded outer (front) tyre most
         + s.tyreWearBrake * loadShare * braking * braking * dist)  // braking: the loaded fronts most
-        + s.tyreWearSkid * Math.sqrt(Math.max(loadShare, 0)) * slip * h
+        + s.tyreWearSkid * Math.sqrt(Math.max(loadShare, 0)) * Math.max(0, slip - 1.5) * h
         + s.tyreWearFlat * (1 - t.pressure) * (1 - t.pressure) * dist;   // driving on a flat chews it up
       wear += 0.004 * Math.abs(this.wheelBend[i]) * dist + 0.002 * (t.rimDent || 0) * dist;   // (bent: it scrubs along sideways)    // a bent wheel scrubs along sideways
       t.wear = Math.min(1, t.wear + wear * compound.wear * this.wearScale() * overheat);

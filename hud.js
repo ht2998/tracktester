@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 28;
+export const BUILD = 29;
 
 const COLORS = {
   face: '#15181c',
@@ -421,6 +421,8 @@ const STYLE = `
 const ASSISTS = [
   { id: 'abs', name: 'ABS', note: 'Higher: steer while braking hard. 0: wheels lock' },
   { id: 'tcs', name: 'TCS', note: 'Higher: less wheelspin and sliding. 0: raw power' },
+  { id: 'asm', name: 'Stability', note: 'Higher: catches the rear stepping out sooner. 0: all yours' },
+  { id: 'shift', name: 'Downshift guard', note: 'On: a change down that would over-rev waits until it can. 0: off' },
 ];
 
 const GEARBOXES = [
