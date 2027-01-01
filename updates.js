@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 221;
+export const BUILD = 222;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -35,6 +35,7 @@ export const UPDATES = [
       ['Out of the car when it goes up', 'If you\'re out of the car when it explodes, the screen no longer goes grey with FATAL: you\'re fine, the car just doesn\'t work any more', 'fix'],
       ['Shadows every frame', 'Shadows are drawn fresh every frame again, so your car never runs ahead of its own shadow', 'fix'],
       ['Truer trees', 'Pines and cedars are now built from separate drooping boughs with upturned tips instead of solid rings, some with a ragged low skirt, and tree trunks are no longer drawn inside out', 'new'],
+      ['Sunlight through the leaves', 'Looking towards the sun, the trees now glow warm and golden where the light comes through their leaves, most at the edges of the crowns and when the sun is low', 'new'],
       ['TTJ-90 pulling away', 'The TTJ-90 now pulls away like the test car does: the revs flare, then sink as the clutch bites, on its own numbers', 'new'],
     ],
   },
