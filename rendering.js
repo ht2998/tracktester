@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 381;
+const BUILD = 382;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -175,6 +175,15 @@ renderer.domElement.classList.add('tt-world');     // (the picture itself: the o
 // ---------------------------------------------------------------------
 // SCENE: the 3D world everything lives in
 // ---------------------------------------------------------------------
+// SHADOWS IN TWO PARTS (see bakeShadows): the sun's own shadow map holds only what stands still, redrawn now and then;
+// a small second map round your car, redrawn every frame, holds you and everything moving near you. The second
+// darkens the sun's light as the first does (its own light gives none)
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
+  `directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
+		#if ( UNROLLED_LOOP_INDEX == 0 ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
+		directLight.color *= receiveShadow ? getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ) : 1.0;
+		#endif`);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec9ef);   // sky blue
 scene.fog = new THREE.Fog(0x9ec9ef, 40, 160);   // distant things fade into the sky
@@ -264,6 +273,13 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;   // (stops speckled "shadow acne" on surfaces facing the sun)
 scene.add(sun);
 scene.add(sun.target);
+// (the second, round the car: no light of its own, only its shadows; 24 m across, fine)
+const carSun = new THREE.DirectionalLight(0xffffff, 0);
+carSun.castShadow = true;
+carSun.shadow.mapSize.set(GFX_MIN ? 512 : 1024, GFX_MIN ? 512 : 1024);
+Object.assign(carSun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 160 });
+carSun.shadow.bias = -0.0004; carSun.shadow.normalBias = 0.03;
+scene.add(carSun, carSun.target);
 
 // Time of day and weather (sky.js): moves the sun, colours the sky and
 // light, brings out the stars at night and the clouds when it's cloudy
@@ -297,6 +313,30 @@ function placeShadows() {
     .addScaledVector(lightUp, Math.round(b / texel) * texel - b);
   sun.target.position.copy(shadowCentre);
   sun.position.copy(shadowCentre).addScaledVector(dir, 100);   // the sun (or moon), far off in its direction
+  // (the car's own square: on the car, snapped to its pixels too)
+  const t2 = 24 / carSun.shadow.mapSize.x, c2 = _cs.copy(carSpot), a2 = c2.dot(lightRight), b2 = c2.dot(lightUp);
+  c2.addScaledVector(lightRight, Math.round(a2 / t2) * t2 - a2).addScaledVector(lightUp, Math.round(b2 / t2) * t2 - b2);
+  carSun.target.position.copy(c2); carSun.position.copy(c2).addScaledVector(dir, 80);
+}
+const _cs = new THREE.Vector3();
+// BAKING THE STILL WORLD'S SHADOWS: redrawn only when the square's moved a quarter of its width, the sun's moved, or
+// every 6 s (swaying trees, doors); everything that moves is left out of it (it's in the car's map instead, when near).
+// Before, every shadow on the track was redrawn every frame
+const bake = { at: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), t: 99 };
+function bakeShadows(dt) {
+  sun.shadow.autoUpdate = false;
+  bake.t += dt;
+  if (shadowCentre.distanceTo(bake.at) < SHADOW_HALF * 0.25 && sky.lightDir.dot(bake.dir) > 0.99998 && bake.t < 6) return;
+  const off = [];
+  const still = (root) => root?.traverse?.((o) => { if (o.castShadow) { off.push(o); o.castShadow = false; } });
+  still(carModel.car);
+  for (const p of PersonFigure.all) still(p.root);
+  if (bigGroups) for (const g of bigGroups) still(g);
+  for (const c of raceControl?.ai?.cars || []) still(c.model?.car);
+  sun.shadow.needsUpdate = true;
+  try { renderer.shadowMap.render([sun], scene, camera); } catch (e) { sun.shadow.autoUpdate = true; }
+  for (const o of off) o.castShadow = true;
+  bake.at.copy(shadowCentre); bake.dir.copy(sky.lightDir); bake.t = 0;
 }
 
 // ---------------------------------------------------------------------
@@ -7778,7 +7818,7 @@ renderer.setAnimationLoop(() => {
   peopleTread();   // (their footsteps pressing the grass flat)   // (everyone's body follows their joints; near ones in full, far ones simpler)
   // SHADOWS EVERY FRAME, always: the player's car and driver never lag their own shadow (they were drawn every
   // other frame when the game was struggling)
-  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.autoUpdate = true; bakeShadows(dt);   // (the still world's shadows now and then; the car's every frame)
   carBatch.update(sandbox?.open && sandbox.noBatch ? null : carModel.car);   // (THE CAR IN FEWER PIECES: see carbatch.js)
   { const t = pt(); perf.acc.js += t - perf.t0; if (ultraFx) ultraFx.render(); else renderer.render(scene, camera); const e = pt(); perf.acc.draw += e - t; perf.n++; loadShot(); dynRes.busy += e - perf.t0; dynRes.drawn++; }
   if (shake > 0.005) camera.position.sub(fxP);
