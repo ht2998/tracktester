@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 367;
+const BUILD = 368;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -815,6 +815,45 @@ const flora = (() => {
         return e > b[0] && e < b[1] && !underRoof(x, z) && !nearSolid(x, z, 10) && pastBarrier(x, z);
       },
     });
+    // HERO GROVES: where your eyes are, real trees closer together. On the outside of every real corner (where you
+    // look as you turn in) and either side of every crest (where you look coming over it); the straights keep the
+    // ordinary woods, a blur at speed
+    const heroes = [];
+    { const L = sepang.line, N = L.length, st = 12;
+      for (let i = 0; i < N; i += 6) {
+        const a = L[(i - st + N) % N], p = L[i], b = L[(i + st) % N];
+        const t1x = p.x - a.x, t1z = p.z - a.z, t2x = b.x - p.x, t2z = b.z - p.z, l1 = Math.hypot(t1x, t1z) || 1, l2 = Math.hypot(t2x, t2z) || 1;
+        const turn = Math.asin(Math.max(-1, Math.min(1, (t1x * t2z - t1z * t2x) / (l1 * l2)))) / ((l1 + l2) / 2);   // (how sharply it turns, per metre)
+        const tx = (t1x / l1 + t2x / l2) / 2, tz = (t1z / l1 + t2z / l2) / 2, tl = Math.hypot(tx, tz) || 1, lx = -tz / tl, lz = tx / tl;   // (left, across the track)
+        if (Math.abs(turn) > 0.006) { const out = turn > 0 ? -1 : 1; heroes.push([p.x + lx * out * 40, p.z + lz * out * 40]); }
+        const crest = (p.y ?? 0) - ((a.y ?? 0) + (b.y ?? 0)) / 2;
+        if (crest > 0.6) { heroes.push([p.x + lx * 38, p.z + lz * 38]); heroes.push([p.x - lx * 38, p.z - lz * 38]); }
+      }
+    }
+    const heroGrid = new Map(); for (const [x, z] of heroes) { const k = Math.floor(x / 50) * 100003 + Math.floor(z / 50); (heroGrid.get(k) || heroGrid.set(k, []).get(k)).push([x, z]); }
+    const nearHero = (x, z) => { for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const [hx, hz] of heroGrid.get((Math.floor(x / 50) + gx) * 100003 + Math.floor(z / 50) + gz) || []) if ((hx - x) ** 2 + (hz - z) ** 2 < 28 * 28) return true; return false; };
+    const hero = heroes.length ? buildFlora(scene, {
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 211, density: Q(1.2, 2.2),
+      area: { minX: minX - 90, maxX: maxX + 90, minZ: minZ - 90, maxZ: maxZ + 90 },
+      colliders,
+      canPlace: (x, z, clear, isTree) => {
+        if (!isTree || S(x, z) !== 'grass' || !nearHero(x, z)) return false;
+        const e = sepang.edgeDist(x, z);
+        return e > 14 && e < 52 && !underRoof(x, z) && !nearSolid(x, z, 4) && pastBarrier(x, z);
+      },
+    }) : null;
+    // UNDERGROWTH along the foot of the woods: shrubs, ferns and long grass, thick, so the trunks stand in
+    // scrub, not on a lawn (no trees in this one)
+    const under = buildFlora(scene, {
+      renderer, isMobile: GFX_LOW, style: SUZUKA ? 'temperate' : 'tropical', groves: false, seed: 313, density: Q(1.1, 1.8),
+      area: { minX: minX - 100, maxX: maxX + 100, minZ: minZ - 100, maxZ: maxZ + 100 },
+      colliders,
+      canPlace: (x, z, clear, isTree) => {
+        if (isTree || S(x, z) !== 'grass') return false;
+        const e = sepang.edgeDist(x, z);
+        return e > 16 && e < 64 && !underRoof(x, z) && !nearSolid(x, z, 2.5);
+      },
+    });
     wallShade(wall.placed || []);
     try { treeline(); } catch (e) { console.warn('treeline', e); }   // (scenery only: never worth not loading over)
     // THE TREELINE BEHIND: one long strip standing at the back of the woods' edge all the way round, painted with a
@@ -825,7 +864,10 @@ const flora = (() => {
       // each row a little darker, with a dark film just behind each row so no bright sky or grass shows between the
       // trunks: deep woods, going back into the haze)
       const imps = wall.impostors || []; if (!imps.length) return;
-      const ROWS = [22, 28, 34, 40];   // (metres past the edge of the world, which is 30 m past the track and its run-offs)
+      // (now two rows of tree pictures in front, and behind them THE BACKDROP: one solid painted wall of woods, see-
+      // through only along its ragged treetops and going dark to its foot, drawn once instead of the old four rows
+      // and their films layered over the same patch of screen)
+      const ROWS = [22, 28], BACK = 35;   // (metres past the edge of the world, which is 30 m past the track and its run-offs)
       // ONE BELT ALL THE WAY ROUND: how far every spot is from the track and its run-offs, on a 4 m grid over the
       // whole circuit (worked out exactly near the track, carried on outwards from there), then each row follows
       // its own distance as one continuous line, round the outside and round the infields, wherever the track
@@ -833,7 +875,7 @@ const flora = (() => {
       const L = sepang.line, Cg = 6;
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const p of L) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
-      const PAD = 31 + ROWS[ROWS.length - 1] + 40; x0 -= PAD; z0 -= PAD; x1 += PAD; z1 += PAD;
+      const PAD = 31 + BACK + 40; x0 -= PAD; z0 -= PAD; x1 += PAD; z1 += PAD;
       const GW = Math.ceil((x1 - x0) / Cg) + 1, GH = Math.ceil((z1 - z0) / Cg) + 1, D = new Float32Array(GW * GH).fill(1e6);
       // (worked out exactly only within 60 m of the centre line, found by sweeping along it: asking everywhere froze
       // the loading for many seconds)
@@ -878,10 +920,10 @@ const flora = (() => {
       // (which way is towards the track at a spot: down the distance)
       const toTrack = (x, z) => { const gx = Dat(x + 2, z) - Dat(x - 2, z), gz = Dat(x, z + 2) - Dat(x, z - 2), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l]; };
       let sd = 31; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      const cards = imps.map(() => []), film = { pos: [], uv: [], idx: [] };
+      const cards = imps.map(() => []), film = { pos: [], uv: [], nor: [], idx: [] };
       const clear = (x, z) => S(x, z) === 'grass' && !underRoof(x, z) && !nearSolid(x, z, 12);
       ROWS.forEach((back, r) => {
-        const shade = 0.92 - r * 0.13;
+        const shade = 0.9 - r * 0.15;
         for (const run of contour(31 + back)) {
           for (let k = 1; k < run.length; k++) {
             const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az); if (d < 1e-3) continue;
@@ -891,13 +933,6 @@ const flora = (() => {
               const cx = cx0 - tx * j, cz = cz0 - tz * j, face = Math.atan2(tx, tz) + (rnd() - 0.5) * 0.3;     // (each board turned to face the track)
               cards[Math.floor(rnd() * imps.length)].push([cx, cz, 0.85 + rnd() * 0.5, face, shade * (0.9 + rnd() * 0.15)]);
             }
-            if (!ok) continue;
-            // the film just behind the row: dark, solid at the foot, fading out up into the crowns
-            const [nx, nz] = toTrack(mx, mz), off = 2.5, n = film.pos.length / 3;
-            const px = ax - nx * off, pz = az - nz * off, qx = bx - nx * off, qz = bz - nz * off;
-            const ya = groundAt(px, pz, -1e9) - 1, yb = groundAt(qx, qz, -1e9) - 1, H = 10;
-            film.pos.push(px, ya, pz, qx, yb, qz, qx, yb + H, qz, px, ya + H, pz);
-            film.uv.push(0, 0, 1, 0, 1, 1, 0, 1); film.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
           }
         }
       });
@@ -908,14 +943,50 @@ const flora = (() => {
         list.forEach(([x, z, s, yaw, sh], i) => { q.setFromAxisAngle(up, yaw); m4.compose(v.set(x, groundAt(x, z, -1e9), z), q, sc.set(s, s, s)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setScalar(sh)); });
         mesh.frustumCulled = false; mesh.userData.noLift = true; scene.add(mesh);
       });
+      // THE BACKDROP, along its own line of the belt: every stretch a wall from 2 m under the ground to the treetops
+      // (their height wandering 15-21 m), its picture running on along it, facing the track
+      { let along = 0, ti = 0;
+        for (const run of contour(31 + BACK)) for (let k = 1; k < run.length; k++) {
+          const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az); if (d < 1e-3) continue;
+          const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (!clear(mx, mz)) { along += d; continue; }
+          const [nx, nz] = toTrack(mx, mz), n = film.pos.length / 3;
+          // (the picture slid up or down along the way, so the treetops rise and fall rather than run level)
+          const sA = 3 * (wallNoise(ax * 3, az * 3, 2.1) - 0.5) * 2, sB = 3 * (wallNoise(bx * 3, bz * 3, 2.1) - 0.5) * 2;
+          const ya = groundAt(ax, az, -1e9), yb = groundAt(bx, bz, -1e9);
+          film.pos.push(ax, ya - 2, az, bx, yb - 2, bz, bx, yb + 22, bz, ax, ya + 22, az);
+          const u0 = along / 32, u1 = (along + d) / 32; along += d;
+          film.uv.push(u0, (-2 - sA) / 18, u1, (-2 - sB) / 18, u1, (22 - sB) / 18, u0, (22 - sA) / 18);
+          film.nor.push(nx, 0.25, nz, nx, 0.25, nz, nx, 0.25, nz, nx, 0.25, nz);
+          film.idx.push(n, n + 1, n + 2, n, n + 2, n + 3); ti++;
+        }
+      }
       if (film.idx.length) {
-        const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const g = cv.getContext('2d');
-        const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.45, '#d8d8d8'); gr.addColorStop(1, '#fff');   // (an alpha map reads brightness: black see-through at the top, white solid at the foot)
-        g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+        // its picture, painted once: a ragged line of crowns and pine spires along the top (the only see-through
+        // part), then solid woods beneath, leaf-dappled, a few trunks, going to near black at the foot
+        const W = 1024, Hc = 576, cv = document.createElement('canvas'); cv.width = W; cv.height = Hc; const g = cv.getContext('2d');
+        let sd2 = 7; const rr = () => (sd2 = (sd2 * 16807) % 2147483647) / 2147483647;
+        const top = Hc * 0.2;
+        const grd = g.createLinearGradient(0, top, 0, Hc); grd.addColorStop(0, '#34502a'); grd.addColorStop(0.35, '#1f3319'); grd.addColorStop(0.75, '#0f1a0c'); grd.addColorStop(1, '#070b06');
+        g.fillStyle = grd; g.fillRect(0, top, W, Hc - top);
+        const crown = (x, y, r, c) => { for (const ox of [-W, 0, W]) { g.fillStyle = c; g.beginPath(); g.arc(x + ox, y, r, 0, Math.PI * 2); g.fill(); } };
+        const spire = (x, y, w, h, c) => { for (const ox of [-W, 0, W]) { g.fillStyle = c; g.beginPath(); g.moveTo(x + ox, y - h);
+          for (let t = 1; t <= 6; t++) { const yy = y - h + h * t / 6, ww = w * t / 6; g.lineTo(x + ox + ww, yy); g.lineTo(x + ox + ww * 0.55, yy - h * 0.03); }
+          for (let t = 6; t >= 1; t--) { const yy = y - h + h * t / 6, ww = w * t / 6; g.lineTo(x + ox - ww * 0.55, yy - h * 0.03); g.lineTo(x + ox - ww, yy); }
+          g.closePath(); g.fill(); } };
+        for (let i = 0; i < 90; i++) { const x = rr() * W, y = top + rr() * Hc * 0.12, r = 18 + rr() * 30, v = 0.75 + rr() * 0.35;
+          crown(x, y, r, `rgb(${46 * v | 0},${72 * v | 0},${36 * v | 0})`); crown(x - r * 0.25, y - r * 0.3, r * 0.6, `rgb(${62 * v | 0},${92 * v | 0},${44 * v | 0})`); }
+        if (SUZUKA) for (let i = 0; i < 26; i++) { const x = rr() * W, y = top + 30 + rr() * 40, v = 0.7 + rr() * 0.3; spire(x, y, 16 + rr() * 12, 90 + rr() * 60, `rgb(${34 * v | 0},${58 * v | 0},${34 * v | 0})`); }
+        for (let i = 0; i < 2600; i++) { const x = rr() * W, y = top + rr() * (Hc - top), l = 1 - (y - top) / (Hc - top), v = rr();
+          g.fillStyle = `rgba(${(70 + 40 * v) * l | 0},${(100 + 50 * v) * l | 0},${(50 + 20 * v) * l | 0},${0.25 + 0.3 * l})`; g.fillRect(x, y, 3 + rr() * 5, 2 + rr() * 4); }
+        for (let i = 0; i < 40; i++) { const x = rr() * W, w = 3 + rr() * 5; g.fillStyle = `rgba(20,16,12,${0.35 + rr() * 0.3})`; g.fillRect(x, Hc * 0.55 + rr() * 40, w, Hc); }
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(film.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(film.uv, 2)); geo.setIndex(film.idx);
-        const mat = new THREE.MeshBasicMaterial({ color: 0x101a0d, alphaMap: new THREE.CanvasTexture(cv), transparent: true, side: THREE.DoubleSide, depthWrite: false });
-        const mesh = new THREE.Mesh(geo, mat); mesh.userData.noLift = true; mesh.renderOrder = -1; scene.add(mesh);
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(film.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(film.uv, 2));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(film.nor.map((v, i) => v), 3)); geo.setIndex(film.idx); geo.normalizeNormals();
+        // (the picture's rows counted from the top: flipped so its treetops are at the wall's top)
+        tex.flipY = true; tex.repeat.set(1, 1);
+        const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xd8d8d8 });
+        const mesh = new THREE.Mesh(geo, mat); mesh.userData.noLift = true; mesh.receiveShadow = false; mesh.castShadow = false; scene.add(mesh);
       }
     }
     // saplings and bushes along the woods' edge, so the trees step down to the grass instead of
@@ -931,7 +1002,7 @@ const flora = (() => {
         return e > 8 && e < 16 && !underRoof(x, z) && !nearSolid(x, z, 2.5);
       },
     });
-    return { count: near.count + woods.count + belt.count + edge.count + wall.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); edge.setWind(x, z, t); wall.setWind(x, z, t); } };
+    return { count: near.count + woods.count + belt.count + edge.count + wall.count + (hero?.count || 0) + under.count, setWind(x, z, t) { near.setWind(x, z, t); woods.setWind(x, z, t); belt.setWind(x, z, t); edge.setWind(x, z, t); wall.setWind(x, z, t); hero?.setWind(x, z, t); under.setWind(x, z, t); } };
   }
   // on the islands (trees a few metres in from the edge, so you can drive
   // round them), and woods beyond the far edges of the ground
