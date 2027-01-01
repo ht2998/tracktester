@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 37;
+export const BUILD = 38;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -627,7 +627,7 @@ function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughne
   const bm = barkMaps(bark);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side, ...(map ? { map, alphaTest: 0.5 } : {}), ...(bm ? { map: bm.map, normalMap: bm.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) } : {}) });
   const leafy = roughness < 0.9;      // (everything but the bark)
-  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-${side}-${!!bm}-m3`;
+  mat.customProgramCacheKey = () => `sway${sway}-${flutter}-${lod}-${!!map}-${side}-${!!bm}-m4`;
   mat.onBeforeCompile = (shader) => {
     // LEAVES: real foliage greens (deep and a little olive, not bright), and lit as a crown: every leaf facing out
     // from the middle of the tree whichever way its card happens to lie, both sides alike (no black leaves among
@@ -639,8 +639,12 @@ function swayMaterial(uniforms, { sway, flutter, side = THREE.FrontSide, roughne
       ${side === THREE.DoubleSide ? 'normal = normalize(vNormal);   // (both sides of a leaf lit as the crown faces, not flipped dark)' : ''}`)
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
       #if NUM_DIR_LIGHTS > 0
-      { float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 3.0);
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.5) * directLight.color * back * 0.35; }
+      // (the warm glow: looking towards the sun through a crown, the light comes through the leaves golden, most at
+      // the crown's edges where the leaves are thinnest, and more the lower the sun)
+      { float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 4.0);
+        float rim = 0.45 + 0.55 * pow(1.0 - abs(dot(normal, geometryViewDir)), 2.0);
+        float low = 1.0 - 0.6 * clamp(dot(directLight.direction, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.25, 1.0, 0.42) * directLight.color * back * rim * low * 0.7; }
       #endif`);
     Object.assign(shader.uniforms, uniforms, { uCam: FLORA_CAM, uLodD: FLORA_LOD });
     shader.vertexShader = 'uniform vec2 uWind;\nuniform float uTime;\nuniform vec3 uCam;\nuniform float uLodD;\n' + shader.vertexShader.replace('#include <project_vertex>', `
