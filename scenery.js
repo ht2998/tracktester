@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 42;
+export const BUILD = 43;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -594,7 +594,8 @@ const gauss = (d, sigma) => Math.exp(-(d * d) / (2 * sigma * sigma));
 // the rail is pushed at that post.
 function buildArmco(scene, runs) {
   const SP = 0.25, POST_EVERY = 8;                     // posts every 2 m
-  const RAILS = [{ y: 0.55, give: 1 }, { y: 0.82, give: 0.6 }];
+  // (three rails stacked, as the circuits run it: painted white)
+  const RAILS = [{ y: 0.5, give: 1 }, { y: 0.8, give: 0.75 }, { y: 1.1, give: 0.5 }];
   // The W profile (across, up) of each rail, relative to its centre
   const PROFILE = [[0, 0.155], [0.012, 0.135], [0.03, 0.1], [0.036, 0.075], [0.028, 0.045], [0.008, 0.012], [0.004, 0], [0.008, -0.012], [0.028, -0.045], [0.036, -0.075], [0.03, -0.1], [0.012, -0.135], [0, -0.155]];
   const list = runs.map(([ax, az, bx, bz]) => makeRun(ax, az, bx, bz, SP));
@@ -628,21 +629,22 @@ function buildArmco(scene, runs) {
       for (let i = 0; i < r.n; i++) for (let j = 0; j < PROFILE.length; j++) { const v = base + i * PROFILE.length + j; uv[v * 2] = i * SP / 2; uv[v * 2 + 1] = j / (PROFILE.length - 1); } });
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   geo.setIndex(index);
-  const galv = typeof document !== 'undefined' ? new THREE.TextureLoader().load('armco.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; }) : null;
-  if (galv) galv.wrapS = galv.wrapT = THREE.RepeatWrapping;
+  const galv = typeof document !== 'undefined';   // (the photographed galvanised picture's no longer used: the rails are painted)
   // (and the zinc's own sheen: little crystals each catching the light a bit differently, broad weathered patches and
   // streaks where the rain runs down it, made here as a roughness map (no galvanised texture to be had))
   const galvR = galv ? new THREE.TextureLoader().load('galvrough.jpg') : null;
   if (galvR) galvR.wrapS = galvR.wrapT = THREE.RepeatWrapping;
-  const steel = new THREE.MeshStandardMaterial({ color: galv ? 0xe4e8ec : 0xb9c0c6, map: galv, roughness: galvR ? 1 : 0.4, roughnessMap: galvR, metalness: 0.8, side: THREE.DoubleSide });
+  // (PAINTED WHITE, as the circuits' Armco is: a slightly glossy white paint over the steel, the zinc's weathering
+  // showing through only as a little unevenness in its sheen)
+  const steel = new THREE.MeshStandardMaterial({ color: 0xeeede6, roughness: galvR ? 0.55 : 0.45, roughnessMap: galvR, metalness: 0.1, side: THREE.DoubleSide });
   const railMesh = new THREE.Mesh(geo, steel);
   railMesh.castShadow = railMesh.receiveShadow = true;
   railMesh.frustumCulled = false;
   // (each post a steel channel)
   const postGeo = (() => {
     // (a channel: its web across the run, its two flanges along it; the rails bolt through its middle, a cap on top)
-    const parts = [new THREE.BoxGeometry(0.1, 0.85, 0.012), new THREE.BoxGeometry(0.012, 0.85, 0.11).translate(0.05, 0, 0), new THREE.BoxGeometry(0.012, 0.85, 0.11).translate(-0.05, 0, 0),
-      new THREE.BoxGeometry(0.11, 0.012, 0.12).translate(0, 0.43, 0)];
+    const parts = [new THREE.BoxGeometry(0.1, 1.2, 0.012), new THREE.BoxGeometry(0.012, 1.2, 0.11).translate(0.05, 0, 0), new THREE.BoxGeometry(0.012, 1.2, 0.11).translate(-0.05, 0, 0),
+      new THREE.BoxGeometry(0.11, 0.012, 0.12).translate(0, 0.6, 0)];
     const pos = [], nor = [];
     for (const g of parts) { const n = g.index ? g.toNonIndexed() : g; const P = n.attributes?.position, N = n.attributes?.normal; if (P?.array) pos.push(...P.array); if (N?.array) nor.push(...N.array); }
     const g = new THREE.BufferGeometry();
@@ -682,7 +684,7 @@ function buildArmco(scene, runs) {
       tilt.setFromAxisAngle(axis, -lean);
       turn.setFromAxisAngle(UP, r.angle).premultiply(tilt);
       const px = r.ax + r.u.x * r.s[p.i] + r.a.x * d * 0.5, pz = r.az + r.u.z * r.s[p.i] + r.a.z * d * 0.5;
-      postMesh.setMatrixAt(p.k, m4.compose(pos.set(px, groundAt(px, pz) + 0.425 - Math.abs(d) * 0.05, pz), turn, scl.set(1, 1, 1)));
+      postMesh.setMatrixAt(p.k, m4.compose(pos.set(px, groundAt(px, pz) + 0.6 - Math.abs(d) * 0.05, pz), turn, scl.set(1, 1, 1)));
     }
     // Hit boxes: a 1 m piece every 4 stations, where the bottom rail now is
     for (const c of r.boxes) {
