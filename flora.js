@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 38;
+export const BUILD = 39;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -590,11 +590,18 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
         vec4 c0 = texture2D(map, vec2((mod(f0, ${N}.0) + vImpUv.x) / ${N}.0, vImpUv.y));
         vec4 c1 = texture2D(map, vec2((f1 + vImpUv.x) / ${N}.0, vImpUv.y));
         diffuseColor *= mix(c0, c1, t); }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-      normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // (lit as the ground round it is: from above)`);
+      normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // (lit as the ground round it is: from above)`)
+      // (the far trees glow against the sun too, like the near ones, so the woods match)
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+      { float back = pow(clamp(dot(geometryViewDir, -directLight.direction), 0.0, 1.0), 4.0);
+        float low = 1.0 - 0.6 * clamp(dot(directLight.direction, normal), 0.0, 1.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.25, 1.0, 0.42) * directLight.color * back * low * 0.5; }
+      #endif`);
   };
-  mat.customProgramCacheKey = () => 'tt-impostor-' + N;
+  mat.customProgramCacheKey = () => 'tt-impostor-g-' + N;
   // (the same, as fixed boards)
-  const matFixed = mat.clone(); matFixed.onBeforeCompile = mat.onBeforeCompile; matFixed.defines = { IMP_FIXED: '' }; matFixed.customProgramCacheKey = () => 'tt-impostor-fixed-' + N;
+  const matFixed = mat.clone(); matFixed.onBeforeCompile = mat.onBeforeCompile; matFixed.defines = { IMP_FIXED: '' }; matFixed.customProgramCacheKey = () => 'tt-impostor-fixed-g-' + N;
   const out = { geo, mat, matFixed };
   _impCache.set(model, out);
   return out;
