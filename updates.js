@@ -21,11 +21,26 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 223;
+export const BUILD = 224;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 174, date: '1 Jan 2027', title: 'Fairer racing, tyres that last, white Armco',
+    items: [
+      ['AI at the first corner', 'The computer drivers no longer pile into turn 1 side by side: from a little before each braking zone they stop trying moves, ease back onto the line and follow the car ahead, and brake firmer', 'fix'],
+      ['Tyres that last a race', 'Tyres were worn out in a few laps and then bursting, even Racing Hards: now Hards last a long race driven hard, Softs about half that, and only a real slide scrubs them', 'fix'],
+      ['Tyres warm up properly', 'Tyres now take a lap or so of hard driving to come up to temperature, instead of seconds, and no longer swing wildly between a straight and a corner', 'fix'],
+      ['Stability and downshift guard', 'Two new assists, on by default: Stability catches the rear stepping out; Downshift guard holds a change down that would over-rev the engine until the revs allow it', 'new'],
+      ['White Armco', 'The Armco is now three rails, painted white as the circuits have it, with its posts behind the rails', 'new'],
+      ['Tyre walls', 'Tyre walls soak up far more of a hit, shove the way the car was going, and a hard hit flings the top tyres off the stacks', 'new'],
+      ['Catch fences you can see', 'The catch fences no longer vanish past a few metres: from afar they show as a grey veil, as real ones do', 'fix'],
+      ['The woods', 'The backdrop of the woods now runs all the way round without a break, and no trees are drawn behind it', 'new'],
+      ['Loading screen', 'The loading bar now fills up with a percentage, over a picture from your last drive', 'new'],
+      ['TTJ-90 badge', 'A small chrome badge of its own on the nose', 'new'],
+    ],
+  },
   {
     id: 173, date: '1 Jan 2027', title: 'Deeper woods, warm haze and kerbs you can hear',
     items: [
