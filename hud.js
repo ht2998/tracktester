@@ -10,7 +10,7 @@ import { openGlobe } from './globe.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 31;
+export const BUILD = 32;
 
 const COLORS = {
   face: '#15181c',
@@ -1079,10 +1079,45 @@ export class Hud {
     const closeAssists = () => { assistPage.style.display = 'none'; };
     assistTop.querySelector('button').addEventListener('click', closeAssists);
     assistPage.addEventListener('pointerdown', (e) => { if (e.target === assistPage) closeAssists(); e.stopPropagation(); });
-    assistCard.append(assistTop, ...assistButtons);
+    // (laid out the way GT7 does it: a preset at the top that sets them all, Custom once you change any one, then each
+    // assist as a row of choices; remembered between visits)
+    const ROWS = [
+      { id: 'tcs', name: 'Traction Control', opts: [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], note: 'Higher: less wheelspin' },
+      { id: 'abs', name: 'ABS', opts: [[0, 'Off'], [3, 'Weak'], [5, 'Default']], note: 'Stops the wheels locking under braking' },
+      { id: 'asm', name: 'Active Stability Management', opts: [[0, 'Off'], [5, 'On']], note: 'Catches the car sliding (works only with ABS on)' },
+      { id: 'counter', name: 'Countersteering Assistance', opts: [[0, 'Off'], [2, 'Weak'], [5, 'Strong']], note: 'Turns the wheels into a slide for you' },
+      { id: 'steer', name: 'Steering Help', opts: [[0, 'Off'], [3, 'Weak'], [5, 'Strong']], note: 'Keeps a key press from scrubbing the front tyres' },
+      { id: 'shift', name: 'Downshift Guard', opts: [[0, 'Off'], [5, 'On']], note: 'A change down that would over-rev waits until it can' },
+    ];
+    const PRESETS = { Beginner: { tcs: 5, abs: 5, asm: 5, counter: 5, steer: 5, shift: 5 }, Intermediate: { tcs: 3, abs: 5, asm: 5, counter: 2, steer: 3, shift: 5 }, Expert: { tcs: 0, abs: 5, asm: 0, counter: 0, steer: 0, shift: 0 } };
+    const AKEY = 'tracktester-assists';
+    let cur = {}; try { cur = JSON.parse(localStorage.getItem(AKEY) || 'null') || {}; } catch (e) { cur = {}; }
+    if (!cur.values) cur = { preset: 'Beginner', values: { ...PRESETS.Beginner } };
+    const apply = () => { for (const [k, v] of Object.entries(cur.values)) this.onAssist?.(k, v); try { localStorage.setItem(AKEY, JSON.stringify(cur)); } catch (e) { /* storage blocked */ } draw(); };
+    const seg = (opts, isOn, pick) => { const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:4px;margin-top:6px;flex-wrap:wrap';
+      for (const [v, label] of opts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        b.style.cssText = 'flex:1;min-width:44px;padding:7px 0;border-radius:8px;border:1px solid rgba(255,255,255,0.16);font:inherit;font-size:13px;cursor:pointer;' + (isOn(v) ? 'background:#e5b53d;color:#15171a' : 'background:#23272e;color:#e8e4da');
+        b.addEventListener('click', () => pick(v)); box.appendChild(b); } return box; };
+    const body = document.createElement('div');
+    const draw = () => {
+      body.textContent = '';
+      const pre = document.createElement('div'); pre.className = 'tyre-box'; pre.innerHTML = '<div class="gb-name">Preset</div>';
+      pre.appendChild(seg([...Object.keys(PRESETS).map((k) => [k, k]), ['Custom', 'Custom']], (v) => v === cur.preset, (v) => { if (v === 'Custom') return; cur = { preset: v, values: { ...PRESETS[v] } }; apply(); }));
+      body.appendChild(pre);
+      for (const r of ROWS) {
+        const box = document.createElement('div'); box.className = 'tyre-box';
+        const val = cur.values[r.id] ?? 5, near = r.opts.reduce((a, o) => (Math.abs(o[0] - val) < Math.abs(a[0] - val) ? o : a))[0];
+        const off = r.id === 'asm' && !(cur.values.abs > 0);
+        box.innerHTML = `<div class="gb-name">${r.name}</div><span class="gb-note">${r.note}${off ? ' · off while ABS is off' : ''}</span>`;
+        box.appendChild(seg(r.opts, (v) => v === near, (v) => { cur.values[r.id] = v; cur.preset = Object.keys(PRESETS).find((k) => ROWS.every((q) => PRESETS[k][q.id] === cur.values[q.id])) || 'Custom'; apply(); }));
+        body.appendChild(box);
+      }
+    };
+    assistCard.append(assistTop, body);
+    apply();
     assistPage.appendChild(assistCard); document.body.appendChild(assistPage);
     const assistOpen = document.createElement('div'); assistOpen.className = 'tyre-box';
-    assistOpen.innerHTML = '<button class="gb-option" type="button" style="width:100%">Assists…</button><span class="gb-note">ABS, traction, stability, downshift guard, steering help</span>';
+    assistOpen.innerHTML = '<button class="gb-option" type="button" style="width:100%">Assists…</button><span class="gb-note">A preset, or traction, ABS, stability, countersteering, steering help and downshift guard one by one</span>';
     assistOpen.querySelector('button').addEventListener('click', (e) => { e.currentTarget.blur(); assistPage.style.display = 'grid'; });
     panel.append(trackHeading, trackBox, gearHeading, gearGroup, hbHeading, hbGroup, assistHeading, assistOpen, damageBox, perfBtnBox, ...(crushBox ? [crushBox] : []), ...(clearBox ? [clearBox] : []), tyreHeading, tyreBox, engineHeading, engineBox, skyHeading, skyBox, codeBox, newsBtn);
     this.side.append(handle, panel);

@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 380;
+const BUILD = 381;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -7016,7 +7016,7 @@ function resumeGame(keepMenus = false) {
 let countdownT = null;
 const countEl = document.createElement('div'); countEl.id = 'ps-count'; document.body.appendChild(countEl);
 pauseEl.querySelector('.ps-go').addEventListener('click', () => {
-  if (!isMobile) { resumeGame(); return; }
+  if (countdownT) return;   // (already counting)
   const side = document.getElementById('sidepanel');
   if (side?.classList.contains('open')) side.querySelector('.sp-handle')?.click();
   document.querySelector('#touch .t-sheet')?.classList.remove('open');
@@ -7032,6 +7032,20 @@ pauseEl.querySelector('.ps-go').addEventListener('click', () => {
   }, 1000);
 });
 window.addEventListener('resize', () => { pauseDraw = true; });
+// ESC ON A COMPUTER: pauses the game and opens the side panel; Esc again (or Continue) carries on after the same
+// 3-second count as on a phone (not while a crane replay's on: Esc ends that, as before; not while typing)
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' || e.repeat) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+  if (crane && crane.phase === 'show') return;
+  if (document.getElementById('assist-page')?.style.display === 'grid') { document.getElementById('assist-page').style.display = 'none'; return; }
+  if (!gamePaused) {
+    if (garage?.isOpen) return;
+    pauseGame();
+    const side = document.getElementById('sidepanel');
+    if (side && !side.classList.contains('open')) side.querySelector('.sp-handle')?.click();
+  } else if (!countdownT) pauseEl.querySelector('.ps-go').click();
+});
 // (a phone put away or switched to another app: paused too)
 document.addEventListener('visibilitychange', () => { if (document.hidden && isMobile) pauseGame(); });
 {

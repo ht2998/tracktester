@@ -9,7 +9,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 44;
+export const BUILD = 45;
 
 const G = 9.81;   // gravity, m/s²
 const RPM_PER_RADS = 60 / (2 * Math.PI);
@@ -264,7 +264,7 @@ export class CarPhysics {
     // Driver aids, switchable from the side panel. Both on by default.
     this.tyreCompound = 'SM';   // Sports Medium by default; survives a reset
     // Levels 0-5: 0 = off, 5 = strongest. Both start at 5.
-    this.assists = { abs: 5, tcs: 5, asm: 5, shift: 5, steer: 5 };   // (asm: stability control, catching a slide; shift: downshift protection)
+    this.assists = { abs: 5, tcs: 5, asm: 5, shift: 5, steer: 5, counter: 0 };   // (counter: countersteering help, 0 off, 2 weak, 5 strong)   // (asm: stability control, catching a slide; shift: downshift protection)
     // How grippy the ground is at a point: 1 = normal tarmac. The game sets
     // this so that tyres rolling over oil (or later gravel, wet patches...)
     // lose grip.
@@ -1385,6 +1385,18 @@ export class CarPhysics {
         const best = flow + Math.sign(c.steer) * shape.alpha * (1.05 + 0.08 * (5 - sl));
         if (Math.sign(best) === Math.sign(c.steer) && Math.abs(ask) > Math.abs(best)) ask = best;
       } }
+    // COUNTERSTEERING HELP (assist 'counter'): the rear stepping out, the front wheels are turned towards the slide
+    // for you (pointed where the front of the car is actually going), more the stronger it's set; your own steering
+    // still counts, and a slide you're already catching harder is left to you
+    { const cl = this.assistLevel('counter');
+      if (cl > 0 && this.vx > 5) {
+        const beta = Math.atan2(this.vy, this.vx), pathRate = this.lastAy ? this.lastAy / this.vx : 0;
+        const over = Math.abs(this.yawRate) - Math.abs(pathRate);
+        if (Math.abs(beta) > 0.04 && over > 0.02 && Math.sign(this.yawRate) === -Math.sign(beta)) {
+          const flow = Math.atan2(this.vy + this.yawRate * s.cgToFront, Math.max(1, this.vx));
+          const k = Math.min(1, (Math.abs(beta) - 0.04) * 8) * (cl >= 4 ? 0.85 : 0.5);
+          if (Math.abs(flow) > Math.abs(ask) * (Math.sign(ask) === Math.sign(flow) ? 1 : 0)) ask += (flow - ask) * k;
+        } } }
     const target = ask + pull + wobble + (frontRims ? (Math.random() - 0.5) * 0.02 * frontRims : 0);
     const turningIn = !countersteering && Math.abs(target) > Math.abs(this.steer)
       && Math.sign(target) === Math.sign(this.steer || target);
@@ -1956,7 +1968,7 @@ export class CarPhysics {
       // STABILITY CONTROL (assist 'asm', levels 1-5): when the car starts turning faster than the way it's going
       // (the rear stepping out) and is sliding past what the level allows, it's pulled back into line as a real
       // system does by braking the outer front: the spin checked, the car slowed a touch. 0: off, all yours
-      { const L = this.assistLevel('asm'); this.asmActive = false;
+      { const L = this.assistLevel('abs') > 0 ? this.assistLevel('asm') : 0; this.asmActive = false;   // (works only with ABS on, as the real systems share it)
         if (L > 0 && this.vx > 6) {
           const pathRate = ay / this.vx, beta = Math.atan2(this.vy, this.vx), allow = 0.06 + 0.035 * (5 - L);
           const over = Math.abs(this.yawRate) - Math.abs(pathRate) - 0.05;
@@ -1967,7 +1979,7 @@ export class CarPhysics {
             this.vx -= Math.min(this.vx, 1.2 * k * h2);
             this.asmActive = true;
           } } }
-      axSum += ax; aySum += ay;
+      axSum += ax; aySum += ay; this.lastAy = ay;
       W4.ax += (ax - W4.ax) * Math.min(1, 30 * h2);
       W4.ay += (ay - W4.ay) * Math.min(1, 30 * h2);
       // move in the world
