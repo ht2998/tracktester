@@ -21,11 +21,21 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 222;
+export const BUILD = 223;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 173, date: '1 Jan 2027', title: 'Deeper woods, warm haze and kerbs you can hear',
+    items: [
+      ['The woods', 'Behind the barriers the woods are now one solid, dark mass going back into the shade, with only their treetops against the sky, instead of rows of flat trees with gaps', 'new'],
+      ['Groves where you look', 'Thicker stands of real trees on the outside of the corners and either side of the crests, where your eyes are as you drive', 'new'],
+      ['Undergrowth', 'Shrubs, ferns and long grass along the foot of the woods, so the trees stand in scrub rather than on a lawn', 'new'],
+      ['Warm haze', 'The haze now glows warm looking towards the sun, golden with a low sun, and closes in a little at sunset (never so much you can\'t see)', 'new'],
+      ['Kerb rumble', 'Running over the kerbs now thumps and rumbles, faster the faster you go, until it\'s one growl at racing speed', 'new'],
+    ],
+  },
   {
     id: 172, date: '1 Jan 2027', title: 'A faster game, and truer trees',
     items: [
