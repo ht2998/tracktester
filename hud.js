@@ -1071,7 +1071,7 @@ export class Hud {
     // THE ASSISTS PAGE: the sliders on a page of their own (like the garage), opened from one button here
     const assistPage = document.createElement('div');
     assistPage.id = 'assist-page';
-    assistPage.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;place-items:center;background:rgba(8,10,13,0.72)';
+    assistPage.style.cssText = 'position:fixed;inset:0;z-index:70;display:none;place-items:center;background:rgba(8,10,13,0.72)';
     const assistCard = document.createElement('div');
     assistCard.style.cssText = `width:min(440px,92vw);max-height:86vh;overflow:auto;padding:18px 20px;border-radius:16px;background:#1a1d22;border:1px solid rgba(255,255,255,0.12);color:${COLORS.ink};font:600 15px system-ui,sans-serif`;
     const assistTop = document.createElement('div'); assistTop.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px';
