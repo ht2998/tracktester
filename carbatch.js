@@ -9,7 +9,7 @@ import * as THREE from 'three';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 1;
+export const BUILD = 2;
 
 export const HIDDEN_LAYER = 31;          // (the parts drawn in a piece: on a layer no camera looks at)
 const HID = 1 << HIDDEN_LAYER;
@@ -127,6 +127,9 @@ export class CarBatch {
       const p = new THREE.Mesh(out, G.mat); p.castShadow = G.cast; p.receiveShadow = G.recv; p.userData.batchProxy = true; p.matrixAutoUpdate = false;
       p.raycast = () => {};          // (rays find the real parts underneath instead)
       this.car.add(p); this.proxies.push(p);
+      // (placed on the car this very frame: a new piece that's never moved is otherwise left at the world's centre
+      // until the car itself next moves, so after a knock with the car stopped, parts went missing and it flashed)
+      p.matrixWorld.multiplyMatrices(this.car.matrixWorld, p.matrix); p.matrixWorldNeedsUpdate = true;
     }
   }
 }
