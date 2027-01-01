@@ -23,7 +23,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 22;
+export const BUILD = 23;
 
 import * as THREE from 'three';
 import { CarPhysics, CATERHAM } from './physics.js';
@@ -657,9 +657,15 @@ export class AIField {
       if (Math.abs(c.over || 0) > 0.5) target *= 0.93;
     }
     // don't drive into the car ahead: follow it, or pull out to pass
-    c.pass = (c.pass || 0) * (1 - Math.min(1, dt * (noPass ? 2 : 0.5)));
+    // (NOT INTO A CORNER SIDE BY SIDE: from a little before a braking zone until out of the corner, no new moves, any
+    // move under way eases back onto the line, and he follows the car ahead instead. Off the line the corner's
+    // planned speed is too fast: that's what sent them off at the first corner, queued up and pulling out)
+    let cornerNear = false; for (let k = 0; k < 60 && !cornerNear; k += 3) if (bh[(c.near + k) % m] > 0.15 || Math.abs(pts[(c.near + k) % m].curve || 0) > 0.012) cornerNear = true;
+    c.pass = (c.pass || 0) * (1 - Math.min(1, dt * (noPass ? 2 : cornerNear ? 1.6 : 0.5)));
+    if (Math.abs(c.pass || 0) > 0.6 && cornerNear) target *= 1 - 0.05 * Math.min(2.5, Math.abs(c.pass));   // (still off the line: slower in)
     for (const o of this.others(c)) {
       const gap = o.ahead;
+      if (cornerNear && gap > 0 && gap < 30 && Math.abs(o.lat - wantLat) < 3) { target = Math.min(target, Math.max(0, o.v + (gap - 9) * 0.45)); continue; }
       // (no overtaking: just follow, whatever line it's on)
       if (noPass && gap > 0 && gap < 35 && Math.abs(o.lat - wantLat) < 4) { target = Math.min(target, Math.max(0, o.v + (gap - 10) * 0.5)); continue; }
       if (gap <= 0 || gap > 30 || Math.abs(o.lat - (wantLat)) > 2.4) continue;
@@ -673,7 +679,7 @@ export class AIField {
     let throttle = 0, brake = 0;
     const err = target - v;
     if (err > 0) throttle = clamp(err * 0.5 + 0.15, 0, 1) * (Math.abs(P.vy) > 1.5 ? D.throttle * 0.6 : 1);
-    else if (err < -0.6) brake = clamp(-err * 0.28, 0, 1);
+    else if (err < -0.6) brake = clamp(-err * 0.45, 0, 1);   // (firmer: full braking by 2.2 m/s too fast, as a driver stamps on it)
     if (mk === 'lock' && bh[c.near] > 0.3) brake = 1;
     if (holding) { throttle = 0; brake = 1; }
     if (c.wrecked) { throttle = 0; brake = 0.3; c.steer = 0; }   // (blown up: he's given up)
