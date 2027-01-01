@@ -21,7 +21,7 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 224;
+export const BUILD = 225;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
@@ -32,13 +32,21 @@ export const UPDATES = [
       ['AI at the first corner', 'The computer drivers no longer pile into turn 1 side by side: from a little before each braking zone they stop trying moves, ease back onto the line and follow the car ahead, and brake firmer', 'fix'],
       ['Tyres that last a race', 'Tyres were worn out in a few laps and then bursting, even Racing Hards: now Hards last a long race driven hard, Softs about half that, and only a real slide scrubs them', 'fix'],
       ['Tyres warm up properly', 'Tyres now take a lap or so of hard driving to come up to temperature, instead of seconds, and no longer swing wildly between a straight and a corner', 'fix'],
-      ['Stability and downshift guard', 'Two new assists, on by default: Stability catches the rear stepping out; Downshift guard holds a change down that would over-rev the engine until the revs allow it', 'new'],
-      ['White Armco', 'The Armco is now three rails, painted white as the circuits have it, with its posts behind the rails', 'new'],
-      ['Tyre walls', 'Tyre walls soak up far more of a hit, shove the way the car was going, and a hard hit flings the top tyres off the stacks', 'new'],
+      ['Assists, the GT7 way', 'Assists now have a page of their own: a preset (Beginner, Intermediate, Expert) that sets them all, or each one by hand: Traction Control, ABS, Active Stability Management, Countersteering Assistance, Steering Help and Downshift Guard; remembered between visits', 'new'],
+      ['Steering help', 'A key press no longer turns the front tyres far past their grip and ploughs the car on: the wheels are turned only as far as the tyres grip best', 'new'],
+      ['TTJ-90 handling', 'The TTJ-90 no longer understeers in every corner: its grip is balanced front to rear', 'fix'],
+      ['White Armco', 'The Armco is now three rails, painted white as the circuits have it, with its posts behind the rails', 'new', '174-armco.jpg'],
+      ['Tyre walls', 'Tyre walls soak up far more of a hit, shove the way the car was going, and a hard hit flings the top tyres off the stacks', 'new', '174-tyres.jpg'],
       ['Catch fences you can see', 'The catch fences no longer vanish past a few metres: from afar they show as a grey veil, as real ones do', 'fix'],
-      ['The woods', 'The backdrop of the woods now runs all the way round without a break, and no trees are drawn behind it', 'new'],
-      ['Loading screen', 'The loading bar now fills up with a percentage, over a picture from your last drive', 'new'],
-      ['TTJ-90 badge', 'A small chrome badge of its own on the nose', 'new'],
+      ['The woods', 'The backdrop of the woods now runs all the way round without a break, and no trees are drawn behind it', 'new', '174-woods.jpg'],
+      ['Loading screen', 'The loading bar now fills up with a percentage, over a picture from your last drive, and the dots keep moving so you can see it isn\'t stuck', 'new'],
+      ['Pause', 'Opening the side panel pauses the game on a computer too, and Esc pauses it and opens the panel; carrying on counts you in from 3', 'new'],
+      ['Graphics', 'Three settings now: Low (new, the lightest yet), Medium and High', 'new'],
+      ['Shadows', 'The shadows of everything standing still are drawn now and then instead of every frame; your car and everything moving near it get their own sharp shadows every frame', 'new'],
+      ['Your helmet', 'Your own helmet and driver are always shown in full detail, from any camera', 'new'],
+      ['Brake boards', 'The distance boards before the corners stand on the ground again instead of floating or sinking', 'fix'],
+      ['Paused on a phone', 'Changing the time of day or its speed with the game paused now shows straight away', 'fix'],
+      ['TTJ-90 badges', 'A small shield emblem of its own on the nose, and chrome TT-J script on the tail', 'new'],
     ],
   },
   {
