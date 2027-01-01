@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 372;
+const BUILD = 373;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -769,6 +769,11 @@ const flora = (() => {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const pnt of sepang.line) { minX = Math.min(minX, pnt.x); maxX = Math.max(maxX, pnt.x); minZ = Math.min(minZ, pnt.z); maxZ = Math.max(maxZ, pnt.z); }
     const ring = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
+    // (behind the backdrop wall, which stands 66 m past the track's edge: asked per 12 m square, remembered, as the
+    // edge distance is slow to work out)
+    const wallMemo = new Map();
+    const behindWall = (x, z) => { const k = Math.floor(x / 12) * 100003 + Math.floor(z / 12); let b = wallMemo.get(k);
+      if (b === undefined) { b = sepang.edgeDist((Math.floor(x / 12) + 0.5) * 12, (Math.floor(z / 12) + 0.5) * 12) > 62; wallMemo.set(k, b); } return b; };
     // thick woods further out: lots of trees in simpler shapes, kept well
     // away from the track (you see them across the run-offs and beyond)
     const woods = buildFlora(scene, {
@@ -778,6 +783,7 @@ const flora = (() => {
       canPlace: (x, z) => {
         if (S(x, z) !== 'grass') return false;
         for (const [dx, dz] of ring) if (S(x + dx * 45, z + dz * 45) !== 'grass' || S(x + dx * 25, z + dz * 25) !== 'grass') return false;
+        if (behindWall(x, z)) return false;   // (nothing behind the backdrop wall: it hides all of it)
         return !underRoof(x, z) && !nearSolid(x, z, 8) && pastBarrier(x, z);
       },
     });
@@ -788,6 +794,7 @@ const flora = (() => {
       canPlace: (x, z, clear, isTree) => {
         if (isTree && !pastBarrier(x, z)) return false;
         if (S(x, z) !== 'grass') return false;
+        if (behindWall(x, z)) return false;   // (nothing behind the backdrop wall)
         for (const [dx, dz] of ring) {
           if (S(x + dx * clear, z + dz * clear) !== 'grass' || S(x + dx * clear * 0.5, z + dz * clear * 0.5) !== 'grass') return false;
         }
@@ -954,7 +961,7 @@ const flora = (() => {
       { let along = 0, ti = 0;
         for (const run of contour(31 + BACK)) for (let k = 1; k < run.length; k++) {
           const [ax, az] = run[k - 1], [bx, bz] = run[k], d = Math.hypot(bx - ax, bz - az); if (d < 1e-3) continue;
-          const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (!clear(mx, mz)) { along += d; continue; }
+          const mx = (ax + bx) / 2, mz = (az + bz) / 2;   // (never a break: one continuous wall all the way round)
           const [nx, nz] = toTrack(mx, mz), n = film.pos.length / 3;
           // (the picture slid up or down along the way, so the treetops rise and fall rather than run level)
           const sA = 3 * (wallNoise(ax * 3, az * 3, 2.1) - 0.5) * 2, sB = 3 * (wallNoise(bx * 3, bz * 3, 2.1) - 0.5) * 2;

@@ -23,7 +23,7 @@ import { groundAt } from './ground.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 40;
+export const BUILD = 42;
 
 const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -884,6 +884,18 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
       const room = 0.55 - Math.abs(c.push);
       const amount = Math.max(0, Math.min(room, 0.05 * speed * fall));
       c.push += away * amount;
+      // (a hard hit flings the top tyres off the stacks it struck, as real walls throw them: tumbling out over the
+      // car and the run-off, bouncing, rolling, lying where they stop till the marshals restack them)
+      if (speed > 9 && fall > 0.35) for (const t of c.tyres) {
+        if (t.fly || t.down || t.level < HIGH - 1 - Math.floor((speed - 9) / 8)) continue;
+        if (Math.random() > 0.35 + 0.04 * (speed - 9)) continue;
+        const k = speed * (0.25 + 0.35 * Math.random()) * fall, up = 2 + Math.random() * 3 + speed * 0.08;
+        const sx = normal.x * -away, sz = normal.z * -away;   // (out of the wall, back the way the car came)
+        t.fly = { x: t.x, y: (t.gy ??= groundAt(t.x, t.z)) + t.y, z: t.z, vx: -sx * k * 0.5 + (Math.random() - 0.5) * 3, vy: up, vz: -sz * k * 0.5 + (Math.random() - 0.5) * 3,
+          rx: Math.random() * 6, rz: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wz: (Math.random() - 0.5) * 14 };
+        flying.add(t);
+      }
+      if (flying.size && !flyLoop) { flyLast = performance.now(); flyLoop = requestAnimationFrame(flyStep); }
       for (const t of c.tyres) {
         const loose = 0.5 + t.level * 0.35;                          // higher tyres get knocked about more
         t.jx += (Math.random() - 0.5) * 0.1 * amount * loose;
@@ -895,10 +907,28 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
     redrawTyres(hit);
     return { absorb: 0.7 };
   };
+  // (the flung tyres' flight: gravity, bounces that soak up most of it, rolling and sliding to a stop on their side)
+  const flying = new Set(); let flyLoop = 0, flyLast = 0; const fq = new THREE.Quaternion(), fe = new THREE.Euler();
+  function flyStep() {
+    const now = performance.now(), dt = Math.min(0.05, (now - flyLast) / 1000); flyLast = now;
+    for (const t of flying) {
+      const f = t.fly; f.vy -= 9.8 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.rx += f.wx * dt; f.rz += f.wz * dt;
+      const g = groundAt(f.x, f.z) + 0.11;
+      if (f.y < g) { f.y = g; if (f.vy < -1.5) { f.vy *= -0.32; f.wx *= 0.6; f.wz *= 0.6; } else f.vy = 0;
+        const drag = Math.max(0, 1 - 2.2 * dt); f.vx *= drag; f.vz *= drag;
+        // settling flat on its side as it slows
+        f.rx += (Math.round(f.rx / Math.PI) * Math.PI - f.rx) * Math.min(1, 4 * dt); f.rz += (Math.round(f.rz / Math.PI) * Math.PI - f.rz) * Math.min(1, 4 * dt); f.wx *= drag; f.wz *= drag;
+        if (Math.hypot(f.vx, f.vz) < 0.15 && Math.abs(f.vy) < 0.1) { flying.delete(t); t.down = true; } }
+      fe.set(f.rx, t.spin, f.rz); fq.setFromEuler(fe);
+      tyres.setMatrixAt(t.i, m4.compose(pos.set(f.x, f.y, f.z), fq, scl.set(1, 1.15, 1)));
+    }
+    tyres.instanceMatrix.needsUpdate = true;
+    flyLoop = flying.size ? requestAnimationFrame(flyStep) : 0;
+  }
   let tyresBuilt = false;
   spots.forEach((t, i) => { t.i = i; });   // (each one's ground height looked up when it's first moved: at build the hills aren't in yet)
   function redrawTyres(cols = null) {
-    (cols ? cols.flatMap((c) => c.tyres) : spots).forEach((t) => { const i = t.i;
+    (cols ? cols.flatMap((c) => c.tyres) : spots).forEach((t) => { const i = t.i; if (t.fly) return;   // (flung: where it's lying or flying)
       const a = across(t.col.angle);
       const row = Math.hypot(t.x - t.col.x, t.z - t.col.z) > 0.1 ? 0.6 : 1;
       const shift = t.col.push * row;
@@ -916,7 +946,7 @@ function buildTyreWalls(scene, runs, { belt = false } = {}) {
       if (Math.hypot(point.x - c.x, point.z - c.z) > 4) continue;
       near.push(c);
       c.push *= 1 - k;
-      for (const t of c.tyres) { t.jx *= 1 - k; t.jz *= 1 - k; t.tilt *= 1 - k; }
+      for (const t of c.tyres) { t.jx *= 1 - k; t.jz *= 1 - k; t.tilt *= 1 - k; if (t.down && k > 0.5) { t.fly = null; t.down = false; } }   // (flung tyres put back on the stack)
       left = Math.max(left, Math.abs(c.push));
       colBox(c);
     }
@@ -1013,8 +1043,8 @@ function buildFences(scene, runs) {
   const ROWS = Math.round(H / ROW) + 1;              // points up the main mesh
   const tex = canvasTexture(64, 64, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(200,205,210,0.95)';
-    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(120,126,132,1)';   // (galvanised grey, darker: it shows against the sky and the trees alike)
+    g.lineWidth = 5;
     g.beginPath();                                  // diamond chain-link
     g.moveTo(0, h / 2); g.lineTo(w / 2, 0); g.lineTo(w, h / 2); g.lineTo(w / 2, h); g.closePath();
     g.stroke();
@@ -1057,7 +1087,9 @@ function buildFences(scene, runs) {
   { let q0 = 0; for (const r of list) { r.q0 = q0; q0 += (r.n - 1) * (ROWS - 1); r.torn = new Set(); } }
   const index0 = meshGeo.index.array.slice();
   const topGeo = grid(topVerts, TOP_ROWS, (r) => r.t0);
-  const meshMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 });
+  // (SEEN FROM AFAR TOO: the wires used to be thrown away past a few metres, thinner than a pixel and under the cut-off,
+  // so the fence all but vanished; now far off it reads as the faint grey veil a real chain-link fence makes)
+  const meshMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 });
   const sheet = new THREE.Mesh(meshGeo, meshMat);
   const topSheet = new THREE.Mesh(topGeo, meshMat);
   sheet.frustumCulled = topSheet.frustumCulled = false;
