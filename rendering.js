@@ -102,7 +102,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 386;
+const BUILD = 387;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -516,10 +516,10 @@ if (sepang) {
           // edges, and straw-yellow thin grass round some of them, so the field isn't one even green
           vec2 bp = vMapUv * 5.0;   // (metres)
           float bn = ttNoise(bp * 0.18) * 0.55 + ttNoise(bp * 0.5 + 7.3) * 0.3 + ttNoise(bp * 2.3 + 3.1) * 0.15;
-          float bare = smoothstep(0.6, 0.72, bn), dry = smoothstep(0.5, 0.62, bn) * (1.0 - bare);
+          float bare = smoothstep(0.64, 0.76, bn), dry = smoothstep(0.55, 0.66, bn) * (1.0 - bare);
           float bl = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.17) * (0.55 + 1.6 * bl), dry * 0.45);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.22, 0.13) * (0.6 + 1.8 * bl), bare * 0.85); }
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.32, 0.13) * (0.5 + 1.4 * bl), dry * 0.4);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.15, 0.08) * (0.55 + 1.6 * bl), bare * 0.8); }
       #endif`);
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
       float ttHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -527,7 +527,7 @@ if (sepang) {
         return mix(mix(ttHash(i), ttHash(i + vec2(1.0, 0.0)), f.x), mix(ttHash(i + vec2(0.0, 1.0)), ttHash(i + vec2(1.0, 1.0)), f.x), f.y); }
       void main() {`);
   };
-  ground.material.customProgramCacheKey = () => 'tt-ground-5';
+  ground.material.customProgramCacheKey = () => 'tt-ground-6';
   ground.position.y = sepang.groundY + sepang.terrain.base - 0.06;   // the open plain beyond: below the lowest point, so it's never above the ground
   // the rolling grass round the circuit (the same texture, lined up)
   const hills = new THREE.Mesh(sepang.terrain.geometry(sepang.groundY, 3000), ground.material);
