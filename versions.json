@@ -22,7 +22,7 @@
     "tyres.js": 5,
     "suzuka.js": 9,
     "sepang.js": 65,
-    "flora.js": 39,
+    "flora.js": 40,
     "racingline.js": 14,
     "ground.js": 3,
     "ai.js": 23,
@@ -41,5 +41,5 @@
     "humans.js": 72,
     "carbatch.js": 2
   },
-  "updated": "02 Jan 22:10"
+  "updated": "02 Jan 22:14"
 }

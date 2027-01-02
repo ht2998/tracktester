@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { LodInstances } from './lod.js';
 
-export const BUILD = 39;
+export const BUILD = 40;
 
 // The same random numbers every time (so the forest is always the same)
 function seeded(seed) {
@@ -554,12 +554,10 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
   }
   rt.scissorTest = false;
   renderer.setRenderTarget(keepRT); renderer.setClearColor(keepCol, keepA); renderer.shadowMap.autoUpdate = keepShadow;
-  // the card: a metre wide and high, its foot in the middle of its bottom edge (sized and turned in the shader)
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  // the card: a metre wide and high, its foot in the middle of its bottom edge (sized and turned in the shader),
+  // TRIMMED to the tree's outline: the see-through corners round a crown are cut away, so the phone doesn't
+  // work through thousands of empty pixels per tree (looks identical, draws much less)
+  const geo = trimmedCard(renderer, rt, S, SH, N);
   const mat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uImpR = { value: R }; shader.uniforms.uImpH = { value: H };
@@ -605,6 +603,49 @@ function impostorFor(renderer, model, leafMat, trunkMat, low) {
   const out = { geo, mat, matFixed };
   _impCache.set(model, out);
   return out;
+}
+// The outline of every view of the tree, read back once at load, as a stack of bands from the foot up; each band
+// as wide as the widest leaf in it (and the ones next to it, with a margin for the blur of far, small pictures)
+function trimmedCard(renderer, rt, S, SH, N) {
+  const quad = () => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+  let px;
+  try { px = new Uint8Array(S * N * SH * 4); renderer.readRenderTargetPixels(rt, 0, 0, S * N, SH, px); } catch (e) { return quad(); }
+  const lo = new Float32Array(SH).fill(2), hi = new Float32Array(SH).fill(-1);
+  let top = -1;
+  for (let y = 0; y < SH; y++) {
+    const row = y * S * N * 4;
+    for (let x = 0; x < S * N; x++) if (px[row + x * 4 + 3] > 20) {
+      const u = (x % S) / S; if (u < lo[y]) lo[y] = u; if (u + 1 / S > hi[y]) hi[y] = u + 1 / S; top = y;
+    }
+  }
+  if (top < 0) return quad();
+  const B = 10, Ytop = Math.min(1, (top + 1) / SH + 0.02), pad = 0.035, eL = [], eR = [];
+  for (let k = 0; k < B; k++) {   // (each band's left and right reach)
+    const y0 = Math.floor(k / B * Ytop * SH), y1 = Math.min(SH - 1, Math.ceil((k + 1) / B * Ytop * SH));
+    let l = 2, r = -1;
+    for (let y = y0; y <= y1; y++) { if (lo[y] < l) l = lo[y]; if (hi[y] > r) r = hi[y]; }
+    if (r < l) { l = 0.5; r = 0.5; }
+    eL.push(l); eR.push(r);
+  }
+  const P = [], U = [], Nn = [], I = [];
+  for (let k = 0; k <= B; k++) {   // (a level covers the bands either side of it, so the straight edge between never cuts a leaf)
+    const a = Math.max(0, k - 1), c = Math.min(B - 1, k);
+    const l = Math.max(0, Math.min(eL[a], eL[c]) - pad), r = Math.min(1, Math.max(eR[a], eR[c]) + pad), v = k / B * Ytop;
+    P.push(l - 0.5, v, 0, r - 0.5, v, 0); U.push(l, v, r, v); Nn.push(0, 0, 1, 0, 0, 1);
+    if (k) { const i = 2 * k; I.push(i - 2, i - 1, i + 1, i - 2, i + 1, i); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+  g.setIndex(I);
+  let area = 0; for (let k = 0; k < B; k++) area += ((P[k * 6 + 3] - P[k * 6]) + (P[k * 6 + 9] - P[k * 6 + 6])) / 2 * (Ytop / B);
+  g.userData.cardArea = area;   // (the share of the old square card still drawn)
+  return g;
 }
 function crownNormals(g) {
   if (!g || g.userData.crown) return g; g.userData.crown = true;
