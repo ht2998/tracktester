@@ -21,11 +21,19 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 226;
+export const BUILD = 227;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 176, date: '3 Jan 2027', title: 'A town in the test area',
+    items: [
+      ['A town to drive through', 'Drive west from the start in the test area: past the edge of the driving ground the woods thin out into a low-rise neighbourhood of over a hundred buildings. Two-storey houses with tiled gable and hipped roofs, balconies and door canopies, small three-storey apartment blocks with open walkways, and a corner shop with its drink machines', 'new', 'shots/176-town.jpg'],
+      ['Streets as they really are', 'Narrow lanes with white edge lines and no pavements, grey block walls and hedges along the lots, utility poles with sagging wires on every street, gardens, gravel car parks, vegetable plots and pockets of woodland', 'new'],
+      ['Woods that give way', 'The forest doesn\'t stop in a straight line: it thins out raggedly over about fifty metres, with houses half-hidden among the last trees and garden trees carrying on into the town', 'new'],
+    ],
+  },
   {
     id: 175, date: '2 Jan 2027', title: 'Raised kerbs and a calmer sky',
     items: [
