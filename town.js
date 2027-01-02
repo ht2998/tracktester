@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { addCollider, addRoof, canvasTexture, cullable } from './scenery.js';
 
-export const BUILD = 2;
+export const BUILD = 3;
 
 const FLOOR = 2.9, BASE = 0.35;   // (a storey's height; the concrete footing the walls stand on)
 
@@ -23,7 +23,7 @@ class Geo {
   quad(a, b, c, d, ua, ub, uc, ud, col, out) { this.tri(a, b, c, ua, ub, uc, col, out); this.tri(a, c, d, ua, uc, ud, col, out); }
   // a box's four sides and top; `uv` {off, base} gives the sides the wall picture (windows every 4 m, a storey high)
   box(x0, x1, y0, y1, z0, z1, col, uv, top = true) {
-    const U = uv ? (s, y) => [s / 4 + uv.off, (y - uv.base) / FLOOR] : () => [0.02, 0.02];
+    const U = uv ? (s, y) => [s / (uv.sp || 4) + uv.off, (y - uv.base) / FLOOR] : () => [0.02, 0.02];
     const side = (pts, s0, s1, out) => this.quad(pts[0], pts[1], pts[2], pts[3], U(s0, y0), U(s1, y0), U(s1, y1), U(s0, y1), col, out);
     side([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], z0, z1, [-1, 0, 0]);
     side([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], -z1, -z0, [1, 0, 0]);
@@ -66,19 +66,33 @@ function roof(R, W, map, a0, a1, b0, b1, ye, rise, hip, col, wallCol) {
   let ra0 = a0 - o, ra1 = a1 + o;
   if (hip) { ra0 = Math.min(a0 + hw, (a0 + a1) / 2); ra1 = Math.max(a1 - hw, (a0 + a1) / 2); }
   const upOut = (db) => { const v = M(0, 1, db); const z = M(0, 0, 0); return [v[0] - z[0], v[1] - z[1], v[2] - z[2]]; };
-  // the two long slopes
+  const dark = col.clone().multiplyScalar(0.72), z0 = [0, 0], F = 0.2;   // (fascia boards and ridge tiles, a shade darker)
+  const horiz = (da, db) => { const v = M(da, 0, db), z = M(0, 0, 0); return [v[0] - z[0], 0, v[2] - z[2]]; };
+  // the two long slopes, each with a fascia board along its eave
   for (const [be, s] of [[b0 - o, -1], [b1 + o, 1]]) {
     R.quad(M(a0 - o, yl, be), M(a1 + o, yl, be), M(ra1, yr, bc), M(ra0, yr, bc), uvS(a0 - o, be), uvS(a1 + o, be), uvS(ra1, bc), uvS(ra0, bc), col, upOut(s));
+    R.quad(M(a0 - o, yl, be), M(a1 + o, yl, be), M(a1 + o, yl - F, be), M(a0 - o, yl - F, be), z0, z0, z0, z0, dark, horiz(0, s));
   }
+  // the ridge: a row of capping tiles standing a little proud
+  { const ww = 0.2, hh = 0.1;
+    for (const s of [-1, 1]) R.quad(M(ra0 - (hip ? 0 : o), yr + hh, bc), M(ra1 + (hip ? 0 : o), yr + hh, bc), M(ra1 + (hip ? 0 : o), yr - 0.02, bc + s * ww), M(ra0 - (hip ? 0 : o), yr - 0.02, bc + s * ww), z0, z0, z0, z0, dark, upOut(s)); }
   if (hip) {   // the sloping ends
     for (const [ae, re, s] of [[a0 - o, ra0, -1], [a1 + o, ra1, 1]]) {
       const v = M(s, 1, 0), z = M(0, 0, 0);
       R.tri(M(ae, yl, b0 - o), M(ae, yl, b1 + o), M(re, yr, bc), uvE(ae, b0 - o), uvE(ae, b1 + o), uvE(re, bc), col, [v[0] - z[0], v[1] - z[1], v[2] - z[2]]);
+      R.quad(M(ae, yl, b0 - o), M(ae, yl, b1 + o), M(ae, yl - F, b1 + o), M(ae, yl - F, b0 - o), z0, z0, z0, z0, dark, horiz(s, 0));
+      // (hip ridges running down to the corners)
+      for (const be of [b0 - o, b1 + o]) { const d = M(0, 0, 0.12), q = M(0, 0, 0); const dx = d[0] - q[0], dz = d[2] - q[2];
+        const p0 = M(re, yr + 0.08, bc), p1 = M(ae, yl + 0.06, be);
+        R.quad([p0[0] - dx, p0[1], p0[2] - dz], [p0[0] + dx, p0[1], p0[2] + dz], [p1[0] + dx, p1[1], p1[2] + dz], [p1[0] - dx, p1[1], p1[2] - dz], z0, z0, z0, z0, dark, [0, 1, 0]); }
     }
   } else {   // gable ends: wall triangles, and the roof's overhang beyond them
     for (const [ae, s] of [[a0, -1], [a1, 1]]) {
       const v = M(s, 0, 0), z = M(0, 0, 0);
-      W.tri(M(ae, ye, b0), M(ae, ye, b1), M(ae, yr - rise * 0.0, bc), [0.02, 0.02], [0.02, 0.02], [0.02, 0.02], wallCol, [v[0] - z[0], v[1] - z[1], v[2] - z[2]]);
+      W.tri(M(ae, ye, b0), M(ae, ye, b1), M(ae, yr, bc), [0.02, 0.02], [0.02, 0.02], [0.02, 0.02], wallCol, [v[0] - z[0], v[1] - z[1], v[2] - z[2]]);
+      // (the verge boards up the gable's two edges)
+      const ve = ae + s * o, out = [v[0] - z[0], 0, v[2] - z[2]];
+      for (const be of [b0 - o, b1 + o]) R.quad(M(ve, yl, be), M(ve, yr, bc), M(ve, yr - F, bc), M(ve, yl - F, be), z0, z0, z0, z0, dark, out);
     }
   }
 }
@@ -206,7 +220,7 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
       const hz0 = L.z0 + 1.2, hz1 = L.z1 - 1.2, bx = front - f * 4, bb = bx - f * 9, ax = Math.min(bx, bb), axx = Math.max(bx, bb);
       const col = C(pick([0xe9e4da, 0xd8d2c6, 0xc9b9a0, 0xe2e3e1])), floors = 3, H = BASE + floors * FLOOR;
       G.m.box(ax - 0.1, axx + 0.1, 0, BASE, hz0 - 0.1, hz1 + 0.1, C(0x8c8b86));
-      G.w.box(ax, axx, BASE, H, hz0, hz1, col, { off: rnd(), base: BASE });
+      G.w.box(ax, axx, BASE, H, hz0, hz1, col, { off: rnd(), base: BASE, sp: 3.2 + rnd() * 1.8 });
       G.m.box(ax - 0.2, axx + 0.2, H, H + 0.5, hz0 - 0.2, hz1 + 0.2, col);        // (parapet)
       for (let fl = 1; fl < floors; fl++) {
         const y = BASE + fl * FLOOR, wx0 = f > 0 ? axx : ax - 1.4, wx1 = f > 0 ? axx + 1.4 : ax;
@@ -227,7 +241,7 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
     const floors = rnd() < 0.18 ? 1 : 2, H = BASE + floors * FLOOR - (floors === 2 ? 0.3 : 0);
     const col = C(pick(WALLS)), rc = C(pick(ROOFS));
     G.m.box(x0 - 0.05, x1 + 0.05, 0, BASE, hz0 - 0.05, hz1 + 0.05, C(0x8e8c86));
-    G.w.box(x0, x1, BASE, H, hz0, hz1, col, { off: rnd(), base: BASE });
+    G.w.box(x0, x1, BASE, H, hz0, hz1, col, { off: rnd(), base: BASE, sp: 3.2 + rnd() * 1.8 });
     const hip = rnd() < 0.4, alongZ = hw >= hd ? rnd() < 0.8 : rnd() < 0.2, rise = (alongZ ? hd : hw) * (0.22 + rnd() * 0.1);
     if (alongZ) roof(G.r, G.w, (a, y, b) => [b, y, a], hz0, hz1, x0, x1, H, rise, hip, rc, col);
     else roof(G.r, G.w, (a, y, b) => [a, y, b], x0, x1, hz0, hz1, H, rise, hip, rc, col);
@@ -243,7 +257,7 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
       G.m.box(Math.min(fx, fx + f * 0.35), Math.max(fx, fx + f * 0.35), 0.1, 0.7, hz1 - 1.6, hz1 - 0.8, C(0xd7d8d4)); }
     if (width - (hz1 - L.z0) > 4 && rnd() < 0.3) {
       const az0 = hz1, az1 = Math.min(L.z1 - 1, hz1 + 3), ax0 = x0 + hd * 0.3, ax1 = x1 - hd * 0.1;
-      G.w.box(ax0, ax1, BASE, BASE + 2.6, az0, az1, col, { off: rnd(), base: BASE });
+      G.w.box(ax0, ax1, BASE, BASE + 2.6, az0, az1, col, { off: rnd(), base: BASE, sp: 3.2 + rnd() * 1.8 });
       G.r.quad([ax0 - 0.3, BASE + 2.9, az0], [ax1 + 0.3, BASE + 2.9, az0], [ax1 + 0.3, BASE + 2.5, az1 + 0.4], [ax0 - 0.3, BASE + 2.5, az1 + 0.4], [0, 0], [1, 0], [1, 1], [0, 1], rc, [0, 1, 0]);
       solid(ax0, ax1, az0, az1, BASE + 2.9);
     }
