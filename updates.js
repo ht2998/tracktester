@@ -21,11 +21,19 @@
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see below)
-export const BUILD = 225;
+export const BUILD = 226;
 
 // Newest first. Each feature: [short title, what it does, picture]
 // (the pictures are drawn in code: see PICTURES below)
 export const UPDATES = [
+  {
+    id: 175, date: '2 Jan 2027', title: 'Raised kerbs and a calmer sky',
+    items: [
+      ['Raised kerbs', 'The kerbs are now raised, as real ones are: flush with the track at the edge, sloping up to a flat top 3.5 cm high, painted concrete with a joint every metre, worn to grey where tyres clip them, scuffed with rubber and dusty at the back', 'new', 'shots/175-kerbs.jpg'],
+      ['Grass-protection mesh', 'The plastic mesh beside the kerbs is now the dull dark plastic it really is, sunk among the grass and muddied, not bright green', 'new'],
+      ['Sky', 'The high wispy streaks are gone and the clouds are back to a more natural number', 'new'],
+    ],
+  },
   {
     id: 174, date: '1 Jan 2027', title: 'Fairer racing, tyres that last, white Armco',
     items: [
