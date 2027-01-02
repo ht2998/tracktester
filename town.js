@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { addCollider, addRoof, canvasTexture, cullable } from './scenery.js';
 
-export const BUILD = 1;
+export const BUILD = 2;
 
 const FLOOR = 2.9, BASE = 0.35;   // (a storey's height; the concrete footing the walls stand on)
 
@@ -134,7 +134,7 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
   // ---- utility poles along one side of every street, wires sagging between them
   const poleCol = C(0x9d9b95), wireCol = C(0x1e1f20);
   const wire = (G, a, b, y, sag) => {
-    const N = 6, th = 0.025;
+    const N = 6, th = 0.035;
     for (let i = 0; i < N; i++) {
       const f0 = i / N, f1 = (i + 1) / N, s0 = 4 * sag * f0 * (1 - f0), s1 = 4 * sag * f1 * (1 - f1);
       const p0 = [a[0] + (b[0] - a[0]) * f0, y - s0, a[1] + (b[1] - a[1]) * f0], p1 = [a[0] + (b[0] - a[0]) * f1, y - s1, a[1] + (b[1] - a[1]) * f1];
@@ -239,7 +239,7 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
     }
     // a lean-to porch roof over the door, an air-conditioner box, sometimes a single-storey side room
     { const fx = f > 0 ? x1 : x0, dz = hz0 + hw * 0.7;
-      G.r.quad([fx, 2.45, dz - 1], [fx, 2.45, dz + 1], [fx + f * 0.9, 2.3, dz + 1], [fx + f * 0.9, 2.3, dz - 1], [0, 0], [0.4, 0], [0.4, 0.4], [0, 0.4], rc, [0, 1, 0]);
+      G.m.box(Math.min(fx, fx + f * 0.95), Math.max(fx, fx + f * 0.95), 2.3, 2.42, dz - 1.1, dz + 1.1, rc);   // (a solid little canopy, not a paper-thin one)
       G.m.box(Math.min(fx, fx + f * 0.35), Math.max(fx, fx + f * 0.35), 0.1, 0.7, hz1 - 1.6, hz1 - 0.8, C(0xd7d8d4)); }
     if (width - (hz1 - L.z0) > 4 && rnd() < 0.3) {
       const az0 = hz1, az1 = Math.min(L.z1 - 1, hz1 + 3), ax0 = x0 + hd * 0.3, ax1 = x1 - hd * 0.1;
