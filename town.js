@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { addCollider, addRoof, canvasTexture, cullable } from './scenery.js';
 
-export const BUILD = 3;
+export const BUILD = 4;
 
 const FLOOR = 2.9, BASE = 0.35;   // (a storey's height; the concrete footing the walls stand on)
 
@@ -138,12 +138,12 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
   const solid = (x0, x1, z0, z1, h) => { addCollider(x0, x1, z0, z1, 'building'); if (h) addRoof(x0, x1, z0, z1, h); };
 
   // ---- streets: north-south every 70 m, east-west every 60 m, 6 m wide
-  const SW = 6, nsX = [], ewZ = [];
-  for (let x = area.maxX - 3; x > area.minX; x -= 70) nsX.push(x);
-  for (let z = area.minZ + 3; z < area.maxZ; z += 60) ewZ.push(z);
+  const SW = 6, lanesX = [], lanesZ = [];
+  for (let x = area.maxX - 3; x > area.minX; x -= 70) lanesX.push(x);
+  for (let z = area.minZ + 3; z < area.maxZ; z += 60) lanesZ.push(z);
   const WHITE = 0xe9e7df;
-  for (const x of nsX) { patch(x - SW / 2 + 0.45, x - SW / 2 + 0.6, area.minZ, area.maxZ, WHITE, 0.006); patch(x + SW / 2 - 0.6, x + SW / 2 - 0.45, area.minZ, area.maxZ, WHITE, 0.006); }
-  for (const z of ewZ) { patch(area.minX, area.maxX, z - SW / 2 + 0.45, z - SW / 2 + 0.6, WHITE, 0.006); patch(area.minX, area.maxX, z + SW / 2 - 0.6, z + SW / 2 - 0.45, WHITE, 0.006); }
+  for (const x of lanesX) { patch(x - SW / 2 + 0.45, x - SW / 2 + 0.6, area.minZ, area.maxZ, WHITE, 0.006); patch(x + SW / 2 - 0.6, x + SW / 2 - 0.45, area.minZ, area.maxZ, WHITE, 0.006); }
+  for (const z of lanesZ) { patch(area.minX, area.maxX, z - SW / 2 + 0.45, z - SW / 2 + 0.6, WHITE, 0.006); patch(area.minX, area.maxX, z + SW / 2 - 0.6, z + SW / 2 - 0.45, WHITE, 0.006); }
 
   // ---- utility poles along one side of every street, wires sagging between them
   const poleCol = C(0x9d9b95), wireCol = C(0x1e1f20);
@@ -169,12 +169,12 @@ export function buildTown(scene, area = { minX: -460, maxX: -250, minZ: -170, ma
       prev = [x, z];
     }
   };
-  for (const x of nsX) { const pts = []; for (let z = area.minZ + 8; z < area.maxZ - 4; z += 30 + rnd() * 6) pts.push([x - SW / 2 - 0.3, z]); poleLine(pts); }
-  for (const z of ewZ) { const pts = []; for (let x = area.maxX - 10; x > area.minX + 4; x -= 30 + rnd() * 6) pts.push([x, z + SW / 2 + 0.3]); poleLine(pts); }
+  for (const x of lanesX) { const pts = []; for (let z = area.minZ + 8; z < area.maxZ - 4; z += 30 + rnd() * 6) pts.push([x - SW / 2 - 0.3, z]); poleLine(pts); }
+  for (const z of lanesZ) { const pts = []; for (let x = area.maxX - 10; x > area.minX + 4; x -= 30 + rnd() * 6) pts.push([x, z + SW / 2 + 0.3]); poleLine(pts); }
 
   // ---- blocks between the streets, each two rows of lots back to back, facing the north-south streets
   let shopDone = false;
-  const xs = [...nsX, area.minX - 3].sort((a, b) => a - b), zs = [...ewZ, area.maxZ + 3].sort((a, b) => a - b);
+  const xs = [...lanesX, area.minX - 3].sort((a, b) => a - b), zs = [...lanesZ, area.maxZ + 3].sort((a, b) => a - b);
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
     const bx0 = xs[i] + SW / 2, bx1 = xs[i + 1] - SW / 2, bz0 = zs[j] + SW / 2, bz1 = zs[j + 1] - SW / 2;
     if (bx1 - bx0 < 20 || bz1 - bz0 < 12) continue;
