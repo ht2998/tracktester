@@ -59,7 +59,7 @@ import { buildTrackside } from './trackside.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-export const BUILD = 64;
+export const BUILD = 65;
 
 // [x, z] in metres, in driving order (clockwise from the start/finish line)
 const SEPANG_OUTLINE = [[0.0,0.0],[-1.1,-301.1],[1.1,-314.8],[8.2,-326.7],[17.8,-334.5],[30.3,-338.2],[44.0,-337.7],[57.9,-331.6],[67.8,-319.1],[71.6,-303.0],[66.5,-284.9],[51.7,-251.7],[52.7,-240.1],[61.4,-229.8],[72.7,-225.7],[88.2,-227.7],[104.4,-236.7],[134.6,-257.7],[152.7,-266.2],[173.7,-271.1],[194.5,-272.6],[217.9,-270.7],[275.0,-260.6],[301.3,-249.4],[327.7,-232.9],[344.4,-217.1],[362.6,-193.4],[376.0,-169.0],[383.0,-143.9],[416.7,-3.4],[448.9,102.3],[473.0,173.2],[489.5,219.0],[494.5,234.8],[493.2,246.2],[486.2,255.5],[473.6,258.1],[366.4,268.9],[311.1,276.3],[243.7,287.6],[217.3,297.6],[198.1,309.6],[178.0,331.2],[164.1,353.1],[156.7,375.4],[154.0,397.6],[155.8,423.3],[163.8,450.0],[175.5,469.4],[211.0,508.3],[220.2,526.8],[227.5,555.2],[226.4,578.9],[221.5,601.9],[212.3,620.2],[197.7,636.0],[-46.0,819.4],[-57.2,819.6],[-69.5,814.0],[-143.2,773.8],[-149.6,762.9],[-151.5,750.5],[-147.8,566.0],[-154.4,391.9],[-162.4,296.1],[-169.0,286.6],[-180.8,282.8],[-194.9,289.7],[-237.2,354.2],[-253.1,367.8],[-275.7,376.4],[-298.8,379.9],[-331.2,376.5],[-358.1,370.0],[-384.2,361.8],[-416.9,343.1],[-449.7,316.3],[-456.9,302.5],[-458.0,289.7],[-454.3,275.6],[-446.0,264.8],[-257.0,67.5],[-250.5,53.2],[-247.9,34.3],[-251.5,13.2],[-284.6,-66.7],[-289.4,-87.7],[-290.8,-112.4],[-288.9,-133.7],[-278.6,-173.1],[-265.4,-199.4],[-250.1,-215.9],[-217.4,-237.1],[-193.6,-243.6],[-179.4,-243.8],[-164.3,-232.6],[-157.2,-210.8],[-69.8,636.8],[-60.2,649.6],[-40.9,660.0],[-23.8,656.8],[-6.9,642.9],[-1.1,618.2]];
@@ -231,7 +231,7 @@ function kerbTexture() {
   // PAINTED CONCRETE, used: red and white blocks, 2 m each, a joint every metre, the paint worn through to grey
   // concrete along the track edge where tyres clip it, black rubber scuffed across it at an angle, dust
   return canvasTexture(512, 64, (g, w, h) => {
-    g.fillStyle = '#b01c17'; g.fillRect(0, 0, w / 2, h);
+    g.fillStyle = '#9c1511'; g.fillRect(0, 0, w / 2, h);
     g.fillStyle = '#dedad0'; g.fillRect(w / 2, 0, w / 2, h);
     // (the paint's own unevenness)
     for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }   // (only darker flecks: light ones washed the red out to pink)
@@ -287,7 +287,7 @@ function netTexture() {
     g.clearRect(0, 0, w, h);
     g.lineWidth = 2.5;
     for (let k = 0; k <= w; k += 16) {
-      for (const [st, off] of [['rgba(12,16,10,0.55)', 1], ['rgba(34,45,27,0.95)', 0]]) {
+      for (const [st, off] of [['rgba(8,10,6,0.6)', 1], ['rgba(26,34,18,1)', 0]]) {
         g.strokeStyle = st;
         g.beginPath(); g.moveTo(k + off, 0); g.lineTo(k + off, h); g.stroke();
         g.beginPath(); g.moveTo(0, k + off); g.lineTo(w, k + off); g.stroke();
@@ -295,7 +295,7 @@ function netTexture() {
     }
     // (mud and soil over about a third of it)
     for (let i = 0; i < 60; i++) { const x = Math.random() * w, y = Math.random() * h, r = 3 + Math.random() * 9;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(74,58,38,0.8)'); gr.addColorStop(1, 'rgba(74,58,38,0)');
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(58,44,28,0.75)'); gr.addColorStop(1, 'rgba(58,44,28,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
   });
 }
@@ -581,7 +581,7 @@ export function buildCircuit(scene, data, { isMobile = false, gravelMaps = null 
     ? new THREE.MeshStandardMaterial({ map: gravelMaps.colourMap, normalMap: gravelMaps.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, roughnessMap: gravelMaps.roughnessMap || null, aoMap: gravelMaps.aoMap || null, aoMapIntensity: 1 })
     : new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1 });
   const runoffMat = new THREE.MeshStandardMaterial({ map: runoffTexture(), roughness: 0.85 });
-  const netMat = new THREE.MeshStandardMaterial({ map: netTexture(), transparent: true, alphaTest: 0.3, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -1 });   // (slightly glossy plastic)
+  const netMat = new THREE.MeshStandardMaterial({ map: netTexture(), transparent: true, alphaTest: 0.3, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, color: 0x9a9a9a });   // (dull plastic, darkened: in the sun it read light grey)
   const add = (geo, mat, receive = true) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = receive;
