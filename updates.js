@@ -30,7 +30,7 @@ export const UPDATES = [
     id: 175, date: '2 Jan 2027', title: 'Raised kerbs and a calmer sky',
     items: [
       ['Raised kerbs', 'The kerbs are now raised, as real ones are: flush with the track at the edge, sloping up to a flat top 3.5 cm high, painted concrete with a joint every metre, worn to grey where tyres clip them, scuffed with rubber and dusty at the back', 'new', 'shots/175-kerbs.jpg'],
-      ['Grass-protection mesh', 'The plastic mesh beside the kerbs is now the dull dark plastic it really is, sunk among the grass and muddied, not bright green', 'new'],
+      ['Grass-protection mesh', 'The plastic mesh beside the kerbs is now the dull dark plastic it really is, sunk among the grass and muddied, not bright green', 'new', 'shots/175-mesh.jpg'],
       ['Sky', 'The high wispy streaks are gone and the clouds are back to a more natural number', 'new'],
     ],
   },
