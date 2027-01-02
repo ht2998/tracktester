@@ -18,6 +18,7 @@ import { Hud } from './hud.js';
 import { OilSlicks } from './oil.js';
 import { SkidMarks, TyreShreds } from './skids.js';
 import { buildScenery, rampHeight, cullScenery } from './scenery.js';
+import { buildTown } from './town.js';
 let cullTick = 0;
 // (photo mode: see togglePhoto)
 const photoCss = document.createElement('style');
@@ -102,7 +103,7 @@ import * as touchFile from './touch.js';
 
 // Version stamp: goes up by one every time this file changes, so the game
 // can tell if your browser loaded an old saved copy (see updates.js)
-const BUILD = 387;
+const BUILD = 388;
 
 // What's new + the old-file check. (A file too old to have a stamp counts as 0.)
 const updateScreen = startUpdates({
@@ -732,6 +733,8 @@ if (!SEPANG) buildCones();
 // Buildings, walls, barriers and fences (scenery.js). Their surfaces are
 // registered for echoes once the sound is set up, further down.
 const echoSurfaces = sepang ? sepang.echoes : buildScenery(scene);
+// (the test area's town, past the west edge of the driving ground, where the woods thin out into it: town.js)
+const town = sepang ? null : buildTown(scene);
 // (the test area's ground is flat but for the jump ramps)
 if (!sepang) setGround(rampHeight);
 
@@ -751,7 +754,7 @@ if (!SEPANG) {
     const x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (Math.hypot(x, z) - r < 80) continue;                                  // keep the middle open
     if (ISLANDS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 25)) continue;   // room to drive between them
-    if (blocked(x, z, r)) continue;
+    if (blocked(x, z, r) || town?.contains(x, z, r + 12)) continue;
     ISLANDS.push({ x, z, r });
   }
   const islandMat = new THREE.MeshStandardMaterial({ color: 0x55743a, roughness: 1 });
@@ -1093,11 +1096,17 @@ const flora = (() => {
     renderer, isMobile: GFX_LOW, style: 'temperate',
     area: { minX: -480, maxX: 480, minZ: -480, maxZ: 480 },
     colliders,
-    canPlace: (x, z) => !(Math.abs(x) < 310 && Math.abs(z) < 310) && !underRoof(x, z) && !nearSolid(x, z, 4),
+    canPlace: (x, z) => !(Math.abs(x) < 310 && Math.abs(z) < 310) && !underRoof(x, z) && !nearSolid(x, z, 4) && (!town || town.woodsOK(x, z)),
   });
+  // the town's own: garden trees and shrubs in some yards, and its pockets of woodland
+  const townTrees = town ? buildFlora(scene, {
+    renderer, isMobile: GFX_LOW, style: 'temperate', seed: 515, density: 0.55, groves: false, size: 0.8,
+    area: town.area, colliders,
+    canPlace: (x, z, clear, isTree) => town.plantOK(x, z, isTree) && !underRoof(x, z) && !nearSolid(x, z, 1.2),
+  }) : { count: 0, setWind() {} };
   return {
-    count: onIslands.count + woods.count,
-    setWind(x, z, t) { onIslands.setWind(x, z, t); woods.setWind(x, z, t); },
+    count: onIslands.count + woods.count + townTrees.count,
+    setWind(x, z, t) { onIslands.setWind(x, z, t); woods.setWind(x, z, t); townTrees.setWind(x, z, t); },
   };
 })();
 // (the trees and bushes onto the hills)
